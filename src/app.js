@@ -130,8 +130,9 @@ function showFighter(side) {
     const name=profile[action];
     if (!shots) return profile.fixedSpecialDamage ? `${name} · ${profile.damage[action]} sát thương` : name;
     if (shots.length===1) {
-      const [{damage,maxHpFraction}]=shots;
-      return `${name} · ${damage}${maxHpFraction ? ` + ${percent(maxHpFraction)}` : " sát thương"}`;
+      const [{damage,maxHpFraction,stun}]=shots;
+      const stunText=stun ? ` · Choáng ${stun/1000} giây` : "";
+      return `${name} · ${damage}${maxHpFraction ? ` + ${percent(maxHpFraction)}` : " sát thương"}${stunText}`;
     }
     const bonuses=new Map();
     shots.forEach(({maxHpFraction},index)=>{
@@ -148,7 +149,8 @@ function showFighter(side) {
   }
   for (const [label, value] of [
     ["Sát thương", `Đấm ${profile.damage.punch} · Đá ${profile.damage.kick}`],
-    ["Đặc biệt 1", special("skill")],
+    profile.punchPassive ? ["Nội tại", `${profile.skill} · Khi Nộ Khí, đấm chuyển thành đánh bóng tầm xa và tăng ${profile.punchPassive.bonus*100}% sát thương`] :
+      ["Đặc biệt 1", special("skill")],
     ["Đặc biệt 2", blast]
   ]) {
     const item=document.createElement("div");
@@ -236,10 +238,18 @@ function start() {
   hud[1].name.textContent=names[1];
   canvas.setAttribute("aria-label",names[0]+" đấu "+names[1]);
   const player=ROSTER[cast[0].id];
+  const hasPassive=Boolean(player.punchPassive);
+  byId("key-punch").textContent=hasPassive ? "Đấm / Đánh bóng khi Nộ Khí" : "Đấm";
+  byId("guide-specials").hidden=hasPassive;
+  byId("guide-pickle").hidden=!hasPassive;
   for (const action of ["skill","blast"]) {
     const button=byId("touch").querySelector(`button[data-action="${action}"]`);
     const name=player[action];
-    byId("key-"+action).textContent=name;
+    const label=byId("key-"+action);
+    label.textContent=name;
+    const passive=action==="skill" && hasPassive;
+    label.parentElement.hidden=passive;
+    button.hidden=passive;
     button.setAttribute("aria-label",`${button.textContent} · ${name}`);
   }
   paused = false;
@@ -387,7 +397,7 @@ function drawFighter(f, interpolation) {
   ctx.scale(f.dir,1);
   const powered=f.enraged || f.action?.enraged;
   if (powered && (!falling || f.animTime<320)) {
-    effect(a,"ki-aura",f.now,falling?-25:0,6,falling?.73:.86,falling?.64*(1-f.animTime/320):.74);
+    effect(a,"ki-aura",f.now,falling?-25:0,6,falling?.73:(a.auraScale ?? .86),falling?.64*(1-f.animTime/320):.74);
   }
   const pose=bodyPose(f);
   const [dx,dy]=a.offsets[pose.frame];

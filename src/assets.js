@@ -534,3 +534,159 @@ ASSETS.fighters.dat = {
 };
 ASSETS.sounds["skill-dat"] = "./media/skill-dat.57d797b111cb.wav";
 ASSETS.sounds["blast-dat"] = "./media/blast-dat.a3e64bb2e44d.wav";
+
+ASSETS.fighters.an = {
+  id: "an",
+  body: {
+    uri: "./media/an-body.e2976194d5a0.webp",
+    cells: [
+      [2,2,108,215,100,71],
+      [112,2,104,215,100,71],
+      [218,2,130,211,93,75],
+      [350,2,107,211,97,75],
+      [459,2,137,211,87,75],
+      [598,2,116,188,105,98],
+      [716,2,113,167,102,119],
+      [831,2,113,167,100,116],
+      [946,2,151,223,89,63],
+      [1099,2,175,211,111,75],
+      [1276,2,117,204,95,82],
+      [1395,2,117,204,92,82],
+      [2,227,197,83,65,195],
+      [201,227,197,83,70,203],
+      [400,227,116,188,106,98],
+      [518,227,149,169,98,117],
+      [669,227,170,174,101,112],
+      [841,227,96,207,110,79],
+      [939,227,96,207,108,79],
+      [1037,227,92,209,106,77],
+      [1131,227,130,211,90,75],
+      [1263,227,160,213,89,73],
+      [2,442,233,179,47,107]
+    ]
+  },
+  fx: {
+    uri: "./media/an-fx.8434f12783a7.webp",
+    cells: [
+      [2,2,182,203,62,83],
+      [186,2,201,263,49,23],
+      [389,2,216,263,42,23],
+      [607,2,217,258,41,28],
+      [826,2,37,25,126,138],
+      [865,2,37,25,126,138],
+      [904,2,37,25,126,138],
+      [943,2,98,63,81,119],
+      [1043,2,98,67,81,117],
+      [1143,2,99,71,81,115],
+      [1244,2,36,36,132,132],
+      [1282,2,54,52,123,124],
+      [1338,2,72,70,114,115]
+    ]
+  },
+  clips: {
+    "idle": {"frames":[0,1,0,1],"durations":[250,200,250,200],"loop":true,"milliseconds":900,"events":[]},
+    "walk": {"frames":[2,3,4,3],"durations":[150,150,150,150],"loop":true,"milliseconds":600,"events":[{"name":"step_l","at_ms":0,"position":0},{"name":"step_r","at_ms":300,"position":2}]},
+    "run": {"frames":[2,3,4,3],"durations":[83,100,84,100],"loop":true,"milliseconds":367,"events":[{"name":"step_l","at_ms":83,"position":1},{"name":"step_r","at_ms":267,"position":3}]},
+    "jump": {"frames":[5,6,7,6,5,0],"durations":[117,130,150,136,117,100],"loop":false,"milliseconds":750,"events":[{"name":"custom:takeoff","at_ms":117,"position":1},{"name":"impact","at_ms":533,"position":4}]},
+    "punch": {"frames":[0,1,8,1,0],"durations":[83,67,100,133,84],"loop":false,"milliseconds":467,"events":[{"name":"tell","at_ms":0,"position":0},{"name":"hit","at_ms":150,"position":2},{"name":"active_end","at_ms":250,"position":3}]},
+    "kick": {"frames":[1,6,9,5,0],"durations":[83,117,117,133,83],"loop":false,"milliseconds":533,"events":[{"name":"tell","at_ms":0,"position":0},{"name":"hit","at_ms":200,"position":2},{"name":"active_end","at_ms":317,"position":3}]},
+    "hurt-light": {"frames":[1,10,11,1,0],"durations":[67,83,100,83,84],"loop":false,"milliseconds":417,"events":[{"name":"impact","at_ms":67,"position":1}]},
+    "hurt-heavy": {"frames":[0,10,11,1,0],"durations":[83,150,150,150,100],"loop":false,"milliseconds":633,"events":[{"name":"impact","at_ms":83,"position":1}]},
+    "stun": {"frames":[11,10],"durations":[183,183],"loop":true,"milliseconds":366,"events":[]},
+    "knockdown": {"frames":[10,12,13,13],"durations":[100,117,150,433],"loop":false,"milliseconds":800,"events":[{"name":"custom:airborne","at_ms":100,"position":1},{"name":"impact","at_ms":367,"position":3}]},
+    "punch-high": {"frames":[1,0,8,0],"durations":[67,66,84,133],"loop":false,"milliseconds":350,"events":[{"name":"hit","at_ms":133,"position":2},{"name":"active_end","at_ms":217,"position":3}]},
+    "kick-high": {"frames":[0,6,9,5],"durations":[83,100,117,183],"loop":false,"milliseconds":483,"events":[{"name":"hit","at_ms":183,"position":2},{"name":"active_end","at_ms":300,"position":3}]},
+    "punch-low": {"frames":[5,14,15,5],"durations":[67,66,84,133],"loop":false,"milliseconds":350,"events":[{"name":"hit","at_ms":133,"position":2},{"name":"active_end","at_ms":217,"position":3}]},
+    "kick-low": {"frames":[5,14,16,5],"durations":[83,100,117,183],"loop":false,"milliseconds":483,"events":[{"name":"hit","at_ms":183,"position":2},{"name":"active_end","at_ms":300,"position":3}]},
+    "block-high": {"frames":[17,18],"durations":[150,150],"loop":true,"milliseconds":300,"events":[]},
+    "block-low": {"frames":[5,14],"durations":[150,150],"loop":true,"milliseconds":300,"events":[]},
+    "crouch": {"frames":[5,14],"durations":[267,266],"loop":true,"milliseconds":533,"events":[]},
+    "throw": {"frames":[0,1,8,1],"durations":[83,100,100,200],"loop":false,"milliseconds":483,"events":[{"name":"hit","at_ms":183,"position":2}]},
+    "air-fall": {"frames":[10,12,12,13],"durations":[83,100,117,167],"loop":false,"milliseconds":467,"events":[{"name":"custom:airborne","at_ms":0,"position":0}]},
+    "cast": {"frames":[1,17,8,0],"durations":[117,116,134,183],"loop":false,"milliseconds":550,"events":[{"name":"custom:projectile","at_ms":233,"position":2}]},
+    "getup": {"frames":[13,5,1,0],"durations":[100,133,150,117],"loop":false,"milliseconds":500,"events":[]},
+    "parry": {"frames":[17,18,17,0],"durations":[33,50,67,100],"loop":false,"milliseconds":250,"events":[]},
+    "victory": {"frames":[1,0,19,19],"durations":[133,167,180,300],"loop":false,"milliseconds":780,"events":[]},
+    "transform": {"frames":[0,17,0,1],"durations":[200,200,183,350],"loop":false,"milliseconds":933,"events":[{"name":"custom:an_form","at_ms":400,"position":2}]},
+    "power-punch": {"frames":[0,20,21,1,0],"durations":[84,83,116,134,83],"loop":false,"milliseconds":500,"events":[{"name":"custom:projectile","at_ms":167,"position":2}]},
+    "blast": {"frames":[0,20,22,21,1,0],"durations":[140,260,135,130,115,100],"loop":false,"milliseconds":880,"events":[{"name":"custom:projectile","at_ms":400,"position":2}]}
+  },
+  effects: {
+    "ki-aura": {"frames":[0,1,2,3],"durations":[117,133,117,133],"loop":true,"milliseconds":500,"events":[]},
+    "pickle-flight": {"frames":[4,5,6],"durations":[58,58,58],"loop":true,"milliseconds":174,"events":[]},
+    "drive-flight": {"frames":[7,8,9],"durations":[55,54,57],"loop":true,"milliseconds":166,"events":[]},
+    "pickle-impact": {"frames":[10,11,12],"durations":[50,56,60],"loop":false,"milliseconds":166,"events":[]}
+  },
+  forms: {"punch":"power-punch"},
+  formEvent: "custom:an_form",
+  offsets: [[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]],
+  auraScale: 0.93,
+  registration: {
+    "punch": {
+      "hand": [
+        98,
+        -153
+      ],
+      "travel": "pickle-flight",
+      "impact": "pickle-impact",
+      "scale": 1
+    },
+    "blast": {
+      "hand": [
+        104,
+        -133
+      ],
+      "travel": "drive-flight",
+      "impact": "pickle-impact",
+      "scale": 1
+    },
+    "origins": {
+      "pickle-flight": [
+        [
+          150,
+          150
+        ],
+        [
+          150,
+          150
+        ],
+        [
+          150,
+          150
+        ]
+      ],
+      "drive-flight": [
+        [
+          150,
+          150
+        ],
+        [
+          150,
+          150
+        ],
+        [
+          150,
+          150
+        ]
+      ],
+      "pickle-impact": [
+        [
+          150,
+          150
+        ],
+        [
+          150,
+          150
+        ],
+        [
+          150,
+          150
+        ]
+      ]
+    }
+  },
+  face: "./media/an-face.b0e968311bfa.webp",
+  portrait: "./media/an-portrait.c79cacef798f.webp"
+};
+ASSETS.sounds["paddle-an"] = "./media/paddle-an.e650841b755a.wav";
+ASSETS.sounds["blast-an"] = "./media/blast-an.32497937fdf8.wav";
