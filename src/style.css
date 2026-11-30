@@ -330,7 +330,8 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
 .fight-overlay button { min-width: auto; min-height: 40px; }
 
 .quick-keys { margin-top: 12px; color: var(--soft); font-size: .88rem; line-height: 1.9; text-align: center; }
-.quick-keys span { margin-inline: 4px; }
+.quick-keys .separator { margin-inline: 4px; }
+.quick-action { display: inline-block; }
 kbd {
   display: inline-block;
   padding: 0 4px;

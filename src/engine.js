@@ -20,6 +20,10 @@ const ROSTER = {
     damage: {punch:14, kick:24, skill:34, blast:44} },
   ha: { name: "Đỗ Phương Hà", speed: 231, skill: "Chưởng Ngọc", blast: "Chưởng Ki Đỏ",
     damage: {punch:12, kick:22, skill:31, blast:41} },
+  duong: { name: "Bùi Thùy Dương", speed: 224, skill: "Chọc đinh ba", blast: "Phi đinh ba",
+    damage: {punch:13, kick:23, skill:45, blast:45}, fixedSpecialDamage: true,
+    blastDot: {fraction:.01, interval:500, duration:3500},
+    sounds: {skill:"swing-heavy", blast:"throw"} },
 };
 const REACTION_TIME = { "hurt-light": 200, "hurt-heavy": 250, stun: 900, knockdown: 1000, "air-fall": 2000, getup: 450, parry: 230 };
 const CPU = { easy: [335, 245, .20, .35], normal: [190, 160, .43, .62],
@@ -70,6 +74,7 @@ class Duel {
     this.wait = 1000;
     this.particles = [];
     this.projectiles = [];
+    this.damageOverTime = [];
     this.effects = [];
     this.soundEvents = [];
     this.hitstop = 0;
@@ -143,6 +148,10 @@ class Duel {
   strike(attacker, defender, name, direction, zone="body", enragedHit=attacker.enraged, contact=null) {
     const m = MOVES[name];
     if (!defender.hp || defender.invul > 0 || ["knockdown", "air-fall"].includes(defender.reaction?.type)) return;
+    const profile = ROSTER[attacker.data.id];
+    const directDamage = baseDamage(profile, name);
+    const fixed = profile.fixedSpecialDamage && m.cost > 0;
+    const rageMultiplier = enragedHit && !fixed ? RULES.enragedDamage : 1;
     const frontal = defender.dir === -direction;
     const matchingGuard = m.level === "low" ? defender.crouch : m.level === "high" ? !defender.crouch : true;
     if (name !== "throw" && frontal && defender.block && matchingGuard) {
@@ -164,8 +173,7 @@ class Duel {
       defender.guard = clamp(defender.guard + m.guard, 0, 100);
       defender.vx = direction * 70;
       if (defender.guard < 100) {
-        const damage = baseDamage(ROSTER[attacker.data.id], name);
-        const chip = m.cost ? Math.round(damage * .15 * (enragedHit ? RULES.enragedDamage : 1)) : 0;
+        const chip = m.cost ? Math.round(directDamage * .15 * rageMultiplier) : 0;
         const lost = Math.min(chip, Math.max(0, defender.hp - 1));
         defender.hp -= lost;
         this.gainFromDamage(attacker, defender, lost, enragedHit);
@@ -181,10 +189,17 @@ class Duel {
     }
     const counter = defender.action && !defender.action.fired;
     const zoneMultiplier = zone === "head" ? 1.2 : zone === "leg" ? .85 : 1;
-    const damage = Math.max(1, Math.round(baseDamage(ROSTER[attacker.data.id], name) * zoneMultiplier *
-      (enragedHit ? RULES.enragedDamage : 1) * (counter ? 1.15 : 1)));
+    const damage = fixed ? directDamage : Math.max(1, Math.round(directDamage * zoneMultiplier *
+      rageMultiplier * (counter ? 1.15 : 1)));
     const lost = Math.min(defender.hp, damage);
     defender.hp -= lost;
+    const spec = profile.blastDot;
+    if (name === "blast" && spec && defender.hp) {
+      this.damageOverTime.push({
+        attacker, defender, direction, enragedHit, spec,
+        nextTick: defender.now + spec.interval, ticks: spec.duration / spec.interval,
+      });
+    }
     const chain = name.startsWith("punch") ? "P" : name.startsWith("kick") ? "K" : null;
     if (chain) attacker.comboMoves.push(chain);
     else attacker.comboMoves.length = 0;
@@ -364,8 +379,10 @@ class Duel {
   emitMove(f, a) {
     const { name, facing } = a;
     const family = name.split("-")[0];
-    this.cue(family==="skill" || family==="blast" ? family+"-"+f.data.id :
-             family==="punch" ? "swing-light" : family==="kick" ? "swing-heavy" : "throw", f);
+    const sound = ROSTER[f.data.id].sounds?.[family] ??
+      (family==="skill" || family==="blast" ? family+"-"+f.data.id :
+       family==="punch" ? "swing-light" : family==="kick" ? "swing-heavy" : "throw");
+    this.cue(sound, f);
     const art = f.data.registration;
     const [dx,dy] = f.data.offsets[a.contactFrame];
     if (name === "skill") {
@@ -430,6 +447,23 @@ class Duel {
     }
     this.projectiles = this.projectiles.filter(p => p.left > 0);
   }
+  updateDamageOverTime() {
+    this.damageOverTime = this.damageOverTime.filter(status => {
+      const {attacker, defender, direction, enragedHit, spec} = status;
+      // Allow for rounding from fractional frame durations.
+      const elapsed = defender.now + 1e-7;
+      while (status.ticks > 0 && defender.hp > 0 && elapsed >= status.nextTick) {
+        const lost = Math.min(defender.hp, defender.maxHp * spec.fraction);
+        defender.hp -= lost;
+        status.ticks--;
+        status.nextTick += spec.interval;
+        this.gainFromDamage(attacker, defender, lost, enragedHit);
+        this.notify(`−${lost}`, defender, "#ffacb3");
+        if (!defender.hp) this.react(defender, defender.y > 12 ? "air-fall" : "knockdown", direction, 0);
+      }
+      return defender.hp > 0 && status.ticks > 0;
+    });
+  }
   endRound() {
     const [p, q] = this.fighters;
     this.phase = "roundEnd";
@@ -440,6 +474,7 @@ class Duel {
     if (winner) this.scores[winner.i]++;
     this.decidedBy = !p.hp || !q.hp ? "K.O." : "Hết giờ";
     this.projectiles = [];
+    this.damageOverTime = [];
     if (winner && !winner.reaction && winner.y < 1) {
       winner.action = null;
       winner.block = false;
@@ -500,6 +535,7 @@ class Duel {
     for (const f of this.fighters) this.advanceGait(f);
     this.resolveIntents(intents);
     this.updateProjectiles(dt);
+    this.updateDamageOverTime();
     if (this.roundMs) this.timer = Math.max(0, this.timer - dt);
     if (this.roundMs && !this.timer || !p.hp || !q.hp) this.endRound();
   }

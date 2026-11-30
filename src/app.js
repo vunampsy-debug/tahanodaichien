@@ -124,10 +124,19 @@ function showFighter(side) {
   const title=document.createElement("h3");
   title.textContent=profile.name;
   const stats=document.createElement("dl");
+  const special=action=>profile.fixedSpecialDamage
+    ? `${profile[action]} · ${profile.damage[action]} sát thương`
+    : profile[action];
+  let blast=special("blast");
+  if (profile.blastDot) {
+    const {fraction,interval,duration}=profile.blastDot;
+    const decimal=value=>value.toLocaleString("vi-VN");
+    blast+=` + ${decimal(fraction*100)}% máu tối đa mỗi ${decimal(interval/1000)} giây trong ${decimal(duration/1000)} giây`;
+  }
   for (const [label, value] of [
     ["Sát thương", `Đấm ${profile.damage.punch} · Đá ${profile.damage.kick}`],
-    ["Đặc biệt 1", profile.skill],
-    ["Đặc biệt 2", profile.blast]
+    ["Đặc biệt 1", special("skill")],
+    ["Đặc biệt 2", blast]
   ]) {
     const item=document.createElement("div");
     const term=document.createElement("dt"), definition=document.createElement("dd");
@@ -213,6 +222,13 @@ function start() {
   hud[0].name.textContent=names[0];
   hud[1].name.textContent=names[1];
   canvas.setAttribute("aria-label",names[0]+" đấu "+names[1]);
+  const player=ROSTER[cast[0].id];
+  for (const action of ["skill","blast"]) {
+    const button=byId("touch").querySelector(`button[data-action="${action}"]`);
+    const name=player[action];
+    byId("key-"+action).textContent=name;
+    button.setAttribute("aria-label",`${button.textContent} · ${name}`);
+  }
   paused = false;
   dtCarry = 0;
   shout = 0;
@@ -314,7 +330,7 @@ function bodyPose(f) {
   } else {
     const age=f.now-f.landedAt;
     if (age>=0 && age<116 && !f.action && !f.reaction && !f.block && !f.crouch && Math.abs(f.vx)<80) {
-      name=f.enraged ? f.data.forms.jump : "jump";
+      name=f.enraged ? f.data.forms.jump ?? "jump" : "jump";
       const jump=f.data.clips[name];
       const landing=jump.events.find(e=>e.name==="impact")?.at_ms ?? 0;
       const idle=jump.milliseconds-jump.durations.at(-1);
@@ -336,6 +352,13 @@ function effect(asset, id, time, x, y, scale, opacity=1) {
   const {frame,index} = frameAt(asset.effects[id],time);
   tile(asset.fx,frame,x,y,scale,opacity,asset.registration.origins[id]?.[index]);
 }
+function drawHeldWeapon(atlas, weapon, hold, dx, dy, opacity) {
+  ctx.save();
+  ctx.translate(dx+hold.x,dy+hold.y);
+  ctx.rotate(hold.angle);
+  tile(atlas,weapon.frame,0,0,weapon.scale,opacity,weapon.origin);
+  ctx.restore();
+}
 function drawFighter(f, interpolation) {
   const a=f.data;
   const x=f.prevX+(f.x-f.prevX)*interpolation;
@@ -349,15 +372,19 @@ function drawFighter(f, interpolation) {
   ctx.save();
   ctx.translate(x,y);
   ctx.scale(f.dir,1);
-  if ((f.enraged || f.action?.enraged) && (!falling || f.animTime<320)) {
+  const powered=f.enraged || f.action?.enraged;
+  if (powered && (!falling || f.animTime<320)) {
     effect(a,"ki-aura",f.now,falling?-25:0,6,falling?.73:.86,falling?.64*(1-f.animTime/320):.74);
   }
   const pose=bodyPose(f);
   const [dx,dy]=a.offsets[pose.frame];
   const alpha=f.invul>0 && !f.reaction && Math.floor(f.now/55)%2 ? .65 : 1;
   const mirrorMatch=f.i===1 && game.fighters[0].data.id===a.id;
+  const hold=powered && a.weapon?.holds[pose.frame];
   if (mirrorMatch) {ctx.shadowColor="#71e6d7"; ctx.shadowBlur=10;}
+  if (hold && !hold.front) drawHeldWeapon(a.fx,a.weapon,hold,dx,dy,alpha);
   tile(a.body,pose.frame,dx,dy,1,alpha);
+  if (hold?.front) drawHeldWeapon(a.fx,a.weapon,hold,dx,dy,alpha);
   if (mirrorMatch) ctx.shadowBlur=0;
   if (f.block || f.reaction?.type==="parry") {
     const perfect=f.now-f.guardAt<180;
@@ -377,8 +404,8 @@ function drawFighter(f, interpolation) {
       ctx.fill();
     }
   }
-  if (f.action?.name==="blast" && !f.action.fired) {
-    const blast=a.registration.blast;
+  const blast=a.registration.blast;
+  if (f.action?.name==="blast" && !f.action.fired && blast.charge) {
     const charge=clamp(f.action.time/f.action.at,0,1);
     const [x,y]=blast.hands[Math.min(pose.index,blast.hands.length-1)];
     effect(a,blast.charge,f.action.time,x+dx,y+dy,.44+.30*charge);
