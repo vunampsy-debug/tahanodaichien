@@ -1,12 +1,34 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { createHash } = require("node:crypto");
+const { runInNewContext } = require("node:vm");
 
 const root = path.resolve(__dirname, "..");
 const output = path.join(root, "dist");
 const readSource = filename => fs.readFileSync(path.join(root, "src", filename), "utf8");
+const assetSource = readSource("assets.js");
 const staticSource = path.join(root, "public");
 const media = path.join(output, "media");
+
+const minimumBodyFrames = 181;
+const fighters = runInNewContext(assetSource + "\nASSETS.fighters;", {}, {timeout: 1000});
+for (const [id, fighter] of Object.entries(fighters)) {
+  const used = new Set();
+  for (const [name, clip] of Object.entries(fighter.clips)) {
+    for (const frame of clip.frames) {
+      const bounds = fighter.body.cells[frame]?.slice(0, 4);
+      if (!Number.isInteger(frame) || bounds?.length !== 4 || !bounds.every(Number.isInteger)
+          || bounds[0] < 0 || bounds[1] < 0 || bounds[2] <= 0 || bounds[3] <= 0) {
+        throw new Error(`${id}/${name} tham chiếu khung cơ thể không hợp lệ: ${frame}`);
+      }
+      used.add(bounds.join(","));
+    }
+  }
+  if (used.size < minimumBodyFrames) {
+    throw new Error(`${id} dùng ${used.size} khung cơ thể, cần ít nhất ${minimumBodyFrames} khung riêng trong hoạt ảnh.`);
+  }
+}
+
 fs.mkdirSync(media, { recursive: true });
 fs.cpSync(staticSource, output, { recursive: true });
 
@@ -28,7 +50,7 @@ const banner = asset(/^brand-banner\.[a-f0-9]+\.webp$/);
 const font = asset(/^minecraft-f2d\.[a-f0-9]+\.woff$/).replace("./media/", "./");
 const css = versionedFile("theme", readSource("style.css").replace("/* FONT */", font), "css");
 const scripts = [["assets", "assets.js"], ["fight", "engine.js"], ["app", "app.js"]]
-  .map(([name, source]) => versionedFile(name, readSource(source), "js"))
+  .map(([name, source]) => versionedFile(name, source === "assets.js" ? assetSource : readSource(source), "js"))
   .map(src => `<script defer src="${src}"></script>`).join("\n");
 
 const html = readSource("template.html")

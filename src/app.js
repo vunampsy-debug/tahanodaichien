@@ -362,8 +362,9 @@ function bodyPose(f) {
       time*=f.data.clips[name].milliseconds/REACTION_TIME[f.reaction.type];
     }
   }
-  const sample=frameAt(f.data.clips[name],time);
-  return sample;
+  const clip=f.data.clips[name];
+  const sample=frameAt(clip,time);
+  return {frame:sample.frame,index:clip.phases?.[sample.index] ?? sample.index};
 }
 function tile(atlas, frame, x=0, y=0, scale=1, opacity=1, origin=ASSETS.anchor) {
   const c = atlas.cells[frame];
