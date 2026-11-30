@@ -1,0 +1,515 @@
+const byId = id => document.getElementById(id);
+const canvas = byId("arena");
+const ctx = canvas.getContext("2d");
+const guide = byId("guide");
+const battleHud = document.querySelector(".hud");
+const screens = ["home", "setup", "battle"];
+const pad = blankPad();
+const directions = new Map();
+const inputs = {
+  ArrowLeft:"left", ArrowRight:"right", ArrowUp:"high", ArrowDown:"crouch",
+  Space:"jump", KeyQ:"punch", KeyW:"kick", KeyE:"block", KeyR:"skill", KeyT:"throw", KeyC:"blast", KeyX:"power",
+};
+const hud = [0, 1].map(i => Object.fromEntries(
+  ["name","hp","rage","rage-meter","guard","form","score","vital"].map(id => [id,byId(id+i)])
+));
+let screen = "home";
+let game = null;
+let paused = false;
+let arena = ASSETS.stages[0];
+let artwork = false;
+let dtCarry = 0;
+let last = performance.now();
+let shout = 0;
+let audio;
+let sfxMix;
+let soundEnabled = true;
+let soundUnlocked = false;
+const sounds = new Map();
+const music = new Audio();
+music.loop = true;
+music.volume = .26;
+let musicScene;
+
+function musicForScreen() {
+  return screen === "battle" && game?.phase !== "matchEnd" ? "battle" : "menu";
+}
+function syncMusic() {
+  const scene = musicForScreen();
+  if (!soundEnabled || !soundUnlocked || document.hidden || (scene === "battle" && paused)) {
+    music.pause();
+    return;
+  }
+  if (musicScene !== scene) {
+    musicScene = scene;
+    music.src = ASSETS.music[scene];
+    music.play().catch(()=>{});
+  } else if (music.paused) music.play().catch(()=>{});
+}
+function unlockSound() {
+  if (!soundEnabled || soundUnlocked) return;
+  soundUnlocked = true;
+  syncMusic();
+  // Open the effects channel during the same user gesture as the music.
+  if (window.AudioContext) {
+    try {
+      audio = new AudioContext();
+      sfxMix = audio.createGain();
+      sfxMix.connect(audio.createDynamicsCompressor()).connect(audio.destination);
+      audio.resume().catch(()=>{});
+      for (const name of Object.keys(ASSETS.sounds)) loadSound(name).catch(()=>{});
+    } catch { audio=null; }
+  }
+}
+document.addEventListener("pointerup",unlockSound);
+document.addEventListener("keydown",unlockSound);
+document.addEventListener("visibilitychange",syncMusic);
+
+function loadSound(name) {
+  if (!sounds.has(name)) {
+    const sample=fetch(ASSETS.sounds[name]).then(response=>response.arrayBuffer())
+      .then(buffer=>audio.decodeAudioData(buffer)).catch(error=>{
+        sounds.delete(name);
+        throw error;
+      });
+    sounds.set(name,sample);
+  }
+  return sounds.get(name);
+}
+function playSound(name, x=480) {
+  if (!soundEnabled || !audio || document.hidden || !ASSETS.sounds[name]) return;
+  try {
+    const unlocked = audio.state === "suspended" ? audio.resume() : Promise.resolve();
+    Promise.all([unlocked,loadSound(name)]).then(([,buffer])=>{
+      if (!soundEnabled || document.hidden) return;
+      const sound=audio.createBufferSource(), volume=audio.createGain();
+      sound.buffer=buffer;
+      volume.gain.value=name==="fight" || name==="ko" ? .36 : .4;
+      sound.connect(volume);
+      if (audio.createStereoPanner) {
+        const pan=audio.createStereoPanner();
+        pan.pan.value=clamp((x-480)/640,-.65,.65);
+        volume.connect(pan).connect(sfxMix);
+      } else volume.connect(sfxMix);
+      sound.start();
+    }).catch(()=>{});
+  } catch { /* Playback can be unavailable when the browser blocks audio. */ }
+}
+
+const soundButton = document.createElement("button");
+soundButton.type = "button";
+soundButton.textContent = "Âm thanh";
+soundButton.setAttribute("aria-pressed","true");
+soundButton.onclick = () => {
+  soundEnabled = !soundEnabled;
+  soundButton.setAttribute("aria-pressed",String(soundEnabled));
+  if (soundEnabled) unlockSound();
+  if (sfxMix) sfxMix.gain.value = Number(soundEnabled);
+  syncMusic();
+  if (soundEnabled) playSound("menu");
+};
+guide.querySelector("form").prepend(soundButton);
+
+function selectedFighter(side) {
+  return document.querySelector(`input[name="fighter${side}"]:checked`).value;
+}
+function showFighter(side) {
+  const id=selectedFighter(side);
+  const profile=ROSTER[id], art=ASSETS.fighters[id];
+  const panel=byId("fighter-card"+side);
+  const image=document.createElement("img");
+  image.alt="";
+  image.src=art.portrait;
+  const details=document.createElement("div");
+  const title=document.createElement("h3");
+  title.textContent=profile.name;
+  const stats=document.createElement("dl");
+  for (const [label, value] of [
+    ["Sát thương", `Đấm ${profile.damage.punch} · Đá ${profile.damage.kick}`],
+    ["Đặc biệt 1", profile.skill],
+    ["Đặc biệt 2", profile.blast]
+  ]) {
+    const item=document.createElement("div");
+    const term=document.createElement("dt"), definition=document.createElement("dd");
+    term.textContent=label;
+    definition.textContent=value;
+    item.append(term,definition);
+    stats.append(item);
+  }
+  details.append(title,stats);
+  panel.replaceChildren(image,details);
+}
+for (let side=0;side<2;side++) {
+  const picker=byId("faces"+side);
+  for (const [i,[id,profile]] of Object.entries(ROSTER).entries()) {
+    const entry=document.createElement("label");
+    const input=document.createElement("input");
+    input.type="radio"; input.name="fighter"+side; input.value=id; input.checked=i===side;
+    input.setAttribute("aria-label",profile.name);
+    input.onchange=()=>showFighter(side);
+    const face=document.createElement("img");
+    face.src=ASSETS.fighters[id].face;
+    face.alt="";
+    face.width=72; face.height=72;
+    entry.title=profile.name;
+    entry.append(input,face);
+    picker.append(entry);
+  }
+  showFighter(side);
+}
+
+function show(name) {
+  const from = screen;
+  screen = name;
+  screens.forEach(id => { byId(id).hidden = id !== name; });
+  if (name !== "battle") {
+    game = null;
+    clearPad();
+  }
+  syncMusic();
+  if (from !== name) {
+    const focus = name === "setup" ? document.querySelector('input[name="fighter0"]:checked') :
+      byId(name === "home" ? "choose" : "arena");
+    focus.focus({preventScroll:true});
+  }
+}
+function clearPad() {
+  pad.held.clear();
+  pad.tap.clear();
+  pad.dash = 0;
+  directions.clear();
+  byId("touch").querySelectorAll(".held").forEach(b => b.classList.remove("held"));
+}
+function press(action) {
+  if (pad.held.has(action)) return;
+  pad.held.add(action);
+  pad.tap.add(action);
+  if (action !== "left" && action !== "right") return;
+  const now = performance.now();
+  if (now - (directions.get(action) ?? -999) <= 255) pad.dash = action === "left" ? -1 : 1;
+  directions.set(action, now);
+}
+function setPause(value) {
+  if (!game || game.phase === "matchEnd") return;
+  paused = value;
+  byId("pause").setAttribute("aria-pressed", String(value));
+  byId("pause").textContent = value ? "Tiếp tục" : "Tạm dừng";
+  clearPad();
+  if (value) byId("resume").focus({preventScroll:true});
+  else canvas.focus({preventScroll:true});
+  syncMusic();
+  updateHUD();
+}
+function start() {
+  if (!artwork) return;
+  arena = ASSETS.stages.find(stage => stage.id === document.querySelector("input[name=stage]:checked")?.value) ?? ASSETS.stages[0];
+  const settings = {
+    seconds:Number(byId("seconds").value), bars:Number(byId("bars").value),
+    bestOf:Number(byId("best").value), difficulty:byId("difficulty").value,
+  };
+  const cast=[0,1].map(side=>ASSETS.fighters[selectedFighter(side)]);
+  game = new Duel(cast, settings);
+  const names=cast.map(f=>ROSTER[f.id].name);
+  hud[0].name.textContent=names[0];
+  hud[1].name.textContent=names[1];
+  canvas.setAttribute("aria-label",names[0]+" đấu "+names[1]);
+  paused = false;
+  dtCarry = 0;
+  shout = 0;
+  clearPad();
+  byId("arena-name").textContent = `${arena.name} · BO${settings.bestOf}`;
+  byId("pause").textContent = "Tạm dừng";
+  byId("pause").setAttribute("aria-pressed","false");
+  for (let i=0;i<2;i++) byId("hud"+i).style.setProperty("--bars",settings.bars);
+  show("battle");
+  canvas.focus({preventScroll:true});
+  updateHUD();
+}
+
+byId("brand").onclick = () => show("home");
+byId("choose").onclick = () => { playSound("menu"); show("setup"); };
+byId("setup-back").onclick = () => show("home");
+byId("back-setup").onclick = () => show("setup");
+byId("match-settings").onsubmit = event => { event.preventDefault(); start(); };
+byId("pause").onclick = () => setPause(!paused);
+byId("resume").onclick = () => setPause(false);
+byId("rematch").onclick = start;
+byId("help").onclick = () => {
+  if (game && !paused) setPause(true);
+  guide.showModal();
+};
+byId("fullscreen").onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {
+    byId("fullscreen").textContent = "Toàn màn hình không khả dụng";
+  }
+};
+document.addEventListener("fullscreenchange", () => {
+  byId("fullscreen").textContent = document.fullscreenElement ? "Thoát toàn màn hình" : "Toàn màn hình";
+});
+window.addEventListener("blur", () => {
+  clearPad();
+  if (game?.phase === "fight" && !paused) setPause(true);
+});
+window.addEventListener("keydown", event => {
+  if (screen !== "battle" || guide.open) return;
+  if (event.code === "Escape" || event.code === "KeyP") {
+    if (!event.repeat) setPause(!paused);
+    event.preventDefault();
+    return;
+  }
+  if (event.target?.matches?.("input,select,button")) return;
+  const action = inputs[event.code];
+  if (!action || paused) return;
+  event.preventDefault();
+  if (!event.repeat) press(action);
+});
+window.addEventListener("keyup", e => pad.held.delete(inputs[e.code]));
+for (const button of byId("touch").querySelectorAll("button")) {
+  const action = button.dataset.action;
+  button.addEventListener("pointerdown", event => {
+    if (!game || paused || game.phase === "matchEnd") return;
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    press(action);
+    button.classList.add("held");
+  });
+  for (const type of ["pointerup","pointercancel","lostpointercapture"]) button.addEventListener(type, () => {
+    pad.held.delete(action);
+    button.classList.remove("held");
+  });
+}
+for (const [i, backdrop] of ASSETS.stages.entries()) {
+  const card = document.createElement("label");
+  const radio = document.createElement("input");
+  radio.type="radio"; radio.name="stage"; radio.value=backdrop.id;
+  radio.checked = i === 0;
+  const img = document.createElement("img");
+  img.alt = ""; img.src = backdrop.uri;
+  const label = document.createElement("span");
+  label.textContent = backdrop.name;
+  card.append(radio,img,label);
+  byId("stage-picks").append(card);
+}
+
+function frameAt(clip, elapsed) {
+  let time = clip.loop ? elapsed % clip.milliseconds : Math.min(elapsed, clip.milliseconds-1);
+  for (let i=0;i<clip.frames.length;i++) {
+    time -= clip.durations[i];
+    if (time < 0) return {frame:clip.frames[i], index:i};
+  }
+  return {frame:clip.frames.at(-1), index:clip.frames.length-1};
+}
+function bodyPose(f) {
+  let name=f.anim, time=f.animTime;
+  const jumpKind=motionKind(f);
+  if (jumpKind==="jump" && f.y>0) {
+    const jump=f.data.clips[name];
+    const takeoff=jump.durations[0];
+    const landing=jump.events.find(e=>e.name==="impact")?.at_ms ?? jump.milliseconds;
+    const progress=clamp((RULES.jumpSpeed-f.vy)/(2*RULES.jumpSpeed),0,1);
+    time=takeoff+progress*Math.max(0,landing-takeoff-1);
+  } else {
+    const age=f.now-f.landedAt;
+    if (age>=0 && age<116 && !f.action && !f.reaction && !f.block && !f.crouch && Math.abs(f.vx)<80) {
+      name=f.enraged ? f.data.forms.jump : "jump";
+      const jump=f.data.clips[name];
+      const landing=jump.events.find(e=>e.name==="impact")?.at_ms ?? 0;
+      const idle=jump.milliseconds-jump.durations.at(-1);
+      time=landing+Math.max(0,idle-landing-1)*age/116;
+    } else if (["hurt-light","hurt-heavy"].includes(f.reaction?.type)) {
+      time*=f.data.clips[name].milliseconds/REACTION_TIME[f.reaction.type];
+    }
+  }
+  const sample=frameAt(f.data.clips[name],time);
+  return sample;
+}
+function tile(atlas, frame, x=0, y=0, scale=1, opacity=1, origin=ASSETS.anchor) {
+  const c = atlas.cells[frame];
+  ctx.globalAlpha=opacity;
+  ctx.drawImage(atlas.image,c[0],c[1],c[2],c[3],x+(c[4]-origin[0])*scale,y+(c[5]-origin[1])*scale,c[2]*scale,c[3]*scale);
+  ctx.globalAlpha=1;
+}
+function effect(asset, id, time, x, y, scale, opacity=1) {
+  const {frame,index} = frameAt(asset.effects[id],time);
+  tile(asset.fx,frame,x,y,scale,opacity,asset.registration.origins[id]?.[index]);
+}
+function drawFighter(f, interpolation) {
+  const a=f.data;
+  const x=f.prevX+(f.x-f.prevX)*interpolation;
+  const height=f.prevY+(f.y-f.prevY)*interpolation;
+  const y=RULES.ground-height;
+  const falling=f.reaction?.rageArt && ["air-fall","knockdown","getup"].includes(f.reaction.type);
+  ctx.fillStyle = `rgba(12,22,19,${Math.max(.11,.35-height/490)})`;
+  ctx.beginPath();
+  ctx.ellipse(x,RULES.ground+2,f.reaction?.type==="knockdown"?73:43-height*.095,8-height*.026,0,0,Math.PI*2);
+  ctx.fill();
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(f.dir,1);
+  if ((f.enraged || f.action?.enraged) && (!falling || f.animTime<320)) {
+    effect(a,"ki-aura",f.now,falling?-25:0,6,falling?.73:.86,falling?.64*(1-f.animTime/320):.74);
+  }
+  const pose=bodyPose(f);
+  const [dx,dy]=a.offsets[pose.frame];
+  const alpha=f.invul>0 && !f.reaction && Math.floor(f.now/55)%2 ? .65 : 1;
+  const mirrorMatch=f.i===1 && game.fighters[0].data.id===a.id;
+  if (mirrorMatch) {ctx.shadowColor="#71e6d7"; ctx.shadowBlur=10;}
+  tile(a.body,pose.frame,dx,dy,1,alpha);
+  if (mirrorMatch) ctx.shadowBlur=0;
+  if (f.block || f.reaction?.type==="parry") {
+    const perfect=f.now-f.guardAt<180;
+    ctx.strokeStyle=perfect?"#fff4bc":"#95e5d4bd";
+    ctx.lineWidth=4;
+    ctx.beginPath();
+    ctx.ellipse(24,f.crouch?-63:-103,57,f.crouch?47:80,0,-1.08,1.08);
+    ctx.stroke();
+  }
+  if (f.reaction?.type==="stun") {
+    for (let i=0;i<3;i++) {
+      const a=f.now/300+i*2*Math.PI/3;
+      const rx=Math.cos(a)*37, ry=-200+Math.sin(a)*9;
+      ctx.fillStyle="#ffe298";
+      ctx.beginPath();
+      ctx.moveTo(rx,ry-7);ctx.lineTo(rx+5,ry);ctx.lineTo(rx,ry+7);ctx.lineTo(rx-5,ry);
+      ctx.fill();
+    }
+  }
+  if (f.action?.name==="blast" && !f.action.fired) {
+    const blast=a.registration.blast;
+    const charge=clamp(f.action.time/f.action.at,0,1);
+    const [x,y]=blast.hands[Math.min(pose.index,blast.hands.length-1)];
+    effect(a,blast.charge,f.action.time,x+dx,y+dy,.44+.30*charge);
+  }
+  ctx.restore();
+}
+function draw(interpolation=1) {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(arena.image,0,0,canvas.width,canvas.height);
+  const tone=ctx.createLinearGradient(0,0,0,119);
+  tone.addColorStop(0,"#12252091"); tone.addColorStop(1,"#12252000");
+  ctx.fillStyle=tone;ctx.fillRect(0,0,960,119);
+  ctx.save();
+  if (game.shake) ctx.translate(Math.sin(game.shake*.21)*game.shake*.017,0);
+  for (const f of game.fighters) drawFighter(f,interpolation);
+  for (const fx of game.effects) {
+    ctx.save();
+    ctx.translate(fx.x,fx.y);
+    ctx.scale(fx.dir,1);
+    effect(fx.owner.data,fx.effect,fx.elapsed,0,0,fx.scale);
+    ctx.restore();
+  }
+  for(const p of game.projectiles) {
+    ctx.save();
+    ctx.translate(p.x,p.y);
+    ctx.scale(p.dir,1);
+    const a=p.owner.data;
+    const blast=a.registration.blast;
+    effect(a,p.burst?blast.impact:blast.travel,p.burst?166-p.left:p.elapsed,0,0,blast.scale,p.burst?clamp(p.left/125,0,1):1);
+    ctx.restore();
+  }
+  for(const p of game.particles) {
+    ctx.fillStyle=p.color;ctx.globalAlpha=Math.min(p.left/180,1);
+    if (p.dust) {
+      ctx.globalAlpha*=.44;
+      ctx.beginPath();
+      ctx.ellipse(p.x,p.y,4+(240-p.left)*.038,2+(240-p.left)*.017,0,0,Math.PI*2);
+      ctx.fill();
+    } else ctx.fillRect(p.x,p.y,4,4);
+  }
+  ctx.globalAlpha=1;
+  if (game.text.length) {
+    const scale = canvas.clientWidth / canvas.width;
+    const fontSize = clamp(10 / scale, 15, 32);
+    ctx.font = `${fontSize}px "JFC Minecraft", Tahoma, Arial, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.strokeStyle = "#081425";
+    ctx.lineWidth = fontSize * .22;
+    for (const label of game.text) {
+      const inset = ctx.measureText(label.text).width / 2 + ctx.lineWidth + 3;
+      const x = clamp(label.x, inset, canvas.width - inset);
+      const y = Math.max(fontSize * 1.35, label.y - (770 - label.left) * .047);
+      ctx.fillStyle = label.color;
+      ctx.strokeText(label.text, x, y);
+      ctx.fillText(label.text, x, y);
+    }
+  }
+  ctx.restore();
+}
+function updateHUD() {
+  battleHud.classList.toggle("air-clearance", game.fighters.some(f=>f.y >= 170));
+  for(const f of game.fighters) {
+    const h=hud[f.i];
+    h.hp.style.width=(100*f.hp/f.maxHp)+"%";
+    const meter=h["rage-meter"];
+    const amount=Math.round(f.rage);
+    h.rage.style.width=f.rage+"%";
+    meter.classList.toggle("active",f.enraged);
+    if (meter.getAttribute("aria-valuenow")!==String(amount)) meter.setAttribute("aria-valuenow",String(amount));
+    h.guard.style.width=f.guard+"%";
+    h.vital.textContent=`${Math.ceil(f.hp)} HP`;
+    h.score.textContent="●".repeat(game.scores[f.i])+"○".repeat(game.wins-game.scores[f.i]);
+    h.form.textContent=f.enraged?"ĐANG NỘ":f.rage>=RULES.rageMax?"NỘ KHÍ ĐẦY":"NỘ KHÍ";
+  }
+  const player=game.fighters[0];
+  for (const [action,enabled] of [
+    ["power", !player.enraged && player.rage >= RULES.rageMax],
+    ["skill", player.enraged && player.rage >= MOVES.skill.cost],
+    ["blast", player.enraged && player.rage >= MOVES.blast.cost]
+  ]) byId("touch").querySelector(`button[data-action="${action}"]`).classList.toggle("charged",enabled);
+  byId("timer").textContent=game.roundMs?String(Math.ceil(game.timer/1000)):"∞";
+  byId("round").textContent="Hiệp "+game.round;
+  const result=game.roundWinner===0?"Bạn thắng":game.roundWinner===1?"Máy thắng":"Hòa";
+  const title=game.phase==="ready"?"Hiệp "+game.round:game.phase==="roundEnd"?game.decidedBy:shout>0?"Đấu!":"";
+  byId("banner").hidden=!title || paused || game.phase==="matchEnd";
+  byId("banner-title").textContent=title;
+  byId("banner-detail").textContent=game.phase==="roundEnd"?result:"";
+  const over=game.phase==="matchEnd";
+  byId("fight-overlay").hidden=!(paused||over);
+  byId("overlay-title").textContent=over?result+" trận":"Tạm dừng";
+  byId("overlay-detail").textContent=over?`Tỷ số ${game.scores.join(" – ")}`:"";
+  byId("resume").hidden=over;
+  byId("pause").disabled=over;
+}
+function frame(now) {
+  const dt=Math.min(Math.max(0,now-last),67);
+  last=now;
+  if(game) {
+    if(!paused&&!guide.open) {
+      dtCarry+=dt; shout=Math.max(0,shout-dt);
+      const step=1000/60;
+      while(dtCarry>=step) {
+        const prior=game.phase;
+        game.step(step,[pad,game.cpu(step)]);
+        if (game.soundEvents.length) {
+          for (const [name,x] of game.soundEvents) playSound(name,x);
+          game.soundEvents.length=0;
+        }
+        if(prior==="ready"&&game.phase==="fight") { shout=450; playSound("fight"); }
+        if(prior==="fight"&&game.phase==="roundEnd"&&game.decidedBy==="K.O.") playSound("ko");
+        if(prior!=="matchEnd"&&game.phase==="matchEnd") {
+          syncMusic();
+          byId("rematch").focus({preventScroll:true});
+        }
+        pad.tap.clear();pad.dash=0;dtCarry-=step;
+      }
+    }
+    draw(clamp(dtCarry/(1000/60),0,1));
+    updateHUD();
+  }
+  requestAnimationFrame(frame);
+}
+async function loadArtwork() {
+  byId("home").style.setProperty("--cover",`url("${new URL(ASSETS.cover,document.baseURI).href}")`);
+  const sprites=Object.values(ASSETS.fighters).flatMap(sprite=>[sprite.body,sprite.fx]);
+  await Promise.all([...ASSETS.stages,...sprites].map(atlas=>{
+    const im=new Image();atlas.image=im;im.src=atlas.uri;return im.decode();
+  }));
+  artwork=true;
+  byId("start").disabled=false;
+  byId("loading").textContent="";
+}
+loadArtwork().catch(()=>{byId("loading").textContent="Ảnh chưa tải được. Hãy mở lại index.html trong trình duyệt."});
+requestAnimationFrame(frame);

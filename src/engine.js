@@ -1,0 +1,541 @@
+const RULES = {
+  rageMax: 100, rageGainPerSecond: 4, rageDrainPerSecond: 5.5,
+  rageOnDamageDealt: .75, rageOnDamageTaken: .5, enragedDamage: 1.5,
+  left: 64, right: 896, ground: 445, minimumGap: 72,
+  jumpSpeed: 870, jumpGravity: 1720, airSpeedMultiplier: 1.42,
+};
+const MOVES = {
+  punch: { damage: 14, range: 102, guard: 16, reaction: "hurt-light", push: 115 },
+  kick: { damage: 24, range: 132, guard: 27, reaction: "hurt-heavy", push: 185 },
+  throw: { damage: 31, range: 89, guard: 0, reaction: "air-fall", push: 225 },
+  skill: { damage: 34, range: 169, guard: 37, reaction: "stun", push: 175, cost: 25 },
+  "punch-high": { damage: 15, range: 111, guard: 16, reaction: "hurt-light", push: 122, level: "high", band: [130, 212] },
+  "kick-high": { damage: 23, range: 137, guard: 29, reaction: "air-fall", push: 179, level: "high", band: [110, 213] },
+  "punch-low": { damage: 12, range: 103, guard: 17, reaction: "hurt-light", push: 100, level: "low", band: [15, 83] },
+  "kick-low": { damage: 19, range: 132, guard: 26, reaction: "knockdown", push: 166, level: "low", band: [0, 60] },
+  blast: { damage: 44, range: 0, guard: 47, reaction: "knockdown", push: 250, cost: 40 },
+};
+const ROSTER = {
+  nam: { name: "Lương Vũ Nam", speed: 216, skill: "Cú đánh iu thương", blast: "Kamehahaha",
+    damage: {punch:14, kick:24, skill:34, blast:44} },
+  ha: { name: "Đỗ Phương Hà", speed: 231, skill: "Chưởng Ngọc", blast: "Chưởng Ki Đỏ",
+    damage: {punch:12, kick:22, skill:31, blast:41} },
+};
+const REACTION_TIME = { "hurt-light": 200, "hurt-heavy": 250, stun: 900, knockdown: 1000, "air-fall": 2000, getup: 450, parry: 230 };
+const CPU = { easy: [335, 245, .20, .35], normal: [190, 160, .43, .62],
+  hard: [124, 108, .65, .82], nightmare: [84, 79, .75, .95] };
+const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+const movePriority = { throw:1, punch:2, kick:3, skill:4 };
+const edge = (pad, action) => pad.tap.has(action);
+const blankPad = () => ({ held: new Set(), tap: new Set(), dash: 0 });
+const hurtHeight = f => f.crouch ? 107 : 195;
+function faceOpponent(f, other) {
+  if (f.hp > 0 && !f.action && !f.reaction && f.x !== other.x) {
+    f.dir = f.x < other.x ? 1 : -1;
+  }
+}
+function motionKind(f, name = f.anim) {
+  for (const kind of ["walk", "run", "jump"]) {
+    if (name === kind || name === f.data.forms[kind]) return kind;
+  }
+  return null;
+}
+function baseDamage(profile, name) {
+  const move = MOVES[name];
+  const family = name.split("-")[0];
+  return (profile.damage[family] ?? MOVES[family].damage) + move.damage - MOVES[family].damage;
+}
+
+class Duel {
+  constructor(fighters, {seconds=99, bars=3, bestOf=3, difficulty="normal"} = {}, random=Math.random) {
+    this.art = fighters;
+    this.maxHp = bars * 100;
+    this.roundMs = seconds * 1000;
+    this.wins = (bestOf + 1) / 2;
+    this.difficulty = difficulty;
+    this.random = random;
+    this.scores = [0, 0];
+    this.round = 0;
+    this.cpuTimer = 0;
+    this.cpuGuard = 0;
+    this.nextRound();
+  }
+  nextRound() {
+    this.round++;
+    this.timer = this.roundMs;
+    this.cpuTimer = 0;
+    this.cpuGuard = 0;
+    this.cpuCrouch = false;
+    this.phase = "ready";
+    this.wait = 1000;
+    this.particles = [];
+    this.projectiles = [];
+    this.effects = [];
+    this.soundEvents = [];
+    this.hitstop = 0;
+    this.text = [];
+    this.shake = 0;
+    this.fighters = this.art.map((data, i) => ({
+      data, i, x: i ? 618 : 342, y: 0, prevX: i ? 618 : 342, prevY: 0, vy: 0, vx: 0, dir: i ? -1 : 1,
+      hp: this.maxHp, maxHp: this.maxHp, rage: 0, guard: 0, guardAt: -500,
+      block: false, crouch: false, dash: 0, action: null, reaction: null, enraged: false, invul: 0,
+      anim: "idle", animTime: 0, landedAt: -Infinity, now: 0, combo: 0, comboTime: 0, comboMoves: [],
+      pending: blankPad(),
+    }));
+  }
+  notify(text, fighter, color = "#fff0bb") {
+    this.text.push({ text, x: fighter.x, y: RULES.ground - fighter.y - 195, color, left: 770 });
+  }
+  cue(name, fighter) { this.soundEvents.push([name, fighter.x]); }
+  addRage(f, amount) { f.rage = clamp(f.rage + amount, 0, RULES.rageMax); }
+  gainFromDamage(attacker, defender, lost, enragedHit) {
+    if (!attacker.enraged && !enragedHit) this.addRage(attacker, lost * RULES.rageOnDamageDealt);
+    if (!defender.enraged) this.addRage(defender, lost * RULES.rageOnDamageTaken);
+  }
+  updateRage(f, dt) {
+    if (f.enraged) {
+      this.addRage(f, -dt * RULES.rageDrainPerSecond / 1000);
+      if (f.rage === 0) f.enraged = false;
+    } else if (f.hp > 0) {
+      this.addRage(f, dt * RULES.rageGainPerSecond / 1000);
+    }
+  }
+  formPose(f, name, en = f.enraged) { return en ? f.data.forms[name] ?? name : name; }
+  start(f, name) {
+    const pose = this.formPose(f, name);
+    const clip = f.data.clips[pose];
+    const move = MOVES[name];
+    const event = clip.events.find(e => ["hit", "custom:slash", "custom:projectile", f.data.formEvent].includes(e.name));
+    const at = move?.at ?? event?.at_ms ?? 0;
+    const visibleFrames = clip.durations[event?.position ?? 0];
+    f.action = {
+      name, pose, time: 0, fired: false,
+      at, activeUntil: clip.events.find(e=>e.name==="active_end")?.at_ms ?? at + visibleFrames,
+      duration: move?.duration ?? clip.milliseconds,
+      facing: f.dir, enraged: f.enraged, contactFrame:clip.frames[event?.position ?? 0],
+    };
+    this.play(f, pose, true);
+    if (move?.cost) this.notify(ROSTER[f.data.id][name], f, f.data.id === "nam" ? "#ffdbac" : "#ffb5cb");
+  }
+  play(f, anim, reset = false) {
+    if (reset || f.anim !== anim) {
+      const priorKind = motionKind(f);
+      const nextKind = motionKind(f, anim);
+      const keepStride = !reset && ["walk", "run"].includes(priorKind) && ["walk", "run"].includes(nextKind);
+      const prior = f.data.clips[f.anim].milliseconds;
+      const progress = (f.animTime % prior) / prior;
+      f.anim = anim;
+      f.animTime = keepStride ? progress * f.data.clips[anim].milliseconds : 0;
+    }
+  }
+  react(f, type, direction, push, rageArt = f.enraged) {
+    f.action = null;
+    f.block = false;
+    f.crouch = false;
+    f.dash = 0;
+    f.dir = -direction;
+    const pose = this.formPose(f, type, rageArt);
+    f.reaction = { type, pose, left: REACTION_TIME[type], rageArt };
+    f.vx = direction * push;
+    if (type === "air-fall") { f.y = Math.max(1, f.y); f.vy = Math.max(235, f.vy); }
+    this.play(f, pose, true);
+  }
+  strike(attacker, defender, name, direction, zone="body", enragedHit=attacker.enraged, contact=null) {
+    const m = MOVES[name];
+    if (!defender.hp || defender.invul > 0 || ["knockdown", "air-fall"].includes(defender.reaction?.type)) return;
+    const frontal = defender.dir === -direction;
+    const matchingGuard = m.level === "low" ? defender.crouch : m.level === "high" ? !defender.crouch : true;
+    if (name !== "throw" && frontal && defender.block && matchingGuard) {
+      const timing = defender.now - defender.guardAt;
+      if (timing <= 65) {
+        if (name !== "blast") this.react(attacker, "hurt-heavy", -direction, 134);
+        this.react(defender, "parry", direction, 0);
+        defender.guard = Math.max(0, defender.guard - 18);
+        this.notify("PHẢN ĐÒN", defender);
+        this.cue("parry", defender);
+        return;
+      }
+      if (timing <= 180) {
+        defender.vx = direction * 55;
+        this.notify("ĐỠ CHUẨN", defender, "#a7e8ff");
+        this.cue("parry", defender);
+        return;
+      }
+      defender.guard = clamp(defender.guard + m.guard, 0, 100);
+      defender.vx = direction * 70;
+      if (defender.guard < 100) {
+        const damage = baseDamage(ROSTER[attacker.data.id], name);
+        const chip = m.cost ? Math.round(damage * .15 * (enragedHit ? RULES.enragedDamage : 1)) : 0;
+        const lost = Math.min(chip, Math.max(0, defender.hp - 1));
+        defender.hp -= lost;
+        this.gainFromDamage(attacker, defender, lost, enragedHit);
+        this.notify("ĐỠ", defender, "#a7e8ff");
+        this.cue("guard", defender);
+        return;
+      }
+      this.react(defender, "stun", direction, 125);
+      defender.guard = 0;
+      this.notify("VỠ THỦ", defender, "#ffd282");
+      this.cue("guard-break", defender);
+      return;
+    }
+    const counter = defender.action && !defender.action.fired;
+    const zoneMultiplier = zone === "head" ? 1.2 : zone === "leg" ? .85 : 1;
+    const damage = Math.max(1, Math.round(baseDamage(ROSTER[attacker.data.id], name) * zoneMultiplier *
+      (enragedHit ? RULES.enragedDamage : 1) * (counter ? 1.15 : 1)));
+    const lost = Math.min(defender.hp, damage);
+    defender.hp -= lost;
+    const chain = name.startsWith("punch") ? "P" : name.startsWith("kick") ? "K" : null;
+    if (chain) attacker.comboMoves.push(chain);
+    else attacker.comboMoves.length = 0;
+    const signature = attacker.comboMoves.slice(-3).join("");
+    const route = signature === "PPP" ? "push" : signature === "KKK" || signature === "KKP" ? "lift" : signature === "PPK" ? "slam" : "";
+    const launched = name === "throw" || m.reaction === "air-fall" || defender.y > 12 || route === "lift" || route === "slam";
+    const type = launched ? "air-fall" : !defender.hp || route === "push" ? "knockdown" : (attacker.combo+1)%5 === 0 ? "stun" : m.reaction;
+    this.react(defender, type, direction, m.push + (route === "push" || signature === "KKP" ? 108 : 0));
+    if (route === "slam") {
+      defender.vy = 415;
+      defender.reaction.slam = true;
+    }
+    if (route === "lift") defender.vy = Math.max(defender.vy, 315);
+    this.gainFromDamage(attacker, defender, lost, enragedHit);
+    attacker.combo++;
+    attacker.comboTime = 1250;
+    this.shake = type === "knockdown" ? 185 : type === "hurt-light" ? 65 : 120;
+    this.cue(name==="blast" ? "impact" : type==="hurt-light" ? "hit-light" : "hit-heavy", defender);
+    this.notify(counter ? `PHẢN KÍCH · ${damage}` : zone === "head" ? `ĐẦU · ${damage}` : String(damage), defender);
+    if (attacker.combo > 1) this.notify(`${attacker.combo} HIT`, attacker, "#ffe28c");
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      this.particles.push({
+        x: contact?.x ?? defender.x - direction * 30, y: contact?.y ?? RULES.ground - defender.y - 112,
+        vx: Math.cos(a) * (96 + i * 6), vy: Math.sin(a) * 115 - 24,
+        left: 205 + i * 5, color: attacker.i ? "#8ee8da" : "#ffd790",
+      });
+    }
+  }
+  controls(f, other, pad, dt, intents) {
+    f.now += dt;
+    const kind = motionKind(f);
+    if (kind !== "walk" && kind !== "run") f.animTime += dt;
+    this.updateRage(f, dt);
+    f.invul = Math.max(0, f.invul - dt);
+    f.dash = Math.max(0, f.dash - dt);
+    if ((f.comboTime -= dt) < 0) { f.combo = 0; f.comboMoves.length = 0; }
+    if (f.comboMoves.length > 3) f.comboMoves.shift();
+    if (!f.block) f.guard = Math.max(0, f.guard - dt * .020);
+    if (f.reaction) {
+      f.reaction.left -= dt;
+      if (f.reaction.type !== "air-fall" && f.reaction.left <= 0 && f.hp > 0) {
+        if (f.reaction.type === "knockdown") {
+          this.react(f, "getup", -f.dir, 0, f.reaction.rageArt);
+          f.reaction.left = f.data.clips[f.anim].milliseconds;
+          f.invul = f.reaction.left + 115;
+          return;
+        }
+        f.reaction = null;
+      }
+      f.vx *= Math.exp(-dt / 215);
+      return;
+    }
+    if (!f.hp) return;
+    if (f.action) {
+      const a = f.action;
+      a.time += dt;
+      f.vx *= Math.exp(-dt / 70);
+      if (!a.fired && a.time >= a.at) {
+        a.fired = true;
+        if (a.name === "transform") {
+          f.enraged = true;
+          this.notify("NỘ KHÍ", f, f.i ? "#8ee8da" : "#ffd790");
+          this.cue("rage", f);
+        } else {
+          this.emitMove(f, a);
+        }
+      }
+      if (a.fired && a.name !== "transform" && a.name !== "blast" &&
+          !a.connected && a.time <= a.activeUntil) intents.push({ f, other, a });
+      if (a.time >= a.duration) f.action = null;
+      return;
+    }
+    faceOpponent(f, other);
+    const grounded = f.y <= .1;
+    f.crouch = grounded && pad.held.has("crouch");
+    f.block = grounded && pad.held.has("block");
+    if (f.block && edge(pad, "block")) f.guardAt = f.now;
+    if (f.block) {
+      f.vx *= Math.exp(-dt / 75);
+      this.play(f, this.formPose(f, f.crouch ? "block-low" : "block-high"));
+      return;
+    }
+    if (edge(pad, "power") && !f.enraged && grounded && f.rage >= RULES.rageMax) {
+      this.start(f, "transform");
+      return;
+    }
+    for (const input of ["throw", "blast", "skill", "kick", "punch"]) {
+      if (!edge(pad, input)) continue;
+      let name = input;
+      if (name === "punch" || name === "kick") {
+        if (f.crouch) name += "-low";
+        else if (pad.held.has("high")) name += "-high";
+      }
+      const cost = MOVES[name].cost ?? 0;
+      if (cost && (!f.enraged || f.rage < cost)) {
+        if (f.i === 0) this.notify(f.enraged ? "THIẾU NỘ KHÍ" : "CẦN BẬT NỘ KHÍ", f);
+        continue;
+      }
+      if (!grounded && (name === "throw" || cost)) continue;
+      this.start(f, name);
+      if (cost) {
+        this.addRage(f, -cost);
+        if (f.rage === 0) f.enraged = false;
+      }
+      return;
+    }
+    if (edge(pad, "jump") && grounded && !f.crouch) {
+      f.landedAt = -Infinity;
+      f.y = .2;
+      f.vy = RULES.jumpSpeed;
+      this.play(f, this.formPose(f, "jump"), true);
+      this.cue("jump", f);
+    }
+    if (pad.dash && grounded && !f.crouch) {
+      f.dash = 175;
+      f.vx = pad.dash * 405;
+      this.cue("dash", f);
+    } else if (!f.dash) {
+      const move = Number(pad.held.has("right")) - Number(pad.held.has("left"));
+      const airborne = f.y > .1;
+      const speed = ROSTER[f.data.id].speed * (airborne ? RULES.airSpeedMultiplier : f.crouch ? .35 : 1);
+      f.vx += (move * speed - f.vx) * Math.min(1, dt / (airborne ? 105 : 90));
+    }
+    if (f.y > .1) this.play(f, this.formPose(f, "jump"));
+    else this.play(f, this.formPose(f, f.crouch ? "crouch" : f.dash ? "run" : Math.abs(f.vx) > 42 ? "walk" : "idle"));
+  }
+  move(f, dt) {
+    f.x = clamp(f.x + f.vx * dt / 1000, RULES.left, RULES.right);
+    if (f.y > 0 || f.vy > 0) {
+      f.y = Math.max(0, f.y + f.vy * dt / 1000);
+      const gravity = f.reaction ? 1260 : RULES.jumpGravity;
+      f.vy = f.y > 0 ? f.vy - gravity * dt / 1000 : 0;
+      if (f.reaction?.slam && f.vy < 0) f.vy = Math.min(-630, f.vy);
+      if (!f.y && f.reaction?.type === "air-fall") {
+        this.cue("fall", f);
+        this.react(f, "knockdown", -f.dir, Math.abs(f.vx)*.55, f.reaction.rageArt);
+        if (f.data.clips[f.anim].durations.length > 3) {
+          f.animTime = f.data.clips[f.anim].durations.slice(0, 2).reduce((a, b) => a+b, 0);
+        }
+      } else if (!f.y && motionKind(f) === "jump" && !f.action && !f.reaction) {
+        f.landedAt = f.now;
+        this.cue("land", f);
+      }
+    }
+  }
+  separateBodies(p, q) {
+    // A fighter's feet must clear the other fighter's head before the bodies can cross.
+    const clear = p.y >= q.y + hurtHeight(q) || q.y >= p.y + hurtHeight(p);
+    if (clear || p.reaction?.type === "knockdown" || q.reaction?.type === "knockdown") return;
+    const left = p.prevX < q.prevX || (p.prevX === q.prevX && p.dir > 0) ? p : q;
+    const right = left === p ? q : p;
+    const overlap = RULES.minimumGap - (right.x - left.x);
+    if (overlap <= 0) return;
+    left.x = clamp(left.x - overlap / 2, RULES.left, RULES.right - RULES.minimumGap);
+    right.x = left.x + RULES.minimumGap;
+  }
+  advanceGait(f) {
+    const kind = motionKind(f);
+    if (kind !== "walk" && kind !== "run") return;
+    const clip = f.data.clips[f.anim];
+    const distance = Math.abs(f.x - f.prevX);
+    const previous = f.animTime;
+    const stride = kind === "run" ? 142 : 115;
+    f.animTime = (previous + distance * clip.milliseconds / stride) % clip.milliseconds;
+    if (distance > 1.5 && kind === "run" && clip.events.some(event => {
+      const at = event.at_ms;
+      return f.animTime >= previous ? previous <= at && at < f.animTime : at >= previous || at < f.animTime;
+    })) this.dust(f, 4);
+  }
+  dust(f, count) {
+    for (let i = 0; i < count; i++) this.particles.push({
+      x: f.x + (i - (count - 1)/2)*7, y: RULES.ground-3,
+      vx: (i-count/2)*21, vy: -20 - i*4, left: 190 + i*11, color: "#e3c69a", dust: true,
+    });
+  }
+  emitMove(f, a) {
+    const { name, facing } = a;
+    const family = name.split("-")[0];
+    this.cue(family==="skill" || family==="blast" ? family+"-"+f.data.id :
+             family==="punch" ? "swing-light" : family==="kick" ? "swing-heavy" : "throw", f);
+    const art = f.data.registration;
+    const [dx,dy] = f.data.offsets[a.contactFrame];
+    if (name === "skill") {
+      const [x,y] = art.skill.hand;
+      this.effects.push({ owner:f, effect:art.skill.effect, x:f.x+facing*(x+dx), y:RULES.ground-f.y+y+dy,
+                          dir:facing, elapsed:0, scale:art.skill.scale });
+    }
+    if (name !== "blast") return;
+    const [x,y] = art.blast.hands.at(-1);
+    this.projectiles.push({ name, owner:f, x:f.x+facing*(x+dx), y:RULES.ground-f.y+y+dy,
+                            dir:facing, left:1400, elapsed:0, burst:false, enraged:a.enraged });
+  }
+  contactFor({ f, other, a }) {
+    const {name, facing} = a;
+    const m = MOVES[name];
+    if (!other.hp || other.invul > 0 || ["knockdown","air-fall"].includes(other.reaction?.type)) return null;
+    const along = (other.x-f.x)*facing;
+    if (along < 0 || along > m.range) return null;
+    if (name === "throw" && (other.y > 12 || f.y > 12 || other.crouch || other.reaction)) return null;
+    const top = hurtHeight(other);
+    const handHeight = name === "skill" ? -f.data.registration.skill.hand[1] : null;
+    const [lo,hi] = handHeight ? [handHeight-38, handHeight+24] : m.band ?? [62,154];
+    const bottom = Math.max(f.y+lo,other.y+7);
+    const ceiling = Math.min(f.y+hi,other.y+top);
+    if (bottom > ceiling) return null;
+    const center = (bottom+ceiling)/2 - other.y;
+    const zone = name==="throw" || name==="skill" ? "body" : center > top*.70 ? "head" : center < top*.36 ? "leg" : "body";
+    return { f, other, a, zone, x:other.x-facing*29, y:RULES.ground-other.y-center };
+  }
+  resolveIntents(intents) {
+    const hits = intents.map(intent => this.contactFor(intent)).filter(Boolean);
+    const priority = hit => movePriority[hit.a.name.split("-")[0]];
+    for (const hit of hits) {
+      if (hits.some(other => priority(other) > priority(hit))) continue;
+      const {f, other, a, zone} = hit;
+      a.connected = true;
+      this.strike(f,other,a.name,a.facing,zone,a.enraged,hit);
+      this.hitstop = Math.max(this.hitstop, a.name === "skill" ? 116 : a.name.startsWith("kick") ? 83 : 66);
+    }
+  }
+  updateProjectiles(dt) {
+    for (const p of this.projectiles) {
+      p.left -= dt;
+      p.elapsed += dt;
+      if (p.burst) continue;
+      const other = this.fighters[1 - p.owner.i];
+      const prior = p.x;
+      p.x += p.dir * 565 * dt / 1000;
+      const left = Math.min(prior,p.x), right = Math.max(prior,p.x);
+      const top = RULES.ground-other.y-hurtHeight(other), bottom = RULES.ground-other.y-7;
+      if (right+12 >= other.x-30 && left-12 <= other.x+30 && p.y+16 >= top && p.y-16 <= bottom &&
+          other.invul <= 0 &&
+          !["knockdown", "air-fall"].includes(other.reaction?.type) && p.left > 0) {
+        p.x = clamp(other.x-p.dir*30,left,right);
+        p.y = clamp(p.y,top,bottom);
+        p.burst = true;
+        p.left = 166;
+        this.strike(p.owner, other, p.name, p.dir, "body", p.enraged, p);
+        this.hitstop = Math.max(this.hitstop,100);
+      }
+      if (p.x < -150 || p.x > 1100) p.left = 0;
+    }
+    this.projectiles = this.projectiles.filter(p => p.left > 0);
+  }
+  endRound() {
+    const [p, q] = this.fighters;
+    this.phase = "roundEnd";
+    this.wait = 1650;
+    const pRatio = p.hp / p.maxHp, qRatio = q.hp / q.maxHp;
+    const winner = pRatio === qRatio ? null : pRatio > qRatio ? p : q;
+    this.roundWinner = winner?.i ?? null;
+    if (winner) this.scores[winner.i]++;
+    this.decidedBy = !p.hp || !q.hp ? "K.O." : "Hết giờ";
+    this.projectiles = [];
+    if (winner && !winner.reaction && winner.y < 1) {
+      winner.action = null;
+      winner.block = false;
+      this.play(winner, this.formPose(winner, "victory"), true);
+      winner.vx = 0;
+    }
+  }
+  step(dt, pads) {
+    this.shake = Math.max(0, this.shake - dt);
+    for (const list of [this.particles, this.text]) for (const a of list) a.left -= dt;
+    this.particles = this.particles.filter(a => a.left > 0);
+    this.text = this.text.filter(a => a.left > 0);
+    for (const p of this.particles) { p.x += p.vx * dt / 1000; p.y += p.vy * dt / 1000; p.vy += dt * .36; }
+    if (this.phase === "matchEnd") return;
+    if (this.phase === "ready") {
+      if ((this.wait -= dt) <= 0) this.phase = "fight";
+      return;
+    }
+    const [p, q] = this.fighters;
+    for (const f of this.fighters) {
+      f.prevX = f.x;
+      f.prevY = f.y;
+    }
+    if (this.hitstop > 0 && this.phase === "fight") {
+      this.hitstop = Math.max(0,this.hitstop-dt);
+      this.fighters.forEach((f,i) => {
+        for (const action of pads[i].tap) f.pending.tap.add(action);
+        f.pending.dash ||= pads[i].dash;
+      });
+      return;
+    }
+    for (const effect of this.effects) effect.elapsed += dt;
+    this.effects = this.effects.filter(effect => effect.elapsed < effect.owner.data.effects[effect.effect].milliseconds);
+    if (this.phase === "roundEnd") {
+      for (const f of this.fighters) {
+        f.animTime += dt;
+        f.vx *= Math.exp(-dt / 215);
+        this.move(f, dt);
+      }
+      if ((this.wait -= dt) <= 0) {
+        if (this.scores.includes(this.wins)) this.phase = "matchEnd";
+        else this.nextRound();
+      }
+      return;
+    }
+    const intents = [];
+    this.fighters.forEach((f,i) => {
+      const input = {held:pads[i].held, tap:new Set([...f.pending.tap,...pads[i].tap]), dash:pads[i].dash||f.pending.dash};
+      f.pending = blankPad();
+      this.controls(f,this.fighters[1-i],input,dt,intents);
+    });
+    this.move(p, dt);
+    this.move(q, dt);
+    for (const f of this.fighters) if (f.landedAt === f.now && f.prevY > 0) this.dust(f, 8);
+    this.separateBodies(p, q);
+    faceOpponent(p, q);
+    faceOpponent(q, p);
+    for (const f of this.fighters) this.advanceGait(f);
+    this.resolveIntents(intents);
+    this.updateProjectiles(dt);
+    if (this.roundMs) this.timer = Math.max(0, this.timer - dt);
+    if (this.roundMs && !this.timer || !p.hp || !q.hp) this.endRound();
+  }
+  cpu(dt) {
+    const [opponent, f] = this.fighters;
+    const pad = blankPad();
+    const gap = Math.abs(f.x - opponent.x);
+    if (this.phase !== "fight") return pad;
+    if (gap > 94) pad.held.add(f.x > opponent.x ? "left" : "right");
+    this.cpuTimer -= dt;
+    this.cpuGuard -= dt;
+    if (this.cpuGuard > 0) {
+      pad.held.add("block");
+      if (this.cpuCrouch) pad.held.add("crouch");
+    }
+    if (this.cpuTimer > 0 || f.action || f.reaction) return pad;
+    const [base, jitter, defense, attack] = CPU[this.difficulty];
+    this.cpuTimer = base + this.random() * jitter;
+    const incoming = this.projectiles.find(p => p.owner === opponent && !p.burst && Math.abs(p.x - f.x) < 125);
+    if (this.cpuGuard < 0 && (incoming || gap < 153 && opponent.action && !opponent.action.fired) && this.random() < defense) {
+      this.cpuGuard = 245;
+      this.cpuCrouch = incoming || opponent.action?.name.endsWith("-low");
+      pad.held.add("block");
+      if (this.cpuCrouch) pad.held.add("crouch");
+      pad.tap.add("block");
+    } else if (f.enraged && f.rage >= MOVES.blast.cost && gap >= 155 && gap < 420) {
+      pad.tap.add("blast");
+    } else if (f.enraged && f.rage >= MOVES.skill.cost && gap < 166) {
+      pad.tap.add("skill");
+    } else if (f.rage >= RULES.rageMax && !f.enraged) pad.tap.add("power");
+    else if (gap <= 89 && opponent.block && !opponent.crouch && this.random() < attack) pad.tap.add("throw");
+    else if (gap < 138 && this.random() < attack * .29) {
+      pad.held.add(opponent.crouch || this.random() < .42 ? "crouch" : "high");
+      pad.tap.add("kick");
+    } else if (gap < 128 && this.random() < attack) pad.tap.add(gap > 101 || this.random() < .44 ? "kick" : "punch");
+    else if (gap > 190 && this.random() < attack * .32) pad.dash = f.x > opponent.x ? -1 : 1;
+    return pad;
+  }
+}
