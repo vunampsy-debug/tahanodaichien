@@ -124,9 +124,22 @@ function showFighter(side) {
   const title=document.createElement("h3");
   title.textContent=profile.name;
   const stats=document.createElement("dl");
-  const special=action=>profile.fixedSpecialDamage
-    ? `${profile[action]} · ${profile.damage[action]} sát thương`
-    : profile[action];
+  const percent=fraction=>`${(fraction*100).toLocaleString("vi-VN")}% máu tối đa`;
+  function special(action) {
+    const shots=profile.projectiles?.[action]?.shots;
+    const name=profile[action];
+    if (!shots) return profile.fixedSpecialDamage ? `${name} · ${profile.damage[action]} sát thương` : name;
+    if (shots.length===1) {
+      const [{damage,maxHpFraction}]=shots;
+      return `${name} · ${damage}${maxHpFraction ? ` + ${percent(maxHpFraction)}` : " sát thương"}`;
+    }
+    const bonuses=new Map();
+    shots.forEach(({maxHpFraction},index)=>{
+      if (maxHpFraction) bonuses.set(maxHpFraction,[...(bonuses.get(maxHpFraction) ?? []),index+1]);
+    });
+    const details=[...bonuses].map(([fraction,notes])=>`Nốt ${notes.join(", ")} +${percent(fraction)}`);
+    return [`${name} · ${shots.map(shot=>shot.damage).join("/")} sát thương`,...details].join(". ");
+  }
   let blast=special("blast");
   if (profile.blastDot) {
     const {fraction,interval,duration}=profile.blastDot;
@@ -404,11 +417,11 @@ function drawFighter(f, interpolation) {
       ctx.fill();
     }
   }
-  const blast=a.registration.blast;
-  if (f.action?.name==="blast" && !f.action.fired && blast.charge) {
+  const flight=a.registration[f.action?.name];
+  if (flight?.charge && !f.action.fired) {
     const charge=clamp(f.action.time/f.action.at,0,1);
-    const [x,y]=blast.hands[Math.min(pose.index,blast.hands.length-1)];
-    effect(a,blast.charge,f.action.time,x+dx,y+dy,.44+.30*charge);
+    const [x,y]=flight.hands?.[Math.min(pose.index,flight.hands.length-1)] ?? flight.hand;
+    effect(a,flight.charge,f.action.time,x+dx,y+dy,.44+.30*charge);
   }
   ctx.restore();
 }
@@ -429,12 +442,14 @@ function draw(interpolation=1) {
     ctx.restore();
   }
   for(const p of game.projectiles) {
+    if (p.delay>0) continue;
+    const a=p.owner.data;
+    const flight=a.registration[p.name];
     ctx.save();
     ctx.translate(p.x,p.y);
-    ctx.scale(p.dir,1);
-    const a=p.owner.data;
-    const blast=a.registration.blast;
-    effect(a,p.burst?blast.impact:blast.travel,p.burst?166-p.left:p.elapsed,0,0,blast.scale,p.burst?clamp(p.left/125,0,1):1);
+    ctx.scale(flight.upright ? 1 : p.dir,1);
+    const travel=p.shot?.maxHpFraction ? flight.accent ?? flight.travel : flight.travel;
+    effect(a,p.burst?flight.impact:travel,p.burst?166-p.left:p.elapsed,0,0,flight.scale,p.burst?clamp(p.left/125,0,1):1);
     ctx.restore();
   }
   for(const p of game.particles) {

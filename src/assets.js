@@ -303,3 +303,249 @@ ASSETS.fighters.duong = {
   face: "./media/duong-face.ccc155d6c351.webp",
   portrait: "./media/duong-portrait.c4982245e1e5.webp"
 };
+
+ASSETS.fighters.dat = {
+  id: "dat",
+  body: {
+    uri: "./media/dat-body.c82d0d59e47a.webp",
+    cells: [
+      [2,2,116,201,99,85],
+      [120,2,162,200,74,86],
+      [284,2,139,198,86,88],
+      [425,2,130,166,84,120],
+      [557,2,190,195,62,91],
+      [749,2,160,196,98,90],
+      [911,2,103,148,116,139],
+      [1016,2,111,194,80,92],
+      [1129,2,206,104,47,183],
+      [1337,2,190,195,62,91],
+      [2,205,116,201,99,85],
+      [120,205,114,198,100,88],
+      [236,205,112,194,104,92],
+      [350,205,83,201,113,85],
+      [435,205,157,194,80,92],
+      [594,205,136,193,91,93],
+      [732,205,99,142,117,145],
+      [833,205,113,196,97,90],
+      [948,205,127,163,83,124],
+      [1077,205,157,192,100,95],
+      [1236,205,148,134,81,153],
+      [1386,205,118,123,112,163],
+      [2,408,109,191,77,95],
+      [113,408,206,104,42,171],
+      [321,408,189,194,62,92],
+      [512,408,113,196,98,90],
+      [627,408,188,193,59,93],
+      [817,408,114,198,100,88],
+      [933,408,116,201,99,85],
+      [1051,408,162,200,81,86],
+      [1215,408,138,198,84,88],
+      [1355,408,130,166,83,120],
+      [2,611,190,195,61,91],
+      [194,611,156,196,104,90],
+      [352,611,105,148,103,139],
+      [459,611,106,194,94,92],
+      [567,611,206,77,47,210],
+      [775,611,233,195,41,91],
+      [1010,611,129,201,100,85],
+      [1141,611,114,198,100,88],
+      [1257,611,112,194,104,92],
+      [1371,611,83,201,113,85],
+      [2,814,157,194,87,92],
+      [161,814,135,193,88,93],
+      [298,814,101,142,105,145],
+      [401,814,113,196,96,90],
+      [516,814,127,163,81,124],
+      [645,814,153,192,106,95],
+      [800,814,148,134,81,153],
+      [950,814,115,123,116,163],
+      [1067,814,105,191,91,95],
+      [1174,814,206,77,42,198],
+      [2,1012,232,194,41,92],
+      [236,1012,113,196,97,90],
+      [351,1012,231,193,38,93],
+      [584,1012,128,198,100,88],
+      [714,1012,132,195,110,91],
+      [848,1012,131,193,111,93]
+    ]
+  },
+  fx: {
+    uri: "./media/dat-fx.a3f472172a53.webp",
+    cells: [
+      [2,2,182,203,62,83],
+      [186,2,201,263,49,23],
+      [389,2,216,263,42,23],
+      [607,2,217,258,41,28],
+      [826,2,57,92,122,104],
+      [885,2,63,100,119,100],
+      [950,2,44,57,128,122],
+      [996,2,47,62,127,120],
+      [1045,2,48,64,126,118],
+      [1095,2,55,74,123,113],
+      [1152,2,47,45,127,128],
+      [1201,2,61,59,120,121],
+      [1264,2,71,69,115,116],
+      [1337,2,42,35,130,133],
+      [1381,2,42,35,130,133]
+    ]
+  },
+  clips: {
+    "idle": {"frames":[0,11,0,11],"durations":[250,200,250,200],"loop":true,"milliseconds":900,"events":[]},
+    "tux-idle": {"frames":[28,39,28,39],"durations":[250,200,250,200],"loop":true,"milliseconds":900,"events":[]},
+    "walk": {"frames":[1,13,2,13],"durations":[150,150,150,150],"loop":true,"milliseconds":600,"events":[{"name":"step_l","at_ms":0,"position":0},{"name":"step_r","at_ms":300,"position":2}]},
+    "tux-walk": {"frames":[29,41,30,41],"durations":[150,150,150,150],"loop":true,"milliseconds":600,"events":[{"name":"step_l","at_ms":0,"position":0},{"name":"step_r","at_ms":300,"position":2}]},
+    "run": {"frames":[14,13,15,13],"durations":[83,100,84,100],"loop":true,"milliseconds":367,"events":[{"name":"step_l","at_ms":83,"position":1},{"name":"step_r","at_ms":267,"position":3}]},
+    "tux-run": {"frames":[42,41,43,41],"durations":[83,100,84,100],"loop":true,"milliseconds":367,"events":[{"name":"step_l","at_ms":83,"position":1},{"name":"step_r","at_ms":267,"position":3}]},
+    "jump": {"frames":[16,3,18,3,6,0],"durations":[117,130,150,136,117,100],"loop":false,"milliseconds":750,"events":[{"name":"custom:takeoff","at_ms":117,"position":1},{"name":"impact","at_ms":533,"position":4}]},
+    "tux-jump": {"frames":[44,31,46,31,34,28],"durations":[117,130,150,136,117,100],"loop":false,"milliseconds":750,"events":[{"name":"custom:takeoff","at_ms":117,"position":1},{"name":"impact","at_ms":533,"position":4}]},
+    "punch": {"frames":[0,12,4,11,0],"durations":[83,67,100,133,84],"loop":false,"milliseconds":467,"events":[{"name":"tell","at_ms":0,"position":0},{"name":"hit","at_ms":150,"position":2},{"name":"active_end","at_ms":250,"position":3}]},
+    "tux-punch": {"frames":[28,40,32,39,28],"durations":[83,67,100,133,84],"loop":false,"milliseconds":467,"events":[{"name":"tell","at_ms":0,"position":0},{"name":"hit","at_ms":150,"position":2},{"name":"active_end","at_ms":250,"position":3}]},
+    "kick": {"frames":[12,3,5,19,0],"durations":[83,117,117,133,83],"loop":false,"milliseconds":533,"events":[{"name":"tell","at_ms":0,"position":0},{"name":"hit","at_ms":200,"position":2},{"name":"active_end","at_ms":317,"position":3}]},
+    "tux-kick": {"frames":[40,31,33,47,28],"durations":[83,117,117,133,83],"loop":false,"milliseconds":533,"events":[{"name":"tell","at_ms":0,"position":0},{"name":"hit","at_ms":200,"position":2},{"name":"active_end","at_ms":317,"position":3}]},
+    "hurt-light": {"frames":[17,7,22,17,0],"durations":[67,83,100,83,84],"loop":false,"milliseconds":417,"events":[{"name":"impact","at_ms":67,"position":1}]},
+    "tux-hurt-light": {"frames":[45,35,50,45,28],"durations":[67,83,100,83,84],"loop":false,"milliseconds":417,"events":[{"name":"impact","at_ms":67,"position":1}]},
+    "hurt-heavy": {"frames":[0,7,22,17,0],"durations":[83,150,150,150,100],"loop":false,"milliseconds":633,"events":[{"name":"impact","at_ms":83,"position":1}]},
+    "tux-hurt-heavy": {"frames":[28,35,50,45,28],"durations":[83,150,150,150,100],"loop":false,"milliseconds":633,"events":[{"name":"impact","at_ms":83,"position":1}]},
+    "stun": {"frames":[22,7],"durations":[183,183],"loop":true,"milliseconds":366,"events":[]},
+    "tux-stun": {"frames":[50,35],"durations":[183,183],"loop":true,"milliseconds":366,"events":[]},
+    "knockdown": {"frames":[7,23,8,8],"durations":[100,117,150,433],"loop":false,"milliseconds":800,"events":[{"name":"custom:airborne","at_ms":100,"position":1},{"name":"impact","at_ms":367,"position":3}]},
+    "tux-knockdown": {"frames":[35,51,36,36],"durations":[100,117,150,433],"loop":false,"milliseconds":800,"events":[{"name":"custom:airborne","at_ms":100,"position":1},{"name":"impact","at_ms":367,"position":3}]},
+    "punch-high": {"frames":[12,11,4,0],"durations":[67,66,84,133],"loop":false,"milliseconds":350,"events":[{"name":"hit","at_ms":133,"position":2},{"name":"active_end","at_ms":217,"position":3}]},
+    "tux-punch-high": {"frames":[40,39,32,28],"durations":[67,66,84,133],"loop":false,"milliseconds":350,"events":[{"name":"hit","at_ms":133,"position":2},{"name":"active_end","at_ms":217,"position":3}]},
+    "kick-high": {"frames":[17,3,5,19],"durations":[83,100,117,183],"loop":false,"milliseconds":483,"events":[{"name":"hit","at_ms":183,"position":2},{"name":"active_end","at_ms":300,"position":3}]},
+    "tux-kick-high": {"frames":[45,31,33,47],"durations":[83,100,117,183],"loop":false,"milliseconds":483,"events":[{"name":"hit","at_ms":183,"position":2},{"name":"active_end","at_ms":300,"position":3}]},
+    "punch-low": {"frames":[16,6,20,6],"durations":[67,66,84,133],"loop":false,"milliseconds":350,"events":[{"name":"hit","at_ms":133,"position":2},{"name":"active_end","at_ms":217,"position":3}]},
+    "tux-punch-low": {"frames":[44,34,48,34],"durations":[67,66,84,133],"loop":false,"milliseconds":350,"events":[{"name":"hit","at_ms":133,"position":2},{"name":"active_end","at_ms":217,"position":3}]},
+    "kick-low": {"frames":[6,16,21,6],"durations":[83,100,117,183],"loop":false,"milliseconds":483,"events":[{"name":"hit","at_ms":183,"position":2},{"name":"active_end","at_ms":300,"position":3}]},
+    "tux-kick-low": {"frames":[34,44,49,34],"durations":[83,100,117,183],"loop":false,"milliseconds":483,"events":[{"name":"hit","at_ms":183,"position":2},{"name":"active_end","at_ms":300,"position":3}]},
+    "block-high": {"frames":[17,22],"durations":[150,150],"loop":true,"milliseconds":300,"events":[]},
+    "tux-block-high": {"frames":[45,50],"durations":[150,150],"loop":true,"milliseconds":300,"events":[]},
+    "block-low": {"frames":[6,16],"durations":[150,150],"loop":true,"milliseconds":300,"events":[]},
+    "tux-block-low": {"frames":[34,44],"durations":[150,150],"loop":true,"milliseconds":300,"events":[]},
+    "crouch": {"frames":[6,16],"durations":[267,266],"loop":true,"milliseconds":533,"events":[]},
+    "tux-crouch": {"frames":[34,44],"durations":[267,266],"loop":true,"milliseconds":533,"events":[]},
+    "throw": {"frames":[0,12,24,11],"durations":[83,100,100,200],"loop":false,"milliseconds":483,"events":[{"name":"hit","at_ms":183,"position":2}]},
+    "tux-throw": {"frames":[28,40,52,39],"durations":[83,100,100,200],"loop":false,"milliseconds":483,"events":[{"name":"hit","at_ms":183,"position":2}]},
+    "air-fall": {"frames":[7,23,23,8],"durations":[83,100,117,167],"loop":false,"milliseconds":467,"events":[{"name":"custom:airborne","at_ms":0,"position":0}]},
+    "tux-air-fall": {"frames":[35,51,51,36],"durations":[83,100,117,167],"loop":false,"milliseconds":467,"events":[{"name":"custom:airborne","at_ms":0,"position":0}]},
+    "cast": {"frames":[12,25,9,0],"durations":[117,116,134,183],"loop":false,"milliseconds":550,"events":[{"name":"custom:projectile","at_ms":233,"position":2}]},
+    "tux-cast": {"frames":[40,53,37,28],"durations":[117,116,134,183],"loop":false,"milliseconds":550,"events":[{"name":"custom:projectile","at_ms":233,"position":2}]},
+    "getup": {"frames":[8,6,11,0],"durations":[100,133,150,117],"loop":false,"milliseconds":500,"events":[]},
+    "tux-getup": {"frames":[36,34,39,28],"durations":[100,133,150,117],"loop":false,"milliseconds":500,"events":[]},
+    "parry": {"frames":[17,22,17,0],"durations":[33,50,67,100],"loop":false,"milliseconds":250,"events":[]},
+    "tux-parry": {"frames":[45,50,45,28],"durations":[33,50,67,100],"loop":false,"milliseconds":250,"events":[]},
+    "victory": {"frames":[11,12,10,27],"durations":[133,167,180,300],"loop":false,"milliseconds":780,"events":[]},
+    "tux-victory": {"frames":[39,40,38,55],"durations":[133,167,180,300],"loop":false,"milliseconds":780,"events":[]},
+    "transform": {"frames":[11,12,28,39],"durations":[200,200,183,350],"loop":false,"milliseconds":933,"events":[{"name":"custom:dat_form","at_ms":400,"position":2}]},
+    "skill": {"frames":[12,25,9,26,0],"durations":[130,137,137,147,95],"loop":false,"milliseconds":646,"events":[{"name":"custom:projectile","at_ms":267,"position":2}]},
+    "tux-skill": {"frames":[40,53,37,54,28],"durations":[130,137,137,147,95],"loop":false,"milliseconds":646,"events":[{"name":"custom:projectile","at_ms":267,"position":2}]},
+    "tux-blast": {"frames":[28,53,56,57,56,57,56,57,56,28],"durations":[140,143,118,118,118,118,118,118,118,96],"loop":false,"milliseconds":1205,"events":[{"name":"custom:projectile","at_ms":283,"position":2}]},
+    "blast": {"frames":[28,53,56,57,56,57,56,57,56,28],"durations":[140,143,118,118,118,118,118,118,118,96],"loop":false,"milliseconds":1205,"events":[{"name":"custom:projectile","at_ms":283,"position":2}]}
+  },
+  effects: {
+    "ki-aura": {"frames":[0,1,2,3],"durations":[117,133,117,133],"loop":true,"milliseconds":500,"events":[]},
+    "clef-flight": {"frames":[4,5],"durations":[92,92],"loop":true,"milliseconds":184,"events":[]},
+    "note-flight": {"frames":[6,7],"durations":[81,81],"loop":true,"milliseconds":162,"events":[]},
+    "note-accent": {"frames":[8,9],"durations":[81,81],"loop":true,"milliseconds":162,"events":[]},
+    "music-impact": {"frames":[10,11,12],"durations":[48,50,68],"loop":false,"milliseconds":166,"events":[]},
+    "music-charge": {"frames":[13,14],"durations":[87,87],"loop":true,"milliseconds":174,"events":[]}
+  },
+  forms: {"idle":"tux-idle","walk":"tux-walk","run":"tux-run","jump":"tux-jump","punch":"tux-punch","kick":"tux-kick","hurt-light":"tux-hurt-light","hurt-heavy":"tux-hurt-heavy","stun":"tux-stun","knockdown":"tux-knockdown","punch-high":"tux-punch-high","kick-high":"tux-kick-high","punch-low":"tux-punch-low","kick-low":"tux-kick-low","block-high":"tux-block-high","block-low":"tux-block-low","crouch":"tux-crouch","throw":"tux-throw","air-fall":"tux-air-fall","cast":"tux-cast","getup":"tux-getup","parry":"tux-parry","victory":"tux-victory","skill":"tux-skill","blast":"tux-blast"},
+  formEvent: "custom:dat_form",
+  offsets: [[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]],
+  registration: {
+    "skill": {
+      "hand": [
+        68,
+        -146
+      ],
+      "travel": "clef-flight",
+      "impact": "music-impact",
+      "charge": "music-charge",
+      "scale": 1,
+      "upright": true
+    },
+    "blast": {
+      "hands": [
+        [
+          43,
+          -146
+        ],
+        [
+          49,
+          -151
+        ],
+        [
+          66,
+          -149
+        ]
+      ],
+      "travel": "note-flight",
+      "accent": "note-accent",
+      "impact": "music-impact",
+      "charge": "music-charge",
+      "scale": 1,
+      "upright": true
+    },
+    "origins": {
+      "clef-flight": [
+        [
+          150,
+          150
+        ],
+        [
+          150,
+          150
+        ]
+      ],
+      "note-flight": [
+        [
+          150,
+          150
+        ],
+        [
+          150,
+          150
+        ]
+      ],
+      "note-accent": [
+        [
+          150,
+          150
+        ],
+        [
+          150,
+          150
+        ]
+      ],
+      "music-impact": [
+        [
+          150,
+          150
+        ],
+        [
+          150,
+          150
+        ],
+        [
+          150,
+          150
+        ]
+      ],
+      "music-charge": [
+        [
+          150,
+          150
+        ],
+        [
+          150,
+          150
+        ]
+      ]
+    }
+  },
+  face: "./media/dat-face.d367d32b3e7f.webp",
+  portrait: "./media/dat-portrait.f08ba3b9b908.webp"
+};
+ASSETS.sounds["skill-dat"] = "./media/skill-dat.57d797b111cb.wav";
+ASSETS.sounds["blast-dat"] = "./media/blast-dat.a3e64bb2e44d.wav";

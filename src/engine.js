@@ -15,6 +15,7 @@ const MOVES = {
   "kick-low": { damage: 19, range: 132, guard: 26, reaction: "knockdown", push: 166, level: "low", band: [0, 60] },
   blast: { damage: 44, range: 0, guard: 47, reaction: "knockdown", push: 250, cost: 40 },
 };
+const NOTE_IMPACT = { ...MOVES.blast, guard: 9, reaction: "hurt-light", push: 34 };
 const ROSTER = {
   nam: { name: "Lương Vũ Nam", speed: 216, skill: "Cú đánh iu thương", blast: "Kamehahaha",
     damage: {punch:14, kick:24, skill:34, blast:44} },
@@ -24,6 +25,15 @@ const ROSTER = {
     damage: {punch:13, kick:23, skill:45, blast:45}, fixedSpecialDamage: true,
     blastDot: {fraction:.01, interval:500, duration:3500},
     sounds: {skill:"swing-heavy", blast:"throw"} },
+  dat: { name: "Bùi Văn Đạt", speed: 227, skill: "Khóa Sol", blast: "Nốt nhạc du dương",
+    damage: {punch:13, kick:23},
+    projectiles: {
+      skill: {speed:620, shots:[{damage:30, maxHpFraction:.08}]},
+      blast: {speed:650, interval:118, light:true, shots:[
+        {damage:5}, {damage:5}, {damage:6, maxHpFraction:.05}, {damage:7},
+        {damage:8}, {damage:9}, {damage:10, maxHpFraction:.05},
+      ]},
+    } },
 };
 const REACTION_TIME = { "hurt-light": 200, "hurt-heavy": 250, stun: 900, knockdown: 1000, "air-fall": 2000, getup: 450, parry: 230 };
 const CPU = { easy: [335, 245, .20, .35], normal: [190, 160, .43, .62],
@@ -118,6 +128,7 @@ class Duel {
       at, activeUntil: clip.events.find(e=>e.name==="active_end")?.at_ms ?? at + visibleFrames,
       duration: move?.duration ?? clip.milliseconds,
       facing: f.dir, enraged: f.enraged, contactFrame:clip.frames[event?.position ?? 0],
+      projectile: ROSTER[f.data.id].projectiles?.[name],
     };
     this.play(f, pose, true);
     if (move?.cost) this.notify(ROSTER[f.data.id][name], f, f.data.id === "nam" ? "#ffdbac" : "#ffb5cb");
@@ -146,18 +157,20 @@ class Duel {
     this.play(f, pose, true);
   }
   strike(attacker, defender, name, direction, zone="body", enragedHit=attacker.enraged, contact=null) {
-    const m = MOVES[name];
+    const shot = contact?.shot;
+    const lightShot = contact?.light;
+    const m = lightShot ? NOTE_IMPACT : MOVES[name];
     if (!defender.hp || defender.invul > 0 || ["knockdown", "air-fall"].includes(defender.reaction?.type)) return;
     const profile = ROSTER[attacker.data.id];
-    const directDamage = baseDamage(profile, name);
-    const fixed = profile.fixedSpecialDamage && m.cost > 0;
+    const directDamage = shot ? shot.damage + defender.maxHp * (shot.maxHpFraction ?? 0) : baseDamage(profile, name);
+    const fixed = shot || profile.fixedSpecialDamage && m.cost > 0;
     const rageMultiplier = enragedHit && !fixed ? RULES.enragedDamage : 1;
     const frontal = defender.dir === -direction;
     const matchingGuard = m.level === "low" ? defender.crouch : m.level === "high" ? !defender.crouch : true;
     if (name !== "throw" && frontal && defender.block && matchingGuard) {
       const timing = defender.now - defender.guardAt;
       if (timing <= 65) {
-        if (name !== "blast") this.react(attacker, "hurt-heavy", -direction, 134);
+        if (name !== "blast" && !shot) this.react(attacker, "hurt-heavy", -direction, 134);
         this.react(defender, "parry", direction, 0);
         defender.guard = Math.max(0, defender.guard - 18);
         this.notify("PHẢN ĐÒN", defender);
@@ -205,8 +218,10 @@ class Duel {
     else attacker.comboMoves.length = 0;
     const signature = attacker.comboMoves.slice(-3).join("");
     const route = signature === "PPP" ? "push" : signature === "KKK" || signature === "KKP" ? "lift" : signature === "PPK" ? "slam" : "";
-    const launched = name === "throw" || m.reaction === "air-fall" || defender.y > 12 || route === "lift" || route === "slam";
-    const type = launched ? "air-fall" : !defender.hp || route === "push" ? "knockdown" : (attacker.combo+1)%5 === 0 ? "stun" : m.reaction;
+    const launched = (!lightShot || !defender.hp) &&
+      (name === "throw" || m.reaction === "air-fall" || defender.y > 12 || route === "lift" || route === "slam");
+    const type = launched ? "air-fall" : !defender.hp || route === "push" ? "knockdown" :
+      !lightShot && (attacker.combo+1)%5 === 0 ? "stun" : m.reaction;
     this.react(defender, type, direction, m.push + (route === "push" || signature === "KKP" ? 108 : 0));
     if (route === "slam") {
       defender.vy = 415;
@@ -217,7 +232,7 @@ class Duel {
     attacker.combo++;
     attacker.comboTime = 1250;
     this.shake = type === "knockdown" ? 185 : type === "hurt-light" ? 65 : 120;
-    this.cue(name==="blast" ? "impact" : type==="hurt-light" ? "hit-light" : "hit-heavy", defender);
+    this.cue(type==="hurt-light" ? "hit-light" : name==="blast" || shot ? "impact" : "hit-heavy", defender);
     this.notify(counter ? `PHẢN KÍCH · ${damage}` : zone === "head" ? `ĐẦU · ${damage}` : String(damage), defender);
     if (attacker.combo > 1) this.notify(`${attacker.combo} HIT`, attacker, "#ffe28c");
     for (let i = 0; i < 12; i++) {
@@ -268,7 +283,7 @@ class Duel {
           this.emitMove(f, a);
         }
       }
-      if (a.fired && a.name !== "transform" && a.name !== "blast" &&
+      if (a.fired && a.name !== "transform" && a.name !== "blast" && !a.projectile &&
           !a.connected && a.time <= a.activeUntil) intents.push({ f, other, a });
       if (a.time >= a.duration) f.action = null;
       return;
@@ -377,7 +392,7 @@ class Duel {
     });
   }
   emitMove(f, a) {
-    const { name, facing } = a;
+    const { name, facing, projectile } = a;
     const family = name.split("-")[0];
     const sound = ROSTER[f.data.id].sounds?.[family] ??
       (family==="skill" || family==="blast" ? family+"-"+f.data.id :
@@ -385,15 +400,24 @@ class Duel {
     this.cue(sound, f);
     const art = f.data.registration;
     const [dx,dy] = f.data.offsets[a.contactFrame];
-    if (name === "skill") {
+    if (name === "skill" && !projectile) {
       const [x,y] = art.skill.hand;
       this.effects.push({ owner:f, effect:art.skill.effect, x:f.x+facing*(x+dx), y:RULES.ground-f.y+y+dy,
                           dir:facing, elapsed:0, scale:art.skill.scale });
     }
-    if (name !== "blast") return;
-    const [x,y] = art.blast.hands.at(-1);
-    this.projectiles.push({ name, owner:f, x:f.x+facing*(x+dx), y:RULES.ground-f.y+y+dy,
-                            dir:facing, left:1400, elapsed:0, burst:false, enraged:a.enraged });
+    if (name !== "blast" && !projectile) return;
+    const launch = art[name];
+    const [x,y] = launch.hand ?? launch.hands.at(-1);
+    const flight = { name, owner:f, x:f.x+facing*(x+dx), y:RULES.ground-f.y+y+dy,
+                     dir:facing, left:1400, elapsed:0, burst:false, enraged:a.enraged };
+    if (!projectile) {
+      this.projectiles.push(flight);
+      return;
+    }
+    projectile.shots.forEach((shot,index) => {
+      this.projectiles.push({ ...flight, shot, delay:index*(projectile.interval ?? 0),
+                              speed:projectile.speed, light:projectile.light });
+    });
   }
   contactFor({ f, other, a }) {
     const {name, facing} = a;
@@ -425,12 +449,16 @@ class Duel {
   }
   updateProjectiles(dt) {
     for (const p of this.projectiles) {
-      p.left -= dt;
-      p.elapsed += dt;
+      const waiting = Math.min(p.delay ?? 0, dt);
+      if (p.delay > 0) p.delay -= waiting;
+      const travelTime = dt - waiting;
+      if (!travelTime) continue;
+      p.left -= travelTime;
+      p.elapsed += travelTime;
       if (p.burst) continue;
       const other = this.fighters[1 - p.owner.i];
       const prior = p.x;
-      p.x += p.dir * 565 * dt / 1000;
+      p.x += p.dir * (p.speed ?? 565) * travelTime / 1000;
       const left = Math.min(prior,p.x), right = Math.max(prior,p.x);
       const top = RULES.ground-other.y-hurtHeight(other), bottom = RULES.ground-other.y-7;
       if (right+12 >= other.x-30 && left-12 <= other.x+30 && p.y+16 >= top && p.y-16 <= bottom &&
@@ -441,7 +469,7 @@ class Duel {
         p.burst = true;
         p.left = 166;
         this.strike(p.owner, other, p.name, p.dir, "body", p.enraged, p);
-        this.hitstop = Math.max(this.hitstop,100);
+        this.hitstop = Math.max(this.hitstop,p.light ? 38 : 100);
       }
       if (p.x < -150 || p.x > 1100) p.left = 0;
     }
