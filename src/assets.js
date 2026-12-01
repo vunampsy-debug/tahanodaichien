@@ -3,7 +3,7 @@ const ASSETS = {"stages":[{"id":"campus","name":"Sân trường","uri":"./media/
 ASSETS.fighters.duong = {
   id: "duong",
   body: {
-    uri: "./media/duong-body.01a14404f770.webp",
+    uri: "./media/duong-body.397924b22fa1.webp",
     cells: [
       [2,2,90,200,103,87],
       [94,2,91,197,103,89],
@@ -541,14 +541,14 @@ ASSETS.fighters.duong = {
       "201": {"x":24,"y":-170.51,"angle":-1.048}
     }
   },
-  face: "./media/duong-face.ccc155d6c351.webp",
-  portrait: "./media/duong-portrait.c4982245e1e5.webp"
+  face: "./media/duong-face.ec1fc51649be.webp",
+  portrait: "./media/duong-portrait.15dff7edbbda.webp"
 };
 
 ASSETS.fighters.dat = {
   id: "dat",
   body: {
-    uri: "./media/dat-body.23f1f5a54158.webp",
+    uri: "./media/dat-body.386008e110cd.webp",
     cells: [
       [2,2,91,209,107,77],
       [95,2,91,209,107,77],
@@ -1045,8 +1045,8 @@ ASSETS.fighters.dat = {
       ]
     }
   },
-  face: "./media/dat-face.8d58f20bdfa5.webp",
-  portrait: "./media/dat-portrait.782b5ddb575a.webp"
+  face: "./media/dat-face.3ef54563e109.webp",
+  portrait: "./media/dat-portrait.a33813802616.webp"
 };
 ASSETS.sounds["skill-dat"] = "./media/skill-dat.57d797b111cb.wav";
 ASSETS.sounds["blast-dat"] = "./media/blast-dat.a3e64bb2e44d.wav";
@@ -1054,7 +1054,7 @@ ASSETS.sounds["blast-dat"] = "./media/blast-dat.a3e64bb2e44d.wav";
 ASSETS.fighters.an = {
   id: "an",
   body: {
-    uri: "./media/an-body.4cd0d4b7c7d4.webp",
+    uri: "./media/an-body.97592873f1d0.webp",
     cells: [
       [2,2,108,215,100,71],
       [112,2,104,215,100,71],
@@ -1403,8 +1403,8 @@ ASSETS.fighters.an = {
       ]
     }
   },
-  face: "./media/an-face.b0e968311bfa.webp",
-  portrait: "./media/an-portrait.c79cacef798f.webp"
+  face: "./media/an-face.12a56e5b6f82.webp",
+  portrait: "./media/an-portrait.c19d389dfba9.webp"
 };
 ASSETS.sounds["paddle-an"] = "./media/paddle-an.e650841b755a.wav";
 ASSETS.sounds["blast-an"] = "./media/blast-an.32497937fdf8.wav";
