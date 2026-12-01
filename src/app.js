@@ -5,6 +5,8 @@ const guide = byId("guide");
 const practiceDialog = byId("practice-dialog");
 const practiceTools = byId("practice-tools");
 const practiceAnchor = practiceTools.nextElementSibling;
+const practiceFighters = [byId("practice-fighter0"),byId("practice-fighter1")];
+const practiceSwitch = byId("practice-switch");
 const touch = byId("touch");
 const dpad = byId("touch-dpad");
 const stick = byId("touch-stick");
@@ -202,6 +204,7 @@ function showFighter(side) {
 for (let side=0;side<2;side++) {
   const picker=byId("faces"+side);
   for (const [i,[id,profile]] of Object.entries(ROSTER).entries()) {
+    practiceFighters[side].add(new Option(profile.name,id));
     const entry=document.createElement("label");
     const input=document.createElement("input");
     input.type="radio"; input.name="fighter"+side; input.value=id; input.checked=i===side;
@@ -335,6 +338,14 @@ function setPause(value) {
   updateHUD();
   (value ? byId("resume") : canvas).focus({preventScroll:true});
 }
+function updatePracticeSwitch() {
+  practiceSwitch.disabled = !game?.training ||
+    practiceFighters.every((select,side)=>select.value===game.fighters[side].data.id);
+}
+function syncPracticeFighters() {
+  practiceFighters.forEach((select,side)=>{select.value=game.fighters[side].data.id;});
+  updatePracticeSwitch();
+}
 function start() {
   if (!artwork) return;
   arena = ASSETS.stages.find(stage => stage.id === document.querySelector("input[name=stage]:checked")?.value) ?? ASSETS.stages[0];
@@ -345,6 +356,7 @@ function start() {
   };
   const cast=[0,1].map(side=>ASSETS.fighters[selectedFighter(side)]);
   game = new Duel(cast, settings);
+  if (practiceMatch) syncPracticeFighters();
   const names=cast.map(f=>ROSTER[f.id].name);
   hud[0].name.textContent=names[0];
   hud[1].name.textContent=names[1];
@@ -400,6 +412,7 @@ byId("resume").onclick = () => setPause(false);
 byId("rematch").onclick = start;
 byId("battle-practice").onclick = () => {
   if (!game?.training || practiceDialog.open) return;
+  syncPracticeFighters();
   resumePracticeOnClose=!paused;
   if (resumePracticeOnClose) setPause(true);
   byId("practice-dialog-body").append(practiceTools);
@@ -410,6 +423,23 @@ practiceDialog.addEventListener("close", () => {
   if (game?.training && resumePracticeOnClose) setPause(false);
   resumePracticeOnClose=false;
 });
+for (const select of practiceFighters) select.addEventListener("change",updatePracticeSwitch);
+practiceSwitch.onclick = () => {
+  if (!game?.training || practiceSwitch.disabled) return;
+  const mode=game.practice.mode;
+  practiceFighters.forEach((select,side)=>{
+    const radio=byId("faces"+side).querySelector(`input[value="${select.value}"]`);
+    radio.checked=true;
+    showFighter(side);
+  });
+  if (practiceDialog.open) {
+    resumePracticeOnClose=false;
+    practiceDialog.close();
+  }
+  start();
+  byId("practice-guard").value=mode;
+  game.setPracticeMode(mode);
+};
 byId("practice-guard").onchange = event => {
   game.setPracticeMode(event.target.value);
   if (!practiceDialog.open) canvas.focus({preventScroll:true});

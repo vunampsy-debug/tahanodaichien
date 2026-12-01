@@ -175,8 +175,13 @@
   </div>
   <div class="battle-footer" role="region" aria-label="Phím tắt và tùy chọn luyện tập" tabindex="0">
     <section class="practice-tools" id="practice-tools" aria-label="Phòng tập combo" hidden>
+      <div class="practice-options practice-fighters">
+        <label>Người chơi <select id="practice-fighter0"></select></label>
+        <label>Đối luyện <select id="practice-fighter1"></select></label>
+        <button id="practice-switch" type="button" disabled>Đổi nhân vật</button>
+      </div>
       <div class="practice-options">
-        <label for="practice-guard">Đối luyện
+        <label for="practice-guard">Hành vi đối luyện
           <select id="practice-guard" aria-description="Dùng Đặt lại để bắt đầu lại từ đòn đầu.">
             <option value="idle">Đứng yên</option>
             <option value="guard">Luôn đỡ</option>

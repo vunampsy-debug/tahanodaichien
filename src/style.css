@@ -483,6 +483,8 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
 .practice-options { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .practice-options label { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; color: var(--soft); }
 .practice-options select { padding-inline: 7px; font-size: .85rem; }
+.practice-fighters { margin-bottom: 6px; }
+#practice-switch { font-size: .85rem; }
 #practice-dialog { width: min(500px, calc(100% - 24px)); }
 kbd {
   display: inline-block;
