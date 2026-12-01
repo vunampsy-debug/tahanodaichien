@@ -220,7 +220,7 @@ function show(name) {
   if (from !== name) {
     const focus = name === "setup" ? document.querySelector('input[name="fighter0"]:checked') :
       byId(name === "home" ? "choose" : "arena");
-    focus.focus({preventScroll:true});
+    focus.focus({preventScroll:name === "battle"});
   }
 }
 function clearPad() {
@@ -372,7 +372,7 @@ function chooseMode(training) {
   byId("setup-title").textContent=training ? "Chuẩn bị luyện tập" : "Chuẩn bị trận đấu";
   byId("opponent-label").textContent=training ? "Đối luyện" : "Đối thủ máy";
   byId("match-rules").hidden=training;
-  labelButton(byId("start"),training ? "Bắt đầu tập" : "Vào trận");
+  labelButton(byId("start"),training ? "Bắt đầu luyện tập" : "Bắt đầu đấu với máy");
   labelButton(byId("back-setup"),training ? "Chọn lại" : "Chọn lại luật");
   playSound("menu");
   show("setup");

@@ -27,16 +27,25 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 body {
   margin: 0;
-  min-height: 100svh;
   background: radial-gradient(ellipse at 54% 0%, #19364d 0, transparent 66%),
     repeating-linear-gradient(0deg, #a2d5f906 0 1px, transparent 1px 4px),
     var(--bg);
 }
 h1, h2, h3, p { margin: 0; }
 h1, h2, h3, b { font-weight: 400; }
-#shell { width: min(1250px, 100%); margin-inline: auto; padding: 0 clamp(12px, 3vw, 32px) 24px; }
+#shell {
+  --shell-gutter: clamp(8px, 1vw, 20px);
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+  padding: env(safe-area-inset-top) max(var(--shell-gutter), env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) max(var(--shell-gutter), env(safe-area-inset-left));
+}
 
 button, select {
   min-height: 44px;
@@ -83,13 +92,18 @@ button:focus-visible, select:focus-visible, canvas:focus-visible, label:has(inpu
 .icon-button[aria-pressed="false"] .when-on { display: none; }
 
 .topbar {
+  grid-row: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 72px;
+  min-height: clamp(44px, 6dvh, 64px);
 }
 .topbar nav, .battle-tools { display: flex; align-items: center; }
+@media (hover: hover) and (pointer: fine) {
+  :is(.topbar nav, .battle-tools) { opacity: .64; transition: opacity 140ms ease-out; }
+  :is(.topbar nav, .battle-tools):is(:hover,:focus-within) { opacity: 1; }
+}
 #shell:has(#battle:not([hidden])) .topbar { display: none; }
 .brand {
   display: inline-flex;
@@ -99,15 +113,19 @@ button:focus-visible, select:focus-visible, canvas:focus-visible, label:has(inpu
   font-size: clamp(15px, 2.2vw, 20px);
 }
 .brand img { display: block; flex: none; width: 36px; height: 36px; }
+.fullscreen-notice:empty { display: none; }
 .fullscreen-notice:not(:empty) {
-  margin-bottom: 8px;
-  padding: 7px 10px;
+  grid-row: 2;
+  max-height: min(88px, 20dvh);
+  overflow: auto;
+  margin-bottom: 4px;
+  padding: 4px 10px;
   border: 1px solid var(--line);
   background: var(--well);
   color: var(--soft);
   font-size: .86rem;
 }
-.screen { animation: appear 160ms ease-out; }
+.screen { grid-row: 3; min-width: 0; min-height: 0; animation: appear 160ms ease-out; }
 @keyframes appear { from { opacity: .55; } to { opacity: 1; } }
 
 .hero {
@@ -116,7 +134,6 @@ button:focus-visible, select:focus-visible, canvas:focus-visible, label:has(inpu
   display: flex;
   align-items: center;
   overflow: hidden;
-  min-height: clamp(460px, calc(100svh - 104px), 670px);
   border: 3px solid var(--line);
   background: var(--well) var(--cover) center 46% / cover no-repeat;
   box-shadow: 0 4px 0 var(--ink);
@@ -131,12 +148,27 @@ button:focus-visible, select:focus-visible, canvas:focus-visible, label:has(inpu
     repeating-linear-gradient(0deg, #080e221f 0 1px, transparent 1px 4px);
   box-shadow: var(--rim);
 }
-.hero-copy { padding: clamp(20px, 5vw, 78px); }
+.hero-copy {
+  max-width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(16px, 5vw, 96px);
+}
 .hero-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .hero-mode { display: grid; justify-items: center; gap: 7px; min-width: 110px; }
 .hero-mode .icon-button { width: 58px; height: 54px; }
+.hero-mode .primary {
+  display: inline-flex;
+  justify-content: center;
+  gap: 9px;
+  width: auto;
+  min-width: 145px;
+  padding-inline: 14px;
+  white-space: nowrap;
+}
 .hero-mode .icon { width: 24px; height: 24px; }
-.hero-mode span { color: var(--fg); font-size: .82rem; text-shadow: 0 2px 0 var(--ink); }
+.hero-mode > span { color: var(--fg); font-size: .82rem; text-shadow: 0 2px 0 var(--ink); }
 .eyebrow {
   margin-bottom: 5px;
   color: var(--cyan);
@@ -144,7 +176,7 @@ button:focus-visible, select:focus-visible, canvas:focus-visible, label:has(inpu
   letter-spacing: .07em;
   text-transform: uppercase;
 }
-#game-title { width: min(48vw, 540px); margin: 8px 0 20px; }
+#game-title { width: min(52vw, 720px, 100dvh); margin: 8px 0 20px; }
 #game-title img { display: block; width: 100%; height: auto; }
 .hero-credit {
   position: absolute;
@@ -153,6 +185,7 @@ button:focus-visible, select:focus-visible, canvas:focus-visible, label:has(inpu
   color: var(--soft);
   font-size: .86rem;
   text-shadow: 1px 2px 0 var(--ink);
+  pointer-events: none;
 }
 .primary {
   border-color: #ffdd76 #be8317 #98620d #e7ab2b;
@@ -180,7 +213,31 @@ button:focus-visible, select:focus-visible, canvas:focus-visible, label:has(inpu
 .section-head h2 { font-size: clamp(21px, 3vw, 34px); line-height: 1.33; }
 .section-head .eyebrow { margin-bottom: 9px; }
 .section-head button { flex: none; color: var(--soft); }
-.setup-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); gap: clamp(14px, 3vw, 30px); }
+#setup {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  padding: clamp(10px, 2.1vw, 26px);
+}
+#setup .section-head { margin-bottom: 10px; }
+.setup-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: clamp(12px, 2.2vw, 30px);
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 4px;
+}
+.setup-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
 .lineup { display: grid; align-content: start; gap: 14px; }
 fieldset { min-width: 0; margin: 0 0 15px; padding: 0; border: 0; }
 legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
@@ -243,17 +300,17 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
 }
 .stages label:hover { border-color: var(--cyan); }
 .stages label:has(input:checked) { border-color: var(--gold); color: var(--gold); }
-.stages img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.stages img { display: block; width: 100%; max-height: clamp(92px, 20dvh, 190px); aspect-ratio: 16 / 9; object-fit: cover; }
 .stages span { display: block; padding: 7px 8px; font-size: .88rem; line-height: 1.45; }
 .stages input { position: absolute; top: 6px; left: 5px; accent-color: var(--gold); }
 .rules label { display: grid; gap: 4px; color: var(--soft); font-size: .9rem; }
 .rules select { width: 100%; min-width: 0; padding-inline: 8px; color: var(--fg); }
-.start { width: 100%; min-height: 47px; }
-#loading { margin-top: 6px; color: var(--soft); font-size: .83rem; }
+.start { display: inline-flex; justify-content: center; gap: 8px; width: clamp(150px, 20vw, 240px); flex: none; }
+#loading { color: var(--soft); font-size: .83rem; }
 #loading:empty { display: none; }
 
-#battle { width: min(100%, max(610px, calc((100svh - 162px) * 1.77778))); margin-inline: auto; }
-.battlebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+#battle { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 4px; }
+.battlebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); }
 .battle-tools { margin-inline-start: auto; }
 #battle-practice { display: none; }
 #arena-name {
@@ -263,8 +320,17 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
   line-height: 1.42;
   overflow-wrap: anywhere;
 }
+.arena-slot {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+}
 .arena {
   position: relative;
+  place-self: center;
+  width: min(100%, calc(max(0px, 100cqh - 2px) * 16 / 9));
   isolation: isolate;
   container-type: inline-size;
   overflow: hidden;
@@ -362,11 +428,28 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
 .fight-overlay p:empty { display: none; }
 .overlay-actions { display: flex; justify-content: center; gap: 4px; }
 
-.quick-keys { margin-top: 12px; color: var(--soft); font-size: .88rem; line-height: 1.9; text-align: center; }
-.quick-action { display: inline-block; }
+.battle-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  max-height: min(116px, 23dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 3px 4px;
+}
+.quick-keys {
+  max-width: 100%;
+  color: var(--soft);
+  font-size: .85rem;
+  line-height: 1.7;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.quick-action { display: inline-block; max-width: 100%; }
 .practice-tools {
-  margin-top: 12px;
-  padding: 8px;
+  padding: 4px;
   border: 1px solid var(--line);
   background: var(--well);
 }
@@ -393,7 +476,6 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
 .practice-options label { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; color: var(--soft); }
 .practice-options select { padding-inline: 7px; font-size: .85rem; }
 #practice-dialog { width: min(500px, calc(100% - 24px)); }
-#practice-dialog .practice-tools { margin-top: 0; }
 kbd {
   display: inline-block;
   padding: 0 4px;
@@ -536,14 +618,18 @@ kbd {
 .touch button.touch-switch:focus-visible { outline: none; }
 :is(.topbar,.battle-tools) .icon-button:focus-visible::before, .touch button[data-action]:focus-visible::after,
 .touch-switch:focus-visible::before { outline: 2px solid var(--gold); outline-offset: 2px; }
-dialog { width: min(830px, calc(100% - 24px)); max-height: calc(100svh - 24px); color: var(--fg); }
+dialog { width: min(830px, calc(100% - 24px)); max-height: calc(100dvh - 24px); color: var(--fg); }
 dialog::backdrop { background: #050b19d9; }
-#guide[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+:is(#guide,#practice-dialog)[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
 #guide .section-head { flex-wrap: wrap; padding-bottom: 10px; margin-bottom: 12px; }
 #guide .section-head h2 { font-size: clamp(18px, 5.4vw, 28px); }
 .guide-tools { display: flex; align-items: center; gap: 4px; }
 .guide-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-#guide .guide-panels { overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+:is(.guide-panels,#practice-dialog-body) { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+:is(.setup-grid,.battle-footer,.guide-panels,#practice-dialog-body):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
 .guide-panels h3 { color: var(--gold); margin-bottom: 8px; font-size: 1rem; }
 .guide-control-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
 .guide-control-choice select { flex: 1; min-width: 118px; font-size: 16px; }
@@ -557,44 +643,27 @@ dialog::backdrop { background: #050b19d9; }
 .keys dd { margin: 0; }
 
 @media (any-pointer: coarse) {
+  #battle { grid-template-rows: auto minmax(0, 1fr); }
   .touch { display: grid; }
-  #shell:has(#battle:not([hidden])) {
-    padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
-  }
-  #arena-name, #battle > .practice-tools, .hud .cpu-label { display: none; }
+  #arena-name, .battle-footer, .hud .cpu-label { display: none; }
   #battle-practice { display: inline-grid; }
-  #battle { width: 100%; }
-  .battlebar { margin: 0 0 6px; }
   .arena { border-width: 2px; }
   .hud { inset: 2% 1.6% auto; gap: clamp(4px, 1cqi, 8px); }
   .fighter-hud { grid-template-rows: auto auto auto auto auto; }
   .fighter-name { font-size: clamp(11px, 2.04cqi, 17px); }
-  .quick-keys { display: none; }
   .practice-options select { font-size: 16px; }
 }
 @media (max-width: 323px) and (any-pointer: coarse) {
   .battle-tools:has(#battle-practice:not([hidden])) #battle-sound { display: none; }
 }
 @media (orientation: landscape) and (any-pointer: coarse) {
-  #battle {
-    --toolbar-height: 45px;
-    --arena-gutter: clamp(60px, 11.5vw, 96px);
-    --notice-room: 0px;
-    --battle-height: calc(100dvh - var(--notice-room) - env(safe-area-inset-top) - max(8px, env(safe-area-inset-bottom)));
-    display: grid;
-    grid-template: var(--toolbar-height) minmax(0, 1fr) / minmax(0, 1fr);
-    height: var(--battle-height);
-  }
-  #shell:has(#fullscreen-notice:not(:empty)) #battle { --notice-room: 48px; }
-  .battlebar { grid-area: 1 / 1; margin: 0; }
   .arena {
-    grid-area: 2 / 1;
-    width: min(calc(100% - 2 * var(--arena-gutter)), calc((var(--battle-height) - var(--toolbar-height) - 6px) * 16 / 9));
-    max-height: calc(100% - 6px);
-    place-self: center;
+    --arena-gutter: clamp(56px, 11.5vw, 96px);
+    grid-area: 1 / 1;
+    width: min(calc(100% - 2 * var(--arena-gutter)), calc(max(0px, 100cqh - 2px) * 16 / 9));
   }
   .touch {
-    grid-area: 2 / 1;
+    grid-area: 1 / 1;
     margin: 0;
     padding: 0;
     align-items: center;
@@ -609,35 +678,46 @@ dialog::backdrop { background: #050b19d9; }
   .touch-movement { margin-bottom: calc(var(--touch-key) / 2); }
 }
 @media (orientation: portrait) and (any-pointer: coarse) {
-  #battle {
-    display: grid;
-    min-height: calc(100svh - env(safe-area-inset-top) - max(8px, env(safe-area-inset-bottom)));
-    grid-template-rows: auto minmax(0, 1fr) auto auto minmax(0, .42fr);
+  .arena-slot {
+    --touch-gap: clamp(12px, 3.3dvh, 30px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--touch-gap);
   }
-  .arena { grid-row: 3; }
-  .touch { grid-row: 4; margin-top: clamp(16px, 3.3svh, 30px); padding-bottom: 0; }
+  .arena { width: min(100%, calc(max(0px, 100cqh - 132px - var(--touch-gap)) * 16 / 9)); }
+  .touch { flex: none; margin: 0; padding: 0; }
 }
 @media (max-width: 580px) {
   #arena-name { display: none; }
   .guide-panels { grid-template-columns: 1fr; }
 }
 @media (max-width: 700px) {
-  .topbar { min-height: 62px; }
   .topbar .brand { gap: 5px; line-height: 1.2; }
   .brand img { width: 24px; height: 24px; }
-  .hero { min-height: 70svh; align-items: end; background-position: 71% center; }
+  .hero { align-items: end; background-position: 71% center; }
   .hero::before {
     background: linear-gradient(0deg, #050d20fa 0%, #08142ade 19%, #0a153680 44%, #06102303 77%),
       repeating-linear-gradient(0deg, #080e221f 0 1px, transparent 1px 4px);
   }
   .hero-copy { padding: 24px 14px 56px; }
-  #game-title { width: min(calc(100vw - 58px), 410px); }
+  #game-title { width: min(calc(100vw - 58px), 410px, 100dvh); }
   .hero-credit { right: 11px; bottom: 10px; }
   .setup-grid { grid-template-columns: 1fr; }
+  .setup-footer { flex-direction: column; align-items: stretch; gap: 4px; }
+  .setup-footer .start { width: 100%; }
   .fighter-card img { height: 89px; }
   .fighter-card { grid-template-columns: minmax(52px, 22%) minmax(0, 1fr); }
   .arena { border-width: 2px; }
   .fighter-hud, .clock { border-width: 1px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .brand img { width: 24px; height: 24px; }
+  .hero { align-items: center; }
+  .hero-copy { padding: 12px clamp(14px, 5vw, 60px); }
+  #game-title { width: min(48vw, 510px, 95dvh); margin-bottom: 10px; }
+  #setup .section-head { margin-bottom: 5px; padding-bottom: 6px; }
+  #setup .section-head .eyebrow { margin-bottom: 3px; }
 }
 @media (max-width: 430px) {
   #stage-picks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -646,6 +726,11 @@ dialog::backdrop { background: #050b19d9; }
   .rules { gap: 8px; }
   .rules select { font-size: .84rem; padding-inline: 5px; }
 }
+@media (min-width: 1050px) and (min-height: 700px) {
+  .fighter-card img { height: clamp(120px, calc((100dvh - 440px) / 2), 215px); }
+  .stages img { height: clamp(104px, calc((100dvh - 480px) / 2), 230px); max-height: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .screen { animation: none; }
+  :is(.topbar nav,.battle-tools) { transition: none; }
 }
