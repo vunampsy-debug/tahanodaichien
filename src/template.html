@@ -19,12 +19,15 @@
   <div class="hero-copy">
     <p class="eyebrow">Đối kháng 1 vs 1</p>
     <h1 id="game-title"><img src="/* BRAND BANNER */" width="1200" height="462" alt="TAHANO ĐẠI CHIẾN"></h1>
-    <div class="hero-actions"><button class="primary" id="choose" type="button">Đấu với máy <b aria-hidden="true">↗</b></button></div>
+    <div class="hero-actions">
+      <button class="primary" id="choose" type="button">Đấu với máy <b aria-hidden="true">↗</b></button>
+      <button id="choose-practice" type="button">Phòng tập</button>
+    </div>
   </div>
   <p class="hero-credit">Lương Vũ Nam</p>
 </section>
 <section id="setup" class="screen panel" hidden aria-labelledby="setup-title">
-  <div class="section-head"><div><p class="eyebrow">Đấu với máy</p><h2 id="setup-title">Chuẩn bị trận đấu</h2></div><button type="button" id="setup-back">Quay lại</button></div>
+  <div class="section-head"><div><p class="eyebrow" id="setup-mode">Đấu với máy</p><h2 id="setup-title">Chuẩn bị trận đấu</h2></div><button type="button" id="setup-back">Quay lại</button></div>
   <div class="setup-grid">
     <section class="lineup" aria-label="Chọn nhân vật">
       <fieldset class="roster" id="roster0">
@@ -33,14 +36,14 @@
         <div class="fighter-card" id="fighter-card0"></div>
       </fieldset>
       <fieldset class="roster" id="roster1">
-        <legend>Đối thủ máy</legend>
+        <legend id="opponent-label">Đối thủ máy</legend>
         <div class="face-options" id="faces1"></div>
         <div class="fighter-card" id="fighter-card1"></div>
       </fieldset>
     </section>
     <form id="match-settings">
       <fieldset class="stages"><legend>Sân đấu</legend><div id="stage-picks"></div></fieldset>
-      <fieldset class="rules"><legend>Luật trận</legend>
+      <fieldset class="rules" id="match-rules"><legend>Luật trận</legend>
         <label>Độ khó<select id="difficulty"><option value="easy">Dễ</option><option value="normal" selected>Trung bình</option><option value="hard">Khó</option><option value="nightmare">Siêu khủng khiếp</option></select></label>
         <label>Thời gian<select id="seconds"><option value="60">60 giây</option><option value="90">90 giây</option><option value="99" selected>99 giây</option><option value="120">120 giây</option><option value="0">Không giới hạn</option></select></label>
         <label>Thanh máu<select id="bars"><option>1</option><option selected>3</option><option>5</option><option>7</option><option>10</option></select></label>
@@ -70,7 +73,7 @@
       <div class="fighter-hud cpu" id="hud1">
         <b class="fighter-name" id="name1"></b>
         <div class="meter hp"><span id="hp1"></span><i></i></div>
-        <div class="fighter-details"><span id="vital1"></span><span class="cpu-label">Máy</span><span class="score" id="score1"></span></div>
+        <div class="fighter-details"><span id="vital1"></span><span class="cpu-label" id="cpu-label">Máy</span><span class="score" id="score1"></span></div>
         <div class="fighter-rage">
           <span id="form1"></span>
           <div class="meter rage-meter" id="rage-meter1" role="meter" aria-label="Nộ Khí đối thủ" aria-valuemin="0" aria-valuemax="100"><span id="rage1"></span></div>
@@ -79,6 +82,10 @@
       </div>
     </div>
     <div class="match-call" id="banner" role="status" aria-live="polite" hidden><b id="banner-title"></b><span id="banner-detail"></span></div>
+    <div class="practice-results" id="practice-results" hidden>
+      <output id="practice-result" aria-live="polite">0 đòn · 0 sát thương</output>
+      <span id="practice-best">Dài nhất 0 đòn</span>
+    </div>
     <div class="fight-overlay" id="fight-overlay" hidden><div><h3 id="overlay-title"></h3><p id="overlay-detail"></p><button id="resume" class="primary" type="button">Tiếp tục</button><button id="rematch" type="button">Đấu lại</button></div></div>
   </div>
   <div class="touch" id="touch" role="group" aria-label="Điều khiển cảm ứng">
@@ -99,15 +106,31 @@
     <div class="touch-actions" role="group" aria-label="Hành động">
       <button data-action="jump" type="button">Nhảy</button>
       <button data-action="block" type="button">Đỡ</button>
-      <button data-action="throw" type="button">Ném</button>
-      <button data-action="skill" type="button">ĐB 1</button>
+      <button data-action="skill" type="button">Kỹ năng</button>
       <button data-action="punch" type="button">Đấm</button>
       <button data-action="kick" type="button">Đá</button>
-      <button data-action="blast" type="button">ĐB 2</button>
       <button data-action="power" type="button">Nộ Khí</button>
     </div>
   </div>
-  <p class="quick-keys"><kbd>←</kbd> <kbd>→</kbd> Di chuyển <span class="separator">·</span> <span class="quick-action"><kbd>Q</kbd> <span id="key-punch">Đấm</span></span> <kbd>W</kbd> Đá <kbd>E</kbd> Đỡ <kbd>T</kbd> Ném <span class="separator">·</span> <kbd>X</kbd> Nộ Khí <span class="quick-action"><kbd>R</kbd> <span id="key-skill">Đặc biệt 1</span></span> <span class="quick-action"><kbd>C</kbd> <span id="key-blast">Đặc biệt 2</span></span></p>
+  <section class="practice-tools" id="practice-tools" aria-label="Phòng tập combo" hidden>
+    <div class="practice-options">
+      <label for="practice-guard">Đối luyện
+        <select id="practice-guard" aria-description="Dùng Đặt lại để bắt đầu lại từ đòn đầu.">
+          <option value="idle">Đứng yên</option>
+          <option value="guard">Luôn đỡ</option>
+          <option value="after">Đỡ sau đòn đầu</option>
+        </select>
+      </label>
+      <button id="practice-rage" type="button">Nộ đầy</button>
+      <button id="practice-reset" type="button">Đặt lại</button>
+    </div>
+  </section>
+  <p class="quick-keys">
+    <kbd>←</kbd> <kbd>→</kbd> Di chuyển · <kbd>Q</kbd> <span id="key-punch">Đấm</span> · <kbd>W</kbd> Đá · <kbd>E</kbd> Đỡ · <kbd>T</kbd> Nộ Khí
+    <span class="quick-action">· <kbd>E</kbd>+<kbd>Q</kbd> Vật</span>
+    <span class="quick-action">· <kbd>R</kbd> <span id="key-skill">Chiêu 1</span></span>
+    <span class="quick-action">· <kbd>Q</kbd>/<kbd>W</kbd>+<kbd>R</kbd> <span id="key-blast">Chiêu 2</span></span>
+  </p>
 </section>
 <dialog id="guide" aria-labelledby="guide-title">
   <div class="section-head">
@@ -126,12 +149,26 @@
       <dl class="keys">
         <div><dt>Bên trái</dt><dd><kbd>←</kbd> <kbd>→</kbd> di chuyển. Giữ <kbd>↑</kbd> khi ra đòn để đánh cao. Giữ <kbd>↓</kbd> để cúi, đánh thấp hoặc đỡ thấp.</dd></div>
         <div><dt>Lướt</dt><dd>Bấm cùng hướng hai lần hoặc gạt joystick hai lần qua tâm.</dd></div>
-        <div><dt>Bên phải</dt><dd>Nhảy, Đỡ, Ném, Đấm, Đá, Nộ Khí và đòn đặc biệt.</dd></div>
+        <div><dt>Vật</dt><dd>Giữ Đỡ rồi bấm Đấm ở gần đối thủ.</dd></div>
+        <div><dt>Kỹ năng</dt><dd>Bấm Kỹ năng để dùng Chiêu 1. Giữ Đấm hoặc Đá rồi bấm Kỹ năng để dùng Chiêu 2.</dd></div>
+        <div><dt>Nối đòn</dt><dd>Đấm → Đá → Đấm hoặc Đá → Đấm → Đá. Bấm đòn sau ngay khi đòn trước trúng.</dd></div>
       </dl>
     </section>
     <section aria-labelledby="guide-keyboard-title">
       <h3 id="guide-keyboard-title">Bàn phím</h3>
-      <dl class="keys"><div><dt>Di chuyển, lướt</dt><dd><kbd>←</kbd> <kbd>→</kbd> · Bấm hai lần để lướt</dd></div><div><dt>Nhảy</dt><dd><kbd>Space</kbd></dd></div><div><dt>Đấm, đá</dt><dd><kbd>Q</kbd> <kbd>W</kbd> · Giữ <kbd>↑</kbd> đánh cao, <kbd>↓</kbd> đánh thấp</dd></div><div><dt>Đỡ, phản đòn</dt><dd><kbd>E</kbd> · Giữ <kbd>↓</kbd> để đỡ thấp</dd></div><div><dt>Ném gần</dt><dd><kbd>T</kbd></dd></div><div><dt>Bật Nộ Khí</dt><dd><kbd>X</kbd> khi đầy · Tăng 50% sát thương đòn thường</dd></div><div id="guide-specials"><dt>Đặc biệt 1 / 2</dt><dd><kbd>R</kbd> 25 Nộ · <kbd>C</kbd> 40 Nộ</dd></div><div id="guide-pickle" hidden><dt>Pick thủ / Forehand Drive</dt><dd><kbd>Q</kbd> đánh bóng khi Nộ Khí · <kbd>C</kbd> 40 Nộ</dd></div><div><dt>Tạm dừng</dt><dd><kbd>Esc</kbd> hoặc <kbd>P</kbd></dd></div></dl>
+      <dl class="keys">
+        <div><dt>Di chuyển</dt><dd><kbd>←</kbd> <kbd>→</kbd> · Bấm hai lần để lướt</dd></div>
+        <div><dt>Nhảy</dt><dd><kbd>Space</kbd></dd></div>
+        <div><dt>Đấm, đá</dt><dd><kbd>Q</kbd> <kbd>W</kbd> · Giữ <kbd>↑</kbd> đánh cao, <kbd>↓</kbd> đánh thấp</dd></div>
+        <div><dt>Đỡ, phản đòn</dt><dd><kbd>E</kbd> · Giữ <kbd>↓</kbd> để đỡ thấp</dd></div>
+        <div><dt>Vật</dt><dd><kbd>E</kbd> + <kbd>Q</kbd> ở gần đối thủ</dd></div>
+        <div><dt>Nộ Khí</dt><dd><kbd>T</kbd> khi thanh Nộ đầy</dd></div>
+        <div id="guide-specials"><dt>Chiêu 1</dt><dd><kbd>R</kbd> · 25 Nộ</dd></div>
+        <div id="guide-pickle" hidden><dt>Pick thủ</dt><dd><kbd>Q</kbd> đánh bóng khi Nộ Khí</dd></div>
+        <div><dt>Chiêu 2</dt><dd><kbd>Q</kbd> hoặc <kbd>W</kbd> + <kbd>R</kbd> · 40 Nộ</dd></div>
+        <div><dt>Combo</dt><dd><kbd>Q</kbd> → <kbd>W</kbd> → <kbd>Q</kbd> đẩy ngã. <kbd>W</kbd> → <kbd>Q</kbd> → <kbd>W</kbd> hất tung. Giữ <kbd>↓</kbd> với <kbd>Q</kbd> → <kbd>W</kbd> để quét ngã.</dd></div>
+        <div><dt>Tạm dừng</dt><dd><kbd>Esc</kbd> hoặc <kbd>P</kbd></dd></div>
+      </dl>
     </section>
   </div>
 </dialog>

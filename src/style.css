@@ -110,6 +110,7 @@ button:focus-visible, select:focus-visible, canvas:focus-visible, label:has(inpu
   box-shadow: var(--rim);
 }
 .hero-copy { padding: clamp(20px, 5vw, 78px); }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .eyebrow {
   margin-bottom: 5px;
   color: var(--cyan);
@@ -338,8 +339,35 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
 .fight-overlay button { min-width: auto; min-height: 40px; }
 
 .quick-keys { margin-top: 12px; color: var(--soft); font-size: .88rem; line-height: 1.9; text-align: center; }
-.quick-keys .separator { margin-inline: 4px; }
 .quick-action { display: inline-block; }
+.practice-tools {
+  margin-top: 12px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  background: var(--well);
+}
+.practice-results {
+  position: absolute;
+  bottom: 3%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 96%;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  background: #08182aeb;
+  pointer-events: none;
+}
+.practice-results output { color: var(--gold); font-size: clamp(10px,2.7cqi,16px); }
+.practice-results span { color: var(--soft); font-size: clamp(9px,2.1cqi,13px); }
+.practice-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.practice-options label { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; color: var(--soft); }
+.practice-options button, .practice-options select { padding-inline: 7px; font-size: .85rem; }
 kbd {
   display: inline-block;
   padding: 0 4px;
@@ -425,20 +453,19 @@ kbd {
   pointer-events: none;
 }
 .touch-switch { touch-action: manipulation; color: var(--cyan); }
-.touch-actions { grid-template-areas: "jump block throw" "skill punch kick" "blast power power"; }
-.touch-actions:has([data-action="skill"][hidden]) {
-  grid-template-areas: "jump block throw" "punch punch kick" "blast power power";
+.touch-actions {
+  height: auto;
+  grid-template-rows: repeat(2, var(--touch-key));
+  grid-template-areas: "jump block skill" "punch kick power";
 }
 .touch-actions [data-action="jump"] { grid-area: jump; }
 .touch-actions [data-action="block"] { grid-area: block; }
-.touch-actions [data-action="throw"] { grid-area: throw; }
 .touch-actions [data-action="skill"] { grid-area: skill; }
 .touch-actions [data-action="punch"] { grid-area: punch; }
 .touch-actions [data-action="kick"] { grid-area: kick; }
-.touch-actions [data-action="blast"] { grid-area: blast; }
 .touch-actions [data-action="power"] { grid-area: power; }
 .touch-actions :is([data-action="punch"], [data-action="kick"]) { --touch-bg: #233e58; }
-.touch-actions :is([data-action="skill"], [data-action="blast"], [data-action="power"]) { --touch-bg: #302b45; }
+.touch-actions :is([data-action="skill"], [data-action="power"]) { --touch-bg: #302b45; }
 .touch button.charged { border-color: var(--gold); color: var(--gold); }
 .touch button.charged::after {
   position: absolute;
@@ -474,6 +501,7 @@ dialog::backdrop { background: #050b19d9; }
 }
 @media (pointer: coarse) {
   .quick-keys { display: none; }
+  .practice-options select { font-size: 16px; }
 }
 @media (orientation: landscape) and (max-height: 540px) and (any-pointer: coarse) {
   #shell:has(#battle:not([hidden])) {
@@ -505,7 +533,14 @@ dialog::backdrop { background: #050b19d9; }
     pointer-events: none;
   }
   .touch-movement, .touch-actions { pointer-events: auto; }
+  .practice-tools { grid-area: 3 / 1 / auto / -1; margin-top: 8px; padding: 4px; }
+  #battle.is-practice .arena {
+    width: min(100%, calc((100svh - 164px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 1.77778));
+  }
   .quick-keys { display: none; }
+}
+@media (orientation: landscape) and (max-height: 370px) and (any-pointer: coarse) {
+  #battle.is-practice .touch-switch { display: none; }
 }
 @media (orientation: landscape) and (max-height: 300px) and (any-pointer: coarse) {
   .touch-switch { display: none; }
@@ -520,6 +555,7 @@ dialog::backdrop { background: #050b19d9; }
     min-height: calc(100svh - 62px - max(12px, env(safe-area-inset-bottom)));
     grid-template-rows: auto minmax(min-content, 1fr) auto;
   }
+  #battle.is-practice { grid-template-rows: auto minmax(min-content, 1fr) auto auto; }
   .arena { align-self: center; }
   .touch { padding-bottom: 0; }
 }
@@ -551,6 +587,9 @@ dialog::backdrop { background: #050b19d9; }
 @media (max-width: 430px) {
   #stage-picks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .battlebar { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .practice-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .practice-options label { grid-column: 1 / -1; }
+  .practice-options select { flex: 1; min-width: 0; }
   .rules { gap: 8px; }
   .rules select { font-size: .84rem; padding-inline: 5px; }
 }

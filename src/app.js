@@ -17,7 +17,7 @@ const pad = blankPad();
 const directions = new Map();
 const inputs = {
   ArrowLeft:"left", ArrowRight:"right", ArrowUp:"high", ArrowDown:"crouch",
-  Space:"jump", KeyQ:"punch", KeyW:"kick", KeyE:"block", KeyR:"skill", KeyT:"throw", KeyC:"blast", KeyX:"power",
+  Space:"jump", KeyQ:"punch", KeyW:"kick", KeyE:"block", KeyR:"skill", KeyT:"power",
 };
 const hud = [0, 1].map(i => Object.fromEntries(
   ["name","hp","rage","rage-meter","guard","form","score","vital"].map(id => [id,byId(id+i)])
@@ -25,6 +25,8 @@ const hud = [0, 1].map(i => Object.fromEntries(
 let screen = "home";
 let game = null;
 let paused = false;
+let practiceMatch = false;
+const practiceNumber = new Intl.NumberFormat("vi-VN",{maximumFractionDigits:2});
 let stickBounds;
 let lastTouchSwitch = -Infinity;
 let arena = ASSETS.stages[0];
@@ -289,8 +291,9 @@ function start() {
   if (!artwork) return;
   arena = ASSETS.stages.find(stage => stage.id === document.querySelector("input[name=stage]:checked")?.value) ?? ASSETS.stages[0];
   const settings = {
-    seconds:Number(byId("seconds").value), bars:Number(byId("bars").value),
+    seconds:Number(byId("seconds").value), bars:practiceMatch ? 3 : Number(byId("bars").value),
     bestOf:Number(byId("best").value), difficulty:byId("difficulty").value,
+    training:practiceMatch,
   };
   const cast=[0,1].map(side=>ASSETS.fighters[selectedFighter(side)]);
   game = new Duel(cast, settings);
@@ -304,21 +307,22 @@ function start() {
   touch.querySelector('[data-action="punch"]').setAttribute("aria-label",byId("key-punch").textContent);
   byId("guide-specials").hidden=hasPassive;
   byId("guide-pickle").hidden=!hasPassive;
-  for (const action of ["skill","blast"]) {
-    const button=touch.querySelector(`button[data-action="${action}"]`);
-    const name=player[action];
-    const label=byId("key-"+action);
-    label.textContent=name;
-    const passive=action==="skill" && hasPassive;
-    label.parentElement.hidden=passive;
-    button.hidden=passive;
-    button.setAttribute("aria-label",`${button.textContent} · ${name}`);
-  }
+  byId("key-skill").textContent=player.skill;
+  byId("key-skill").parentElement.hidden=hasPassive;
+  byId("key-blast").textContent=player.blast;
+  const skillButton=touch.querySelector('[data-action="skill"]');
+  const note=`Đấm hoặc Đá + Kỹ năng để dùng ${player.blast}`;
+  skillButton.setAttribute("aria-label",hasPassive ? `Kỹ năng · ${note}` : `Kỹ năng · ${player.skill} · ${note}`);
+  byId("practice-tools").hidden=!practiceMatch;
+  byId("practice-results").hidden=!practiceMatch;
+  byId("battle").classList.toggle("is-practice",practiceMatch);
+  byId("practice-guard").value="idle";
+  byId("cpu-label").textContent=practiceMatch ? "Tập" : "Máy";
   paused = false;
   dtCarry = 0;
   shout = 0;
   clearPad();
-  byId("arena-name").textContent = `${arena.name} · BO${settings.bestOf}`;
+  byId("arena-name").textContent = `${arena.name} · ${practiceMatch ? "Phòng tập" : "BO"+settings.bestOf}`;
   byId("pause").textContent = "Tạm dừng";
   byId("pause").setAttribute("aria-pressed","false");
   for (let i=0;i<2;i++) byId("hud"+i).style.setProperty("--bars",settings.bars);
@@ -327,14 +331,41 @@ function start() {
   updateHUD();
 }
 
+function chooseMode(training) {
+  practiceMatch=training;
+  byId("setup-mode").textContent=training ? "Phòng tập" : "Đấu với máy";
+  byId("setup-title").textContent=training ? "Chuẩn bị luyện tập" : "Chuẩn bị trận đấu";
+  byId("opponent-label").textContent=training ? "Đối luyện" : "Đối thủ máy";
+  byId("match-rules").hidden=training;
+  byId("start").firstChild.textContent=training ? "Bắt đầu tập " : "Vào trận ";
+  byId("back-setup").textContent=training ? "Chọn lại" : "Chọn lại luật";
+  playSound("menu");
+  show("setup");
+}
 byId("brand").onclick = () => show("home");
-byId("choose").onclick = () => { playSound("menu"); show("setup"); };
+byId("choose").onclick = () => chooseMode(false);
+byId("choose-practice").onclick = () => chooseMode(true);
 byId("setup-back").onclick = () => show("home");
 byId("back-setup").onclick = () => show("setup");
 byId("match-settings").onsubmit = event => { event.preventDefault(); start(); };
 byId("pause").onclick = () => setPause(!paused);
 byId("resume").onclick = () => setPause(false);
 byId("rematch").onclick = start;
+byId("practice-guard").onchange = event => {
+  game.setPracticeMode(event.target.value);
+  canvas.focus({preventScroll:true});
+};
+byId("practice-rage").onclick = () => {
+  game.fighters[0].rage=RULES.rageMax;
+  canvas.focus({preventScroll:true});
+};
+byId("practice-reset").onclick = () => {
+  game.resetPractice();
+  dtCarry=0;
+  if (paused) setPause(false);
+  else clearPad();
+  canvas.focus({preventScroll:true});
+};
 byId("help").onclick = () => {
   if (game && !paused) setPause(true);
   guide.showModal();
@@ -541,7 +572,7 @@ function bodyPose(f) {
       const idle=jump.milliseconds-jump.durations.at(-1);
       time=landing+Math.max(0,idle-landing-1)*age/116;
     } else if (["hurt-light","hurt-heavy"].includes(f.reaction?.type)) {
-      time*=f.data.clips[name].milliseconds/REACTION_TIME[f.reaction.type];
+      time*=f.data.clips[name].milliseconds/f.reaction.duration;
     }
   }
   const clip=f.data.clips[name];
@@ -689,13 +720,20 @@ function updateHUD() {
     h.form.textContent=f.enraged?"ĐANG NỘ":f.rage>=RULES.rageMax?"NỘ KHÍ ĐẦY":"NỘ KHÍ";
   }
   const player=game.fighters[0];
+  const cost=ROSTER[player.data.id].punchPassive || pad.held.has("punch") || pad.held.has("kick") ? MOVES.blast.cost : MOVES.skill.cost;
   for (const [action,enabled] of [
     ["power", !player.enraged && player.rage >= RULES.rageMax],
-    ["skill", player.enraged && player.rage >= MOVES.skill.cost],
-    ["blast", player.enraged && player.rage >= MOVES.blast.cost]
+    ["skill", player.enraged && player.rage >= cost]
   ]) touch.querySelector(`button[data-action="${action}"]`).classList.toggle("charged",enabled);
   byId("timer").textContent=game.roundMs?String(Math.ceil(game.timer/1000)):"∞";
-  byId("round").textContent="Hiệp "+game.round;
+  byId("round").textContent=game.training ? "Tập" : "Hiệp "+game.round;
+  if (game.training) {
+    const {hits,damage,best}=game.practice;
+    const result=byId("practice-result");
+    const current=`${hits} đòn · ${practiceNumber.format(damage)} sát thương`;
+    if (result.textContent!==current) result.textContent=current;
+    byId("practice-best").textContent=`Dài nhất ${best} đòn`;
+  }
   const result=game.roundWinner===0?"Bạn thắng":game.roundWinner===1?"Máy thắng":"Hòa";
   const title=game.phase==="ready"?"Hiệp "+game.round:game.phase==="roundEnd"?game.decidedBy:shout>0?"Đấu!":"";
   byId("banner").hidden=!title || paused || game.phase==="matchEnd";
