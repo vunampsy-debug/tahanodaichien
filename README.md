@@ -1,6 +1,6 @@
 # Tahano Đại Chiến
 
-Game đối kháng 2D trên trình duyệt. Chọn Lương Vũ Nam, Đỗ Phương Hà, Bùi Thùy Dương, Bùi Văn Đạt hoặc Đỗ Kiều Đức An, chọn một trong sáu sân và đấu với máy. Máy tính dùng bàn phím. Menu **Điều khiển** liệt kê các phím. Điện thoại dùng các nút cảm ứng dưới sàn đấu.
+Game đối kháng 2D trên trình duyệt. Chọn Lương Vũ Nam, Đỗ Phương Hà, Bùi Thùy Dương, Bùi Văn Đạt hoặc Đỗ Kiều Đức An, chọn một trong sáu sân và đấu với máy. Máy tính dùng bàn phím. Trên điện thoại, cụm bên trái dùng phím hướng hoặc joystick và cụm bên phải chứa các nút hành động. Mở **Điều khiển** để xem hướng dẫn và đổi kiểu di chuyển.
 
 ## Chạy trên máy
 

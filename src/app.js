@@ -2,6 +2,15 @@ const byId = id => document.getElementById(id);
 const canvas = byId("arena");
 const ctx = canvas.getContext("2d");
 const guide = byId("guide");
+const touch = byId("touch");
+const dpad = byId("touch-dpad");
+const stick = byId("touch-stick");
+const touchMode = byId("touch-mode");
+const touchSwitch = byId("touch-switch");
+const touchButtons = [...touch.querySelectorAll("button[data-action]")];
+const heldInputs = new Map();
+const touchPointers = new Map();
+const touchModeKey = "tahano.touch-movement";
 const battleHud = document.querySelector(".hud");
 const screens = ["home", "setup", "battle"];
 const pad = blankPad();
@@ -16,6 +25,8 @@ const hud = [0, 1].map(i => Object.fromEntries(
 let screen = "home";
 let game = null;
 let paused = false;
+let stickBounds;
+let lastTouchSwitch = -Infinity;
 let arena = ASSETS.stages[0];
 let artwork = false;
 let dtCarry = 0;
@@ -96,10 +107,7 @@ function playSound(name, x=480) {
   } catch { /* Playback can be unavailable when the browser blocks audio. */ }
 }
 
-const soundButton = document.createElement("button");
-soundButton.type = "button";
-soundButton.textContent = "Âm thanh";
-soundButton.setAttribute("aria-pressed","true");
+const soundButton = byId("sound-toggle");
 soundButton.onclick = () => {
   soundEnabled = !soundEnabled;
   soundButton.setAttribute("aria-pressed",String(soundEnabled));
@@ -108,7 +116,6 @@ soundButton.onclick = () => {
   syncMusic();
   if (soundEnabled) playSound("menu");
 };
-guide.querySelector("form").prepend(soundButton);
 
 function selectedFighter(side) {
   return document.querySelector(`input[name="fighter${side}"]:checked`).value;
@@ -198,11 +205,19 @@ function show(name) {
   }
 }
 function clearPad() {
+  const captured = [...touchPointers.keys()];
+  touchPointers.clear();
+  heldInputs.clear();
   pad.held.clear();
   pad.tap.clear();
   pad.dash = 0;
+  if (game) game.fighters[0].pending = blankPad();
   directions.clear();
-  byId("touch").querySelectorAll(".held").forEach(b => b.classList.remove("held"));
+  resetStick();
+  for (const pointer of captured) {
+    if (touch.hasPointerCapture(pointer)) touch.releasePointerCapture(pointer);
+  }
+  updateTouchButtons();
 }
 function press(action) {
   if (pad.held.has(action)) return;
@@ -212,6 +227,52 @@ function press(action) {
   const now = performance.now();
   if (now - (directions.get(action) ?? -999) <= 255) pad.dash = action === "left" ? -1 : 1;
   directions.set(action, now);
+}
+function updateTouchButtons() {
+  for (const button of touchButtons) button.classList.toggle("held",pad.held.has(button.dataset.action));
+}
+function setInput(source, actions = []) {
+  const previous = heldInputs.get(source) ?? [];
+  if (previous.length === actions.length && previous.every((action,i) => action === actions[i])) return;
+  if (actions.length) heldInputs.set(source,actions);
+  else heldInputs.delete(source);
+  for (const action of previous) {
+    if (!actions.includes(action) && ![...heldInputs.values()].some(keys => keys.includes(action))) pad.held.delete(action);
+  }
+  for (const action of actions) {
+    if (!previous.includes(action)) press(action);
+  }
+  updateTouchButtons();
+}
+function resetStick() {
+  stickBounds = undefined;
+  stick.classList.remove("active");
+  stick.style.removeProperty("--stick-x");
+  stick.style.removeProperty("--stick-y");
+}
+function moveStick(event) {
+  const box = stickBounds ??= stick.getBoundingClientRect();
+  const r = box.width * .29;
+  const dx = event.clientX - box.left - box.width / 2;
+  const dy = event.clientY - box.top - box.height / 2;
+  const scale = Math.min(1,r / (Math.hypot(dx,dy) || 1));
+  const x = dx * scale;
+  const y = dy * scale;
+  stick.style.setProperty("--stick-x",x + "px");
+  stick.style.setProperty("--stick-y",y + "px");
+  const previous = heldInputs.get(event.pointerId) ?? [];
+  const directions = [["left",-x],["right",x],["high",-y],["crouch",y]];
+  const actions = directions.filter(([action,distance]) => distance > r * (previous.includes(action) ? .22 : .32));
+  setInput(event.pointerId,actions.map(([action]) => action));
+}
+function selectTouchMode(mode) {
+  clearPad();
+  const joystick = mode === "joystick";
+  dpad.hidden = joystick;
+  byId("touch-stick-slot").hidden = !joystick;
+  touchMode.value = joystick ? "joystick" : "arrows";
+  touchSwitch.textContent = joystick ? "Dùng phím hướng" : "Dùng joystick";
+  try { localStorage.setItem(touchModeKey,touchMode.value); } catch {}
 }
 function setPause(value) {
   if (!game || game.phase === "matchEnd") return;
@@ -240,10 +301,11 @@ function start() {
   const player=ROSTER[cast[0].id];
   const hasPassive=Boolean(player.punchPassive);
   byId("key-punch").textContent=hasPassive ? "Đấm / Đánh bóng khi Nộ Khí" : "Đấm";
+  touch.querySelector('[data-action="punch"]').setAttribute("aria-label",byId("key-punch").textContent);
   byId("guide-specials").hidden=hasPassive;
   byId("guide-pickle").hidden=!hasPassive;
   for (const action of ["skill","blast"]) {
-    const button=byId("touch").querySelector(`button[data-action="${action}"]`);
+    const button=touch.querySelector(`button[data-action="${action}"]`);
     const name=player[action];
     const label=byId("key-"+action);
     label.textContent=name;
@@ -292,6 +354,11 @@ window.addEventListener("blur", () => {
   clearPad();
   if (game?.phase === "fight" && !paused) setPause(true);
 });
+window.addEventListener("orientationchange", clearPad);
+window.addEventListener("resize", () => { stickBounds = undefined; });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) clearPad();
+});
 window.addEventListener("keydown", event => {
   if (screen !== "battle" || guide.open) return;
   if (event.code === "Escape" || event.code === "KeyP") {
@@ -303,23 +370,72 @@ window.addEventListener("keydown", event => {
   const action = inputs[event.code];
   if (!action || paused) return;
   event.preventDefault();
-  if (!event.repeat) press(action);
+  if (!event.repeat) setInput(event.code,[action]);
 });
-window.addEventListener("keyup", e => pad.held.delete(inputs[e.code]));
-for (const button of byId("touch").querySelectorAll("button")) {
-  const action = button.dataset.action;
-  button.addEventListener("pointerdown", event => {
-    if (!game || paused || game.phase === "matchEnd") return;
-    event.preventDefault();
-    button.setPointerCapture(event.pointerId);
-    press(action);
-    button.classList.add("held");
-  });
-  for (const type of ["pointerup","pointercancel","lostpointercapture"]) button.addEventListener(type, () => {
-    pad.held.delete(action);
-    button.classList.remove("held");
+window.addEventListener("keyup", event => setInput(event.code));
+function canUseTouch() {
+  return game && !paused && !guide.open && game.phase !== "matchEnd";
+}
+touch.addEventListener("pointerdown", event => {
+  if (!canUseTouch() || event.button !== 0) return;
+  const button = event.target.closest("button[data-action]");
+  const joystick = stick.contains(event.target);
+  if (!button && !joystick) return;
+  if (joystick && [...touchPointers.values()].includes("stick")) return;
+  event.preventDefault();
+  const pointer = event.pointerId;
+  touch.setPointerCapture(pointer);
+  touchPointers.set(pointer,joystick ? "stick" : dpad.contains(button) ? "dpad" : "button");
+  if (joystick) {
+    stick.classList.add("active");
+    moveStick(event);
+  } else {
+    setInput(pointer,[button.dataset.action]);
+  }
+});
+touch.addEventListener("pointermove", event => {
+  const mode = touchPointers.get(event.pointerId);
+  if (mode === "stick") moveStick(event);
+  if (mode === "dpad") {
+    const button = document.elementFromPoint(event.clientX,event.clientY)?.closest("button[data-action]");
+    setInput(event.pointerId,button && dpad.contains(button) ? [button.dataset.action] : []);
+  }
+});
+for (const type of ["pointerup","pointercancel","lostpointercapture"]) {
+  touch.addEventListener(type, event => {
+    const mode = touchPointers.get(event.pointerId);
+    if (!touchPointers.delete(event.pointerId)) return;
+    setInput(event.pointerId);
+    if (mode === "stick") resetStick();
   });
 }
+touch.addEventListener("contextmenu", event => {
+  if (event.target.closest("[data-action], .touch-stick")) event.preventDefault();
+});
+touch.addEventListener("click", event => {
+  const button = event.target.closest("button[data-action]");
+  if (!button || event.detail !== 0 || !canUseTouch()) return;
+  const source = Symbol();
+  setInput(source,[button.dataset.action]);
+  requestAnimationFrame(() => requestAnimationFrame(() => setInput(source)));
+});
+touchMode.addEventListener("change", () => selectTouchMode(touchMode.value));
+function toggleTouchMode(focusArena) {
+  selectTouchMode(touchMode.value === "joystick" ? "arrows" : "joystick");
+  if (focusArena) canvas.focus({preventScroll:true});
+}
+touchSwitch.addEventListener("pointerup", event => {
+  if (event.pointerType !== "touch" || !touchSwitch.contains(document.elementFromPoint(event.clientX,event.clientY))) return;
+  lastTouchSwitch = performance.now();
+  toggleTouchMode(true);
+});
+touchSwitch.addEventListener("click", event => {
+  if (event.detail && event.pointerType !== "mouse" && performance.now() - lastTouchSwitch < 650) return;
+  toggleTouchMode(event.detail > 0);
+});
+let savedTouchMode;
+try { savedTouchMode = localStorage.getItem(touchModeKey); } catch {}
+selectTouchMode(savedTouchMode);
 for (const [i, backdrop] of ASSETS.stages.entries()) {
   const card = document.createElement("label");
   const radio = document.createElement("input");
@@ -511,7 +627,7 @@ function updateHUD() {
     ["power", !player.enraged && player.rage >= RULES.rageMax],
     ["skill", player.enraged && player.rage >= MOVES.skill.cost],
     ["blast", player.enraged && player.rage >= MOVES.blast.cost]
-  ]) byId("touch").querySelector(`button[data-action="${action}"]`).classList.toggle("charged",enabled);
+  ]) touch.querySelector(`button[data-action="${action}"]`).classList.toggle("charged",enabled);
   byId("timer").textContent=game.roundMs?String(Math.ceil(game.timer/1000)):"∞";
   byId("round").textContent="Hiệp "+game.round;
   const result=game.roundWinner===0?"Bạn thắng":game.roundWinner===1?"Máy thắng":"Hòa";

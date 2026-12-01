@@ -80,15 +80,59 @@
     <div class="match-call" id="banner" role="status" aria-live="polite" hidden><b id="banner-title"></b><span id="banner-detail"></span></div>
     <div class="fight-overlay" id="fight-overlay" hidden><div><h3 id="overlay-title"></h3><p id="overlay-detail"></p><button id="resume" class="primary" type="button">Tiếp tục</button><button id="rematch" type="button">Đấu lại</button></div></div>
   </div>
-  <div class="touch" id="touch" aria-label="Điều khiển cảm ứng">
-    <div><button data-action="left" type="button" aria-label="Sang trái">←</button><button data-action="right" type="button" aria-label="Sang phải">→</button><button data-action="high" type="button">Cao</button><button data-action="crouch" type="button">Thấp</button></div>
-    <div><button data-action="jump" type="button">Nhảy</button><button data-action="block" type="button">Đỡ</button><button data-action="punch" type="button">Đấm</button><button data-action="kick" type="button">Đá</button><button data-action="throw" type="button">Ném</button><button data-action="skill" type="button">ĐB 1</button><button data-action="blast" type="button">ĐB 2</button><button data-action="power" type="button">Nộ Khí</button></div>
+  <div class="touch" id="touch" role="group" aria-label="Điều khiển cảm ứng">
+    <div class="touch-movement" role="group" aria-label="Di chuyển">
+      <div class="touch-dpad" id="touch-dpad">
+        <button data-action="high" type="button" aria-label="Lên, đánh cao"></button>
+        <button data-action="left" type="button" aria-label="Sang trái"></button>
+        <button data-action="right" type="button" aria-label="Sang phải"></button>
+        <button data-action="crouch" type="button" aria-label="Xuống, cúi và đánh thấp"></button>
+      </div>
+      <div class="touch-stick-slot" id="touch-stick-slot" hidden>
+        <div class="touch-stick" id="touch-stick" role="group" aria-label="Joystick bốn hướng">
+          <span class="touch-stick-knob" aria-hidden="true"></span>
+        </div>
+      </div>
+      <button class="touch-switch" id="touch-switch" type="button">Joystick</button>
+    </div>
+    <div class="touch-actions" role="group" aria-label="Hành động">
+      <button data-action="jump" type="button">Nhảy</button>
+      <button data-action="block" type="button">Đỡ</button>
+      <button data-action="throw" type="button">Ném</button>
+      <button data-action="skill" type="button">ĐB 1</button>
+      <button data-action="punch" type="button">Đấm</button>
+      <button data-action="kick" type="button">Đá</button>
+      <button data-action="blast" type="button">ĐB 2</button>
+      <button data-action="power" type="button">Nộ Khí</button>
+    </div>
   </div>
   <p class="quick-keys"><kbd>←</kbd> <kbd>→</kbd> Di chuyển <span class="separator">·</span> <span class="quick-action"><kbd>Q</kbd> <span id="key-punch">Đấm</span></span> <kbd>W</kbd> Đá <kbd>E</kbd> Đỡ <kbd>T</kbd> Ném <span class="separator">·</span> <kbd>X</kbd> Nộ Khí <span class="quick-action"><kbd>R</kbd> <span id="key-skill">Đặc biệt 1</span></span> <span class="quick-action"><kbd>C</kbd> <span id="key-blast">Đặc biệt 2</span></span></p>
 </section>
 <dialog id="guide" aria-labelledby="guide-title">
-  <div class="section-head"><h2 id="guide-title">Điều khiển</h2><form method="dialog"><button type="submit">Đóng</button></form></div>
-  <dl class="keys"><div><dt>Di chuyển, lướt</dt><dd><kbd>←</kbd> <kbd>→</kbd> · Bấm hai lần để lướt</dd></div><div><dt>Nhảy</dt><dd><kbd>Space</kbd></dd></div><div><dt>Đấm, đá</dt><dd><kbd>Q</kbd> <kbd>W</kbd> · Giữ <kbd>↑</kbd> đánh cao, <kbd>↓</kbd> đánh thấp</dd></div><div><dt>Đỡ, phản đòn</dt><dd><kbd>E</kbd> · Giữ <kbd>↓</kbd> để đỡ thấp</dd></div><div><dt>Ném gần</dt><dd><kbd>T</kbd></dd></div><div><dt>Bật Nộ Khí</dt><dd><kbd>X</kbd> khi đầy · Sát thương ×1,5</dd></div><div id="guide-specials"><dt>Đặc biệt 1 / 2</dt><dd><kbd>R</kbd> 25 Nộ · <kbd>C</kbd> 40 Nộ</dd></div><div id="guide-pickle" hidden><dt>Pick thủ / Forehand Drive</dt><dd><kbd>Q</kbd> đánh bóng khi Nộ Khí · <kbd>C</kbd> 40 Nộ</dd></div><div><dt>Tạm dừng</dt><dd><kbd>Esc</kbd> hoặc <kbd>P</kbd></dd></div></dl>
+  <div class="section-head">
+    <h2 id="guide-title">Điều khiển</h2>
+    <div class="guide-tools">
+      <button id="sound-toggle" type="button" aria-pressed="true">Âm thanh</button>
+      <form method="dialog"><button type="submit">Đóng</button></form>
+    </div>
+  </div>
+  <div class="guide-panels">
+    <section class="guide-touch" aria-labelledby="guide-touch-title">
+      <h3 id="guide-touch-title">Cảm ứng</h3>
+      <label class="guide-touch-mode" for="touch-mode">Kiểu di chuyển
+        <select id="touch-mode"><option value="arrows">Phím hướng</option><option value="joystick">Joystick</option></select>
+      </label>
+      <dl class="keys">
+        <div><dt>Bên trái</dt><dd><kbd>←</kbd> <kbd>→</kbd> di chuyển. Giữ <kbd>↑</kbd> khi ra đòn để đánh cao. Giữ <kbd>↓</kbd> để cúi, đánh thấp hoặc đỡ thấp.</dd></div>
+        <div><dt>Lướt</dt><dd>Bấm cùng hướng hai lần hoặc gạt joystick hai lần qua tâm.</dd></div>
+        <div><dt>Bên phải</dt><dd>Nhảy, Đỡ, Ném, Đấm, Đá, Nộ Khí và đòn đặc biệt.</dd></div>
+      </dl>
+    </section>
+    <section aria-labelledby="guide-keyboard-title">
+      <h3 id="guide-keyboard-title">Bàn phím</h3>
+      <dl class="keys"><div><dt>Di chuyển, lướt</dt><dd><kbd>←</kbd> <kbd>→</kbd> · Bấm hai lần để lướt</dd></div><div><dt>Nhảy</dt><dd><kbd>Space</kbd></dd></div><div><dt>Đấm, đá</dt><dd><kbd>Q</kbd> <kbd>W</kbd> · Giữ <kbd>↑</kbd> đánh cao, <kbd>↓</kbd> đánh thấp</dd></div><div><dt>Đỡ, phản đòn</dt><dd><kbd>E</kbd> · Giữ <kbd>↓</kbd> để đỡ thấp</dd></div><div><dt>Ném gần</dt><dd><kbd>T</kbd></dd></div><div><dt>Bật Nộ Khí</dt><dd><kbd>X</kbd> khi đầy · Tăng 50% sát thương đòn thường</dd></div><div id="guide-specials"><dt>Đặc biệt 1 / 2</dt><dd><kbd>R</kbd> 25 Nộ · <kbd>C</kbd> 40 Nộ</dd></div><div id="guide-pickle" hidden><dt>Pick thủ / Forehand Drive</dt><dd><kbd>Q</kbd> đánh bóng khi Nộ Khí · <kbd>C</kbd> 40 Nộ</dd></div><div><dt>Tạm dừng</dt><dd><kbd>Esc</kbd> hoặc <kbd>P</kbd></dd></div></dl>
+    </section>
+  </div>
 </dialog>
 </main>
 <script>/* ASSETS */
