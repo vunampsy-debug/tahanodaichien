@@ -9,10 +9,40 @@
 <style>/* CSS */</style>
 </head>
 <body>
+<svg class="icon-library" aria-hidden="true" width="0" height="0">
+  <symbol id="icon-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9"/></symbol>
+  <symbol id="icon-back" viewBox="0 0 24 24"><path d="M20 12H4m6-6-6 6 6 6"/></symbol>
+  <symbol id="icon-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13-.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13"/></symbol>
+  <symbol id="icon-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13 0 6 6m0-6-6 6"/></symbol>
+  <symbol id="icon-guide" viewBox="0 0 24 24"><path d="M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm4 3v6m-3-3h6m4-1h.1m3 2h.1"/></symbol>
+  <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16M8 3v4m8 3v4m-6 3v4"/></symbol>
+  <symbol id="icon-expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></symbol>
+  <symbol id="icon-collapse" viewBox="0 0 24 24"><path d="M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5"/></symbol>
+  <symbol id="icon-pause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14"/></symbol>
+  <symbol id="icon-play" viewBox="0 0 24 24"><path d="m9 5 11 7-11 7z"/></symbol>
+  <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="icon-start" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+  <symbol id="icon-battle" viewBox="0 0 24 24"><path d="m3 3 2 5 10 10m-3-3 3-3m0 6 3 3m-1-4 4-4M3 3l5 2 10 10M21 3l-5 2-4 4m9-6-2 5-4 4m-3 3-5 5-4-4 5-5"/></symbol>
+  <symbol id="icon-target" viewBox="0 0 24 24"><path d="M20.2 12a8.2 8.2 0 1 1-7.8-8.2m4.5 8.2a4.9 4.9 0 1 1-4.9-4.9M12 12l8-8m-4 1 4-1 1 1-1 4"/></symbol>
+  <symbol id="icon-reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2.1 6.4M4 5v6h6"/></symbol>
+  <symbol id="icon-charge" viewBox="0 0 24 24"><path d="m13 2-8 12h6l-1 8 9-12h-6z"/></symbol>
+  <symbol id="icon-joystick" viewBox="0 0 24 24"><path d="M12 8v8m-8 0h16l2 4H2zM15 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></symbol>
+  <symbol id="icon-dpad" viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></symbol>
+  <symbol id="icon-jump" viewBox="0 0 24 24"><path d="M12 17V4m-5 5 5-5 5 5M5 21h14"/></symbol>
+  <symbol id="icon-punch" viewBox="0 0 24 24"><path d="M5 13V8a1.5 1.5 0 0 1 3 0V6a1.5 1.5 0 0 1 3 0V5a1.5 1.5 0 0 1 3 0v1a1.5 1.5 0 0 1 3 0v4h1a2 2 0 0 1 2 2v3l-3 4v2H8v-2zM8 8v3m3-4v4m3-5v4m-2 5v-2a3 3 0 0 1 3-3h2"/></symbol>
+  <symbol id="icon-kick" viewBox="0 0 24 24"><path d="M7 3h7l-1 8 6 4 2 1v4H3v-4l3-5zm-4 14h18"/></symbol>
+  <symbol id="icon-block" viewBox="0 0 24 24"><path d="M12 3 4 7v5c0 4 4.2 7 8 9 3.8-2 8-5 8-9V7z"/></symbol>
+  <symbol id="icon-skill" viewBox="0 0 24 24"><path d="M12 2 9.4 9.4 2 12l7.4 2.6L12 22l2.6-7.4L22 12l-7.4-2.6zM19 3v4m-2-2h4"/></symbol>
+  <symbol id="icon-power" viewBox="0 0 24 24"><path d="M13 2c1 5-3 6-2 10 1-1 3-2 4-4 2 2 4 4 4 7a7 7 0 1 1-14 0c0-3 1-5 4-8 0 2 1 3 1 3 0-4 2-6 3-8Z"/></symbol>
+</svg>
 <main id="shell">
 <header class="topbar">
-  <button id="brand" class="brand" type="button" aria-label="Tahano Đại Chiến, về trang chính"><img src="/* BRAND ICON */" width="36" height="36" alt="">Tahano Đại Chiến</button>
-  <nav aria-label="Điều khiển trang"><button class="text-button" type="button" id="help" aria-haspopup="dialog">Điều khiển</button><button id="fullscreen" type="button" class="text-button" aria-pressed="false">Toàn màn hình</button></nav>
+  <div class="brand"><img src="/* BRAND ICON */" width="36" height="36" alt="">Tahano Đại Chiến</div>
+  <nav aria-label="Điều khiển trang">
+    <button id="page-home" class="icon-button" type="button" aria-label="Trang chủ" title="Trang chủ" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#icon-home"/></svg></button>
+    <button id="help" class="icon-button" type="button" aria-label="Điều khiển" title="Điều khiển" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#icon-guide"/></svg></button>
+    <button id="fullscreen" class="icon-button" type="button" aria-label="Toàn màn hình" title="Toàn màn hình" aria-pressed="false"><svg class="icon when-off" aria-hidden="true"><use href="#icon-expand"/></svg><svg class="icon when-on" aria-hidden="true"><use href="#icon-collapse"/></svg></button>
+  </nav>
 </header>
 <p class="fullscreen-notice" id="fullscreen-notice" role="status"></p>
 <section id="home" class="screen hero" aria-labelledby="game-title">
@@ -20,14 +50,14 @@
     <p class="eyebrow">Đối kháng 1 vs 1</p>
     <h1 id="game-title"><img src="/* BRAND BANNER */" width="1200" height="462" alt="TAHANO ĐẠI CHIẾN"></h1>
     <div class="hero-actions">
-      <button class="primary" id="choose" type="button">Đấu với máy <b aria-hidden="true">↗</b></button>
-      <button id="choose-practice" type="button">Phòng tập</button>
+      <div class="hero-mode"><button id="choose" class="icon-button primary" type="button" aria-label="Đấu với máy" title="Đấu với máy"><svg class="icon" aria-hidden="true"><use href="#icon-battle"/></svg></button><span aria-hidden="true">Đấu với máy</span></div>
+      <div class="hero-mode"><button id="choose-practice" class="icon-button" type="button" aria-label="Phòng tập" title="Phòng tập"><svg class="icon" aria-hidden="true"><use href="#icon-target"/></svg></button><span aria-hidden="true">Phòng tập</span></div>
     </div>
   </div>
   <p class="hero-credit">Lương Vũ Nam</p>
 </section>
 <section id="setup" class="screen panel" hidden aria-labelledby="setup-title">
-  <div class="section-head"><div><p class="eyebrow" id="setup-mode">Đấu với máy</p><h2 id="setup-title">Chuẩn bị trận đấu</h2></div><button type="button" id="setup-back">Quay lại</button></div>
+  <div class="section-head"><div><p class="eyebrow" id="setup-mode">Đấu với máy</p><h2 id="setup-title">Chuẩn bị trận đấu</h2></div><button id="setup-back" class="icon-button" type="button" aria-label="Quay lại" title="Quay lại"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg></button></div>
   <div class="setup-grid">
     <section class="lineup" aria-label="Chọn nhân vật">
       <fieldset class="roster" id="roster0">
@@ -49,42 +79,23 @@
         <label>Thanh máu<select id="bars"><option>1</option><option selected>3</option><option>5</option><option>7</option><option>10</option></select></label>
         <label>Thể thức<select id="best"><option value="1">BO1</option><option value="3" selected>BO3</option><option value="5">BO5</option></select></label>
       </fieldset>
-      <button class="primary start" id="start" type="submit" disabled>Vào trận <b aria-hidden="true">→</b></button>
+      <button id="start" class="icon-button primary start" type="submit" aria-label="Vào trận" title="Vào trận" disabled><svg class="icon" aria-hidden="true"><use href="#icon-start"/></svg></button>
       <p id="loading" role="status">Đang tải hình nhân vật…</p>
     </form>
   </div>
 </section>
 <section id="battle" class="screen" hidden aria-label="Sàn đấu">
   <div class="battlebar">
-    <nav class="battle-tools" aria-label="Điều khiển trận đấu">
-      <button class="battle-tool mobile-tool" id="battle-home" type="button" aria-label="Trang chủ" title="Trang chủ">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9"/></svg>
-      </button>
-      <button class="battle-tool" id="back-setup" type="button" aria-label="Chọn lại luật" title="Chọn lại luật">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg>
-        <span id="back-label">Chọn lại luật</span>
-      </button>
-      <button class="battle-tool mobile-tool" id="battle-sound" type="button" aria-label="Âm thanh" title="Âm thanh" aria-pressed="true">
-        <svg class="sound-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zm13-.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13"/></svg>
-        <svg class="sound-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zm13 0 6 6m0-6-6 6"/></svg>
-      </button>
-      <button class="battle-tool mobile-tool" id="battle-help" type="button" aria-label="Điều khiển" title="Điều khiển" aria-haspopup="dialog">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm4 3v6m-3-3h6m4-1h.1m3 2h.1"/></svg>
-      </button>
-      <button class="battle-tool mobile-tool" id="battle-practice" type="button" aria-label="Cài đặt phòng tập" title="Cài đặt phòng tập" aria-haspopup="dialog" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16M8 3v4m8 3v4m-6 3v4"/></svg>
-      </button>
-      <button class="battle-tool mobile-tool" id="battle-fullscreen" type="button" aria-label="Toàn màn hình" title="Toàn màn hình" aria-pressed="false">
-        <svg class="fullscreen-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
-        <svg class="fullscreen-exit" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5"/></svg>
-      </button>
-      <button class="battle-tool" id="pause" type="button" aria-label="Tạm dừng" title="Tạm dừng" aria-pressed="false">
-        <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14m6-14v14" stroke-width="3"/></svg>
-        <svg class="resume-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 11 7-11 7z"/></svg>
-        <span id="pause-label">Tạm dừng</span>
-      </button>
-    </nav>
     <span id="arena-name"></span>
+    <nav class="battle-tools" aria-label="Điều khiển trận đấu">
+      <button id="battle-home" class="icon-button battle-tool" type="button" aria-label="Trang chủ" title="Trang chủ"><svg class="icon" aria-hidden="true"><use href="#icon-home"/></svg></button>
+      <button id="back-setup" class="icon-button battle-tool" type="button" aria-label="Chọn lại luật" title="Chọn lại luật"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg></button>
+      <button id="battle-sound" class="icon-button battle-tool" type="button" aria-label="Âm thanh" title="Âm thanh" aria-pressed="true"><svg class="icon when-on" aria-hidden="true"><use href="#icon-sound"/></svg><svg class="icon when-off" aria-hidden="true"><use href="#icon-mute"/></svg></button>
+      <button id="battle-help" class="icon-button battle-tool" type="button" aria-label="Điều khiển" title="Điều khiển" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#icon-guide"/></svg></button>
+      <button id="battle-practice" class="icon-button battle-tool" type="button" aria-label="Cài đặt phòng tập" title="Cài đặt phòng tập" aria-haspopup="dialog" hidden><svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg></button>
+      <button id="battle-fullscreen" class="icon-button battle-tool" type="button" aria-label="Toàn màn hình" title="Toàn màn hình" aria-pressed="false"><svg class="icon when-off" aria-hidden="true"><use href="#icon-expand"/></svg><svg class="icon when-on" aria-hidden="true"><use href="#icon-collapse"/></svg></button>
+      <button id="pause" class="icon-button battle-tool" type="button" aria-label="Tạm dừng" title="Tạm dừng" aria-pressed="false"><svg class="icon when-off" aria-hidden="true"><use href="#icon-pause"/></svg><svg class="icon when-on" aria-hidden="true"><use href="#icon-play"/></svg></button>
+    </nav>
   </div>
   <div class="arena">
     <canvas id="arena" width="960" height="540" tabindex="0" aria-label="Sàn đấu"></canvas>
@@ -116,7 +127,16 @@
       <output id="practice-result" aria-live="polite">0 đòn · 0 sát thương</output>
       <span id="practice-best">Dài nhất 0 đòn</span>
     </div>
-    <div class="fight-overlay" id="fight-overlay" hidden><div><h3 id="overlay-title"></h3><p id="overlay-detail"></p><button id="resume" class="primary" type="button">Tiếp tục</button><button id="rematch" type="button">Đấu lại</button></div></div>
+    <div class="fight-overlay" id="fight-overlay" hidden>
+      <div>
+        <h3 id="overlay-title"></h3>
+        <p id="overlay-detail"></p>
+        <div class="overlay-actions">
+          <button id="resume" class="icon-button primary" type="button" aria-label="Tiếp tục" title="Tiếp tục"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg></button>
+          <button id="rematch" class="icon-button" type="button" aria-label="Đấu lại" title="Đấu lại"><svg class="icon" aria-hidden="true"><use href="#icon-reset"/></svg></button>
+        </div>
+      </div>
+    </div>
   </div>
   <div class="touch" id="touch" role="group" aria-label="Điều khiển cảm ứng">
     <div class="touch-movement" role="group" aria-label="Di chuyển">
@@ -131,15 +151,15 @@
           <span class="touch-stick-knob" aria-hidden="true"></span>
         </div>
       </div>
-      <button class="touch-switch" id="touch-switch" type="button">Joystick</button>
+      <button id="touch-switch" class="icon-button touch-switch" type="button" aria-label="Dùng joystick" title="Dùng joystick" aria-pressed="false"><svg class="icon when-off" aria-hidden="true"><use href="#icon-joystick"/></svg><svg class="icon when-on" aria-hidden="true"><use href="#icon-dpad"/></svg></button>
     </div>
     <div class="touch-actions" role="group" aria-label="Hành động">
-      <button data-action="jump" type="button"><span>Nhảy</span></button>
-      <button data-action="punch" type="button"><span>Đấm</span></button>
-      <button data-action="kick" type="button"><span>Đá</span></button>
-      <button data-action="block" type="button"><span>Đỡ</span></button>
-      <button data-action="skill" type="button"><span>Kỹ năng</span></button>
-      <button data-action="power" type="button"><span>Nộ Khí</span></button>
+      <button class="icon-button" type="button" aria-label="Nhảy" title="Nhảy" data-action="jump"><svg class="icon" aria-hidden="true"><use href="#icon-jump"/></svg></button>
+      <button class="icon-button" type="button" aria-label="Đấm" title="Đấm" data-action="punch"><svg class="icon" aria-hidden="true"><use href="#icon-punch"/></svg></button>
+      <button class="icon-button" type="button" aria-label="Đá" title="Đá" data-action="kick"><svg class="icon" aria-hidden="true"><use href="#icon-kick"/></svg></button>
+      <button class="icon-button" type="button" aria-label="Đỡ" title="Đỡ" data-action="block"><svg class="icon" aria-hidden="true"><use href="#icon-block"/></svg></button>
+      <button class="icon-button" type="button" aria-label="Kỹ năng" title="Kỹ năng" data-action="skill"><svg class="icon" aria-hidden="true"><use href="#icon-skill"/></svg></button>
+      <button class="icon-button" type="button" aria-label="Nộ Khí" title="Nộ Khí" data-action="power"><svg class="icon" aria-hidden="true"><use href="#icon-power"/></svg></button>
     </div>
   </div>
   <section class="practice-tools" id="practice-tools" aria-label="Phòng tập combo" hidden>
@@ -151,21 +171,21 @@
           <option value="after">Đỡ sau đòn đầu</option>
         </select>
       </label>
-      <button id="practice-rage" type="button">Nộ đầy</button>
-      <button id="practice-reset" type="button">Đặt lại</button>
+      <button id="practice-rage" class="icon-button" type="button" aria-label="Nộ đầy" title="Nộ đầy"><svg class="icon" aria-hidden="true"><use href="#icon-charge"/></svg></button>
+      <button id="practice-reset" class="icon-button" type="button" aria-label="Đặt lại" title="Đặt lại"><svg class="icon" aria-hidden="true"><use href="#icon-reset"/></svg></button>
     </div>
   </section>
   <p class="quick-keys">
-    <kbd>←</kbd> <kbd>→</kbd> Di chuyển · <kbd>Q</kbd> <span id="key-punch">Đấm</span> · <kbd>W</kbd> Đá · <kbd>E</kbd> Đỡ · <kbd>T</kbd> Nộ Khí
-    <span class="quick-action">· <kbd>E</kbd>+<kbd>Q</kbd> Vật</span>
-    <span class="quick-action">· <kbd>R</kbd> <span id="key-skill">Chiêu 1</span></span>
-    <span class="quick-action">· <kbd>Q</kbd>/<kbd>W</kbd>+<kbd>R</kbd> <span id="key-blast">Chiêu 2</span></span>
+    <kbd>←</kbd> <kbd>→</kbd> Di chuyển · <kbd data-key="punch">Q</kbd> <span id="key-punch">Đấm</span> · <kbd data-key="kick">W</kbd> Đá · <kbd data-key="block">E</kbd> Đỡ · <kbd>T</kbd> Nộ Khí
+    <span class="quick-action">· <kbd data-key="block">E</kbd>+<kbd data-key="punch">Q</kbd> Vật</span>
+    <span class="quick-action">· <kbd data-key="skill">R</kbd> <span id="key-skill">Chiêu 1</span></span>
+    <span class="quick-action">· <kbd data-key="punch">Q</kbd>/<kbd data-key="kick">W</kbd>+<kbd data-key="skill">R</kbd> <span id="key-blast">Chiêu 2</span></span>
   </p>
 </section>
 <dialog id="practice-dialog" aria-labelledby="practice-title">
   <div class="section-head">
     <h2 id="practice-title">Cài đặt phòng tập</h2>
-    <form method="dialog"><button type="submit">Đóng</button></form>
+    <form method="dialog"><button class="icon-button" type="submit" aria-label="Đóng" title="Đóng"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></form>
   </div>
   <div id="practice-dialog-body"></div>
 </dialog>
@@ -173,16 +193,24 @@
   <div class="section-head">
     <h2 id="guide-title">Điều khiển</h2>
     <div class="guide-tools">
-      <button id="sound-toggle" type="button" aria-pressed="true">Âm thanh</button>
-      <form method="dialog"><button type="submit">Đóng</button></form>
+      <button id="sound-toggle" class="icon-button" type="button" aria-label="Âm thanh" title="Âm thanh" aria-pressed="true"><svg class="icon when-on" aria-hidden="true"><use href="#icon-sound"/></svg><svg class="icon when-off" aria-hidden="true"><use href="#icon-mute"/></svg></button>
+      <form method="dialog"><button class="icon-button" type="submit" aria-label="Đóng" title="Đóng"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></form>
     </div>
   </div>
   <div class="guide-panels">
     <section class="guide-touch" aria-labelledby="guide-touch-title">
       <h3 id="guide-touch-title">Cảm ứng</h3>
-      <label class="guide-touch-mode" for="touch-mode">Kiểu di chuyển
+      <label class="guide-control-choice" for="touch-mode">Kiểu di chuyển
         <select id="touch-mode"><option value="arrows">Phím hướng</option><option value="joystick">Joystick</option></select>
       </label>
+      <ul class="control-legend" aria-label="Biểu tượng nút hành động">
+        <li><svg class="icon" aria-hidden="true"><use href="#icon-jump"/></svg> Nhảy</li>
+        <li><svg class="icon" aria-hidden="true"><use href="#icon-punch"/></svg> Đấm</li>
+        <li><svg class="icon" aria-hidden="true"><use href="#icon-kick"/></svg> Đá</li>
+        <li><svg class="icon" aria-hidden="true"><use href="#icon-block"/></svg> Đỡ</li>
+        <li><svg class="icon" aria-hidden="true"><use href="#icon-skill"/></svg> Kỹ năng</li>
+        <li><svg class="icon" aria-hidden="true"><use href="#icon-power"/></svg> Nộ Khí</li>
+      </ul>
       <dl class="keys">
         <div><dt>Bên trái</dt><dd><kbd>←</kbd> <kbd>→</kbd> di chuyển. Giữ <kbd>↑</kbd> khi ra đòn để đánh cao. Giữ <kbd>↓</kbd> để cúi, đánh thấp hoặc đỡ thấp.</dd></div>
         <div><dt>Lướt</dt><dd>Bấm cùng hướng hai lần hoặc gạt joystick hai lần qua tâm.</dd></div>
@@ -193,17 +221,20 @@
     </section>
     <section aria-labelledby="guide-keyboard-title">
       <h3 id="guide-keyboard-title">Bàn phím</h3>
+      <label class="guide-control-choice" for="keyboard-layout">Cụm phím
+        <select id="keyboard-layout"><option value="qwer">QWER</option><option value="awsd">AWSD</option></select>
+      </label>
       <dl class="keys">
         <div><dt>Di chuyển</dt><dd><kbd>←</kbd> <kbd>→</kbd> · Bấm hai lần để lướt</dd></div>
         <div><dt>Nhảy</dt><dd><kbd>Space</kbd></dd></div>
-        <div><dt>Đấm, đá</dt><dd><kbd>Q</kbd> <kbd>W</kbd> · Giữ <kbd>↑</kbd> đánh cao, <kbd>↓</kbd> đánh thấp</dd></div>
-        <div><dt>Đỡ, phản đòn</dt><dd><kbd>E</kbd> · Giữ <kbd>↓</kbd> để đỡ thấp</dd></div>
-        <div><dt>Vật</dt><dd><kbd>E</kbd> + <kbd>Q</kbd> ở gần đối thủ</dd></div>
+        <div><dt>Đấm, đá</dt><dd><kbd data-key="punch">Q</kbd> <kbd data-key="kick">W</kbd> · Giữ <kbd>↑</kbd> đánh cao, <kbd>↓</kbd> đánh thấp</dd></div>
+        <div><dt>Đỡ, phản đòn</dt><dd><kbd data-key="block">E</kbd> · Giữ <kbd>↓</kbd> để đỡ thấp</dd></div>
+        <div><dt>Vật</dt><dd><kbd data-key="block">E</kbd> + <kbd data-key="punch">Q</kbd> ở gần đối thủ</dd></div>
         <div><dt>Nộ Khí</dt><dd><kbd>T</kbd> khi thanh Nộ đầy</dd></div>
-        <div id="guide-specials"><dt>Chiêu 1</dt><dd><kbd>R</kbd> · 25 Nộ</dd></div>
-        <div id="guide-pickle" hidden><dt>Pick thủ</dt><dd><kbd>Q</kbd> đánh bóng khi Nộ Khí</dd></div>
-        <div><dt>Chiêu 2</dt><dd><kbd>Q</kbd> hoặc <kbd>W</kbd> + <kbd>R</kbd> · 40 Nộ</dd></div>
-        <div><dt>Combo</dt><dd><kbd>Q</kbd> → <kbd>W</kbd> → <kbd>Q</kbd> đẩy ngã. <kbd>W</kbd> → <kbd>Q</kbd> → <kbd>W</kbd> hất tung. Giữ <kbd>↓</kbd> với <kbd>Q</kbd> → <kbd>W</kbd> để quét ngã.</dd></div>
+        <div id="guide-specials"><dt>Chiêu 1</dt><dd><kbd data-key="skill">R</kbd> · 25 Nộ</dd></div>
+        <div id="guide-pickle" hidden><dt>Pick thủ</dt><dd><kbd data-key="punch">Q</kbd> đánh bóng khi Nộ Khí</dd></div>
+        <div><dt>Chiêu 2</dt><dd><kbd data-key="punch">Q</kbd> hoặc <kbd data-key="kick">W</kbd> + <kbd data-key="skill">R</kbd> · 40 Nộ</dd></div>
+        <div><dt>Combo</dt><dd><kbd data-key="punch">Q</kbd> → <kbd data-key="kick">W</kbd> → <kbd data-key="punch">Q</kbd> đẩy ngã. <kbd data-key="kick">W</kbd> → <kbd data-key="punch">Q</kbd> → <kbd data-key="kick">W</kbd> hất tung. Giữ <kbd>↓</kbd> với <kbd data-key="punch">Q</kbd> → <kbd data-key="kick">W</kbd> để quét ngã.</dd></div>
         <div><dt>Tạm dừng</dt><dd><kbd>Esc</kbd> hoặc <kbd>P</kbd></dd></div>
       </dl>
     </section>

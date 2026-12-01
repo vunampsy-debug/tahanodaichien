@@ -56,6 +56,31 @@ button:focus-visible, select:focus-visible, canvas:focus-visible, label:has(inpu
   outline: 2px solid var(--gold);
   outline-offset: 3px;
 }
+.icon-library { position: absolute; pointer-events: none; }
+.icon {
+  display: block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 6px;
+  touch-action: manipulation;
+}
+.icon-button[aria-pressed="true"] .when-off,
+.icon-button[aria-pressed="false"] .when-on { display: none; }
 
 .topbar {
   display: flex;
@@ -64,19 +89,16 @@ button:focus-visible, select:focus-visible, canvas:focus-visible, label:has(inpu
   gap: 8px;
   min-height: 72px;
 }
-.topbar nav { display: flex; gap: 7px; }
+.topbar nav, .battle-tools { display: flex; align-items: center; }
+#shell:has(#battle:not([hidden])) .topbar { display: none; }
 .brand {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding-inline: 0 8px;
-  border-color: transparent;
-  background: none;
-  box-shadow: none;
+  min-width: 0;
   font-size: clamp(15px, 2.2vw, 20px);
 }
 .brand img { display: block; flex: none; width: 36px; height: 36px; }
-.text-button { color: var(--cyan); font-size: .88rem; }
 .fullscreen-notice:not(:empty) {
   margin-bottom: 8px;
   padding: 7px 10px;
@@ -111,6 +133,10 @@ button:focus-visible, select:focus-visible, canvas:focus-visible, label:has(inpu
 }
 .hero-copy { padding: clamp(20px, 5vw, 78px); }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.hero-mode { display: grid; justify-items: center; gap: 7px; min-width: 110px; }
+.hero-mode .icon-button { width: 58px; height: 54px; }
+.hero-mode .icon { width: 24px; height: 24px; }
+.hero-mode span { color: var(--fg); font-size: .82rem; text-shadow: 0 2px 0 var(--ink); }
 .eyebrow {
   margin-bottom: 5px;
   color: var(--cyan);
@@ -129,20 +155,12 @@ button:focus-visible, select:focus-visible, canvas:focus-visible, label:has(inpu
   text-shadow: 1px 2px 0 var(--ink);
 }
 .primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 22px;
-  min-width: 156px;
-  min-height: 47px;
-  padding-inline: 15px;
   border-color: #ffdd76 #be8317 #98620d #e7ab2b;
   background: linear-gradient(#ffcf5b, #eaa629);
   box-shadow: inset 0 2px 0 #fff1ac, inset 0 -3px 0 #8e5a1f56, 0 3px 0 var(--ink);
   color: #231907;
 }
 .primary:hover:not(:disabled) { border-color: #fff0ad; background: #ffdc78; }
-.primary b { font-family: Tahoma, Arial, sans-serif; font-size: 1.3em; line-height: 1; }
 
 .panel, dialog {
   padding: clamp(13px, 2.4vw, 26px);
@@ -230,22 +248,19 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
 .stages input { position: absolute; top: 6px; left: 5px; accent-color: var(--gold); }
 .rules label { display: grid; gap: 4px; color: var(--soft); font-size: .9rem; }
 .rules select { width: 100%; min-width: 0; padding-inline: 8px; color: var(--fg); }
-.start { width: 100%; }
+.start { width: 100%; min-height: 47px; }
 #loading { margin-top: 6px; color: var(--soft); font-size: .83rem; }
 #loading:empty { display: none; }
 
 #battle { width: min(100%, max(610px, calc((100svh - 162px) * 1.77778))); margin-inline: auto; }
-.battlebar { display: grid; grid-template-columns: 1fr minmax(0, 2fr) 1fr; align-items: center; gap: 6px; margin-bottom: 8px; }
-.battle-tools { display: contents; }
-.battle-tools svg, .battle-tools .mobile-tool { display: none; }
-.battlebar #back-setup { grid-area: 1 / 1; justify-self: start; }
-.battlebar #pause { grid-area: 1 / 3; justify-self: end; }
+.battlebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+.battle-tools { margin-inline-start: auto; }
+#battle-practice { display: none; }
 #arena-name {
-  grid-area: 1 / 2;
+  min-width: 0;
   color: var(--cyan);
   font-size: .88rem;
   line-height: 1.42;
-  text-align: center;
   overflow-wrap: anywhere;
 }
 .arena {
@@ -345,7 +360,7 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
 .fight-overlay h3 { margin-bottom: 5px; color: var(--gold); font-size: clamp(16px, 3.2cqi, 31px); line-height: 1.35; }
 .fight-overlay p { margin-bottom: 10px; color: var(--soft); }
 .fight-overlay p:empty { display: none; }
-.fight-overlay button { min-width: auto; min-height: 40px; }
+.overlay-actions { display: flex; justify-content: center; gap: 4px; }
 
 .quick-keys { margin-top: 12px; color: var(--soft); font-size: .88rem; line-height: 1.9; text-align: center; }
 .quick-action { display: inline-block; }
@@ -374,9 +389,9 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
 }
 .practice-results output { color: var(--gold); font-size: clamp(10px,2.7cqi,16px); }
 .practice-results span { color: var(--soft); font-size: clamp(9px,2.1cqi,13px); }
-.practice-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.practice-options { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .practice-options label { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; color: var(--soft); }
-.practice-options button, .practice-options select { padding-inline: 7px; font-size: .85rem; }
+.practice-options select { padding-inline: 7px; font-size: .85rem; }
 #practice-dialog { width: min(500px, calc(100% - 24px)); }
 #practice-dialog .practice-tools { margin-top: 0; }
 kbd {
@@ -390,12 +405,9 @@ kbd {
   white-space: nowrap;
 }
 .touch {
-  --touch-key: clamp(44px, 13vw, 58px);
-  --touch-face: calc(var(--touch-key) * .66);
-  --face-inset: calc((var(--touch-key) - var(--touch-face)) / 2);
-  --touch-space: 4px;
-  --touch-pad-size: calc(3 * var(--touch-key) + 2 * var(--touch-space));
-  --touch-pair-size: calc(2 * var(--touch-key) + var(--touch-space));
+  --touch-key: 44px;
+  --touch-pad-size: calc(3 * var(--touch-key));
+  --touch-pair-size: calc(2 * var(--touch-key));
   display: none;
   grid-template-columns: var(--touch-pad-size) var(--touch-pair-size);
   justify-content: space-between;
@@ -407,12 +419,9 @@ kbd {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-.touch-movement { display: grid; gap: var(--touch-space); }
+.touch-movement { display: grid; }
 .touch-dpad, .touch-stick-slot, .touch-actions { touch-action: none; }
-.touch-dpad, .touch-actions {
-  display: grid;
-  gap: var(--touch-space);
-}
+.touch-dpad, .touch-actions { display: grid; }
 .touch-dpad {
   grid-template-areas: ". up ." "left down right";
   grid-template-columns: repeat(3, var(--touch-key));
@@ -473,10 +482,8 @@ kbd {
   pointer-events: none;
 }
 .touch-switch {
-  padding: 0 calc(17% + 3px);
-  touch-action: manipulation;
+  justify-self: center;
   color: var(--cyan);
-  font: 600 .7rem/1.15 Arial, sans-serif;
 }
 .touch-actions {
   grid-template-areas: "jump punch" "kick block" "skill power";
@@ -492,16 +499,11 @@ kbd {
 .touch-actions :is([data-action="punch"], [data-action="kick"]) { --touch-bg: #233e58; }
 .touch-actions [data-action="skill"] { --touch-bg: #453622; --touch-border: #a07e46; color: #ffdd8b; }
 .touch-actions [data-action="power"] { --touch-bg: #302b45; }
-.touch-actions button > span {
-  max-inline-size: calc(var(--touch-face) - 4px);
-  text-align: center;
-  font: 700 clamp(10px, calc(var(--touch-face) * .34), 12px)/1.12 Arial, sans-serif;
-}
 .touch button.charged { --touch-border: var(--gold); color: var(--gold); }
 .touch button.charged::before {
   position: absolute;
-  top: calc(var(--face-inset) + 3px);
-  right: calc(var(--face-inset) + 3px);
+  top: 10px;
+  right: 10px;
   width: 3px;
   height: 3px;
   border-radius: 1px;
@@ -509,18 +511,45 @@ kbd {
   content: "";
 }
 .touch button.held { --touch-border: #b8efff; --touch-bg: #2c6683; color: var(--fg); }
+:is(.topbar,.battle-tools) button.icon-button, .touch button[data-action], .touch button.touch-switch {
+  position: relative;
+  isolation: isolate;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+:is(.topbar,.battle-tools) .icon-button::before, .touch button[data-action]::after, .touch-switch::before {
+  position: absolute;
+  z-index: -1;
+  inset: 7px;
+  box-sizing: border-box;
+  border: 1px solid var(--touch-border, var(--line));
+  border-radius: var(--touch-radius, 5px);
+  background: var(--touch-bg, #19334a);
+  box-shadow: var(--rim);
+  pointer-events: none;
+  content: "";
+}
+:is(.topbar,.battle-tools) .icon-button:is(:hover,:active)::before, .touch-switch:active::before { background: #2c6683; }
+:is(.topbar,.battle-tools) .icon-button[aria-current="page"], #battle-home { color: var(--cyan); }
+:is(.topbar,.battle-tools) button.icon-button:focus-visible, .touch button[data-action]:focus-visible,
+.touch button.touch-switch:focus-visible { outline: none; }
+:is(.topbar,.battle-tools) .icon-button:focus-visible::before, .touch button[data-action]:focus-visible::after,
+.touch-switch:focus-visible::before { outline: 2px solid var(--gold); outline-offset: 2px; }
 dialog { width: min(830px, calc(100% - 24px)); max-height: calc(100svh - 24px); color: var(--fg); }
 dialog::backdrop { background: #050b19d9; }
 #guide[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
 #guide .section-head { flex-wrap: wrap; padding-bottom: 10px; margin-bottom: 12px; }
 #guide .section-head h2 { font-size: clamp(18px, 5.4vw, 28px); }
-.guide-tools { display: flex; align-items: center; gap: 8px; }
-.guide-tools button { padding-inline: 8px; font-size: .83rem; }
+.guide-tools { display: flex; align-items: center; gap: 4px; }
 .guide-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 #guide .guide-panels { overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .guide-panels h3 { color: var(--gold); margin-bottom: 8px; font-size: 1rem; }
-.guide-touch-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
-.guide-touch-mode select { flex: 1; min-width: 118px; font-size: 16px; }
+.guide-control-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.guide-control-choice select { flex: 1; min-width: 118px; font-size: 16px; }
+.control-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; padding: 0; margin: 0 0 8px; list-style: none; }
+.control-legend li { display: flex; align-items: center; gap: 6px; padding: 3px 6px; color: var(--soft); background: var(--well); }
+.control-legend .icon { color: var(--cyan); }
 .keys { display: grid; gap: 5px; margin: 0; }
 .keys div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 7px; padding: 6px; background: var(--well); }
 .guide-touch .keys div { grid-template-columns: 5.5em minmax(0, 1fr); }
@@ -532,70 +561,10 @@ dialog::backdrop { background: #050b19d9; }
   #shell:has(#battle:not([hidden])) {
     padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
   }
-  #shell:has(#battle:not([hidden])) .topbar,
   #arena-name, #battle > .practice-tools, .hud .cpu-label { display: none; }
+  #battle-practice { display: inline-grid; }
   #battle { width: 100%; }
-  .battlebar {
-    display: block;
-    margin: 0 0 6px;
-    border-bottom: 1px solid var(--line);
-  }
-  .battle-tools {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 4px;
-  }
-  .battle-tools .battle-tool {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    min-width: 44px;
-    height: 44px;
-    padding: 0;
-    touch-action: manipulation;
-  }
-  .battle-tools button.battle-tool, .touch button[data-action], .touch button.touch-switch {
-    position: relative;
-    isolation: isolate;
-    border: 0;
-    background: none;
-    box-shadow: none;
-  }
-  .battle-tools .battle-tool::before, .touch button[data-action]::after, .touch-switch::before {
-    position: absolute;
-    z-index: -1;
-    box-sizing: border-box;
-    border: 1px solid var(--touch-border, var(--line));
-    border-radius: var(--touch-radius, 5px);
-    background: var(--touch-bg, #19334a);
-    box-shadow: var(--rim);
-    pointer-events: none;
-    content: "";
-  }
-  .battle-tools .battle-tool::before { inset: 7.5px; }
-  .touch button[data-action]::after { inset: var(--face-inset); }
-  .touch-switch::before { inset: 7.5px 17%; }
-  .battle-tools .battle-tool:active::before, .touch-switch:active::before { background: #2c6683; }
-  .battle-tools button.battle-tool:focus-visible, .touch button[data-action]:focus-visible,
-  .touch button.touch-switch:focus-visible { outline: none; }
-  .battle-tools .battle-tool:focus-visible::before, .touch button[data-action]:focus-visible::after,
-  .touch-switch:focus-visible::before { outline: 2px solid var(--gold); outline-offset: 2px; }
-  .battle-tools svg {
-    display: block;
-    width: 16px;
-    height: 16px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .battle-tools #back-label, .battle-tools #pause-label,
-  .battle-tools [aria-pressed="true"] :is(.fullscreen-open,.pause-icon),
-  .battle-tools [aria-pressed="false"] :is(.fullscreen-exit,.resume-icon),
-  .battle-tools #battle-sound[aria-pressed="true"] .sound-off,
-  .battle-tools #battle-sound[aria-pressed="false"] .sound-on { display: none; }
+  .battlebar { margin: 0 0 6px; }
   .arena { border-width: 2px; }
   .hud { inset: 2% 1.6% auto; gap: clamp(4px, 1cqi, 8px); }
   .fighter-hud { grid-template-rows: auto auto auto auto auto; }
@@ -603,7 +572,7 @@ dialog::backdrop { background: #050b19d9; }
   .quick-keys { display: none; }
   .practice-options select { font-size: 16px; }
 }
-@media (max-width: 347px) and (any-pointer: coarse) {
+@media (max-width: 323px) and (any-pointer: coarse) {
   .battle-tools:has(#battle-practice:not([hidden])) #battle-sound { display: none; }
 }
 @media (orientation: landscape) and (any-pointer: coarse) {
@@ -625,7 +594,6 @@ dialog::backdrop { background: #050b19d9; }
     place-self: center;
   }
   .touch {
-    --touch-key: clamp(44px, 12dvh, 56px);
     grid-area: 2 / 1;
     margin: 0;
     padding: 0;
@@ -638,7 +606,7 @@ dialog::backdrop { background: #050b19d9; }
 }
 @media (max-width: 620px) and (orientation: landscape) and (any-pointer: coarse) {
   .touch { align-items: end; padding-bottom: clamp(6px, 5dvh, 16px); }
-  .touch-movement { margin-bottom: calc((var(--touch-key) + var(--touch-space)) / 2); }
+  .touch-movement { margin-bottom: calc(var(--touch-key) / 2); }
 }
 @media (orientation: portrait) and (any-pointer: coarse) {
   #battle {
@@ -650,13 +618,12 @@ dialog::backdrop { background: #050b19d9; }
   .touch { grid-row: 4; margin-top: clamp(16px, 3.3svh, 30px); padding-bottom: 0; }
 }
 @media (max-width: 580px) {
+  #arena-name { display: none; }
   .guide-panels { grid-template-columns: 1fr; }
 }
 @media (max-width: 700px) {
   .topbar { min-height: 62px; }
-  .topbar nav { gap: 4px; }
-  .topbar button { padding-inline: 5px; font-size: .78rem; }
-  .topbar .brand { gap: 5px; padding-inline-start: 0; text-align: start; line-height: 1.2; }
+  .topbar .brand { gap: 5px; line-height: 1.2; }
   .brand img { width: 24px; height: 24px; }
   .hero { min-height: 70svh; align-items: end; background-position: 71% center; }
   .hero::before {
@@ -669,16 +636,12 @@ dialog::backdrop { background: #050b19d9; }
   .setup-grid { grid-template-columns: 1fr; }
   .fighter-card img { height: 89px; }
   .fighter-card { grid-template-columns: minmax(52px, 22%) minmax(0, 1fr); }
-  .battlebar button, #arena-name { font-size: .75rem; }
-  .battlebar button { padding-inline: 5px; }
   .arena { border-width: 2px; }
   .fighter-hud, .clock { border-width: 1px; }
 }
 @media (max-width: 430px) {
   #stage-picks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .battlebar { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .practice-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .practice-options label { grid-column: 1 / -1; }
+  .practice-options label { width: 100%; }
   .practice-options select { flex: 1; min-width: 0; }
   .rules { gap: 8px; }
   .rules select { font-size: .84rem; padding-inline: 5px; }

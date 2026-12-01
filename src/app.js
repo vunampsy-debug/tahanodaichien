@@ -10,18 +10,27 @@ const dpad = byId("touch-dpad");
 const stick = byId("touch-stick");
 const touchMode = byId("touch-mode");
 const touchSwitch = byId("touch-switch");
+const keyboardLayout = byId("keyboard-layout");
+const keyHints = document.querySelectorAll("kbd[data-key]");
+const pageHome = byId("page-home");
 const touchButtons = [...touch.querySelectorAll("button[data-action]")];
 const heldInputs = new Map();
 const touchPointers = new Map();
 const touchModeKey = "tahano.touch-movement";
+const keyboardLayoutKey = "tahano.keyboard-layout";
 const battleHud = document.querySelector(".hud");
 const screens = ["home", "setup", "battle"];
 const pad = blankPad();
 const directions = new Map();
-const inputs = {
+const commonKeys = {
   ArrowLeft:"left", ArrowRight:"right", ArrowUp:"high", ArrowDown:"crouch",
-  Space:"jump", KeyQ:"punch", KeyW:"kick", KeyE:"block", KeyR:"skill", KeyT:"power",
+  Space:"jump", KeyT:"power",
 };
+const combatKeys = {
+  qwer:{punch:"Q", kick:"W", block:"E", skill:"R"},
+  awsd:{punch:"A", kick:"W", block:"S", skill:"D"},
+};
+let inputs;
 const hud = [0, 1].map(i => Object.fromEntries(
   ["name","hp","rage","rage-meter","guard","form","score","vital"].map(id => [id,byId(id+i)])
 ));
@@ -115,13 +124,14 @@ function playSound(name, x=480) {
 
 const soundButton = byId("sound-toggle");
 const battleSound = byId("battle-sound");
-soundButton.onclick = battleSound.onclick = () => {
+soundButton.onclick = battleSound.onclick = event => {
   soundEnabled = !soundEnabled;
   for (const button of [soundButton,battleSound]) button.setAttribute("aria-pressed",String(soundEnabled));
   if (soundEnabled) unlockSound();
   if (sfxMix) sfxMix.gain.value = Number(soundEnabled);
   syncMusic();
   if (soundEnabled) playSound("menu");
+  if (event.detail && event.currentTarget === battleSound && !paused) canvas.focus({preventScroll:true});
 };
 
 function selectedFighter(side) {
@@ -200,6 +210,8 @@ function show(name) {
   const from = screen;
   screen = name;
   screens.forEach(id => { byId(id).hidden = id !== name; });
+  if (name === "home") pageHome.setAttribute("aria-current","page");
+  else pageHome.removeAttribute("aria-current");
   if (name !== "battle") {
     game = null;
     clearPad();
@@ -278,10 +290,21 @@ function selectTouchMode(mode) {
   dpad.hidden = joystick;
   byId("touch-stick-slot").hidden = !joystick;
   touchMode.value = joystick ? "joystick" : "arrows";
-  touchSwitch.textContent = joystick ? "Dùng phím hướng" : "Dùng joystick";
+  labelButton(touchSwitch,joystick ? "Dùng phím hướng" : "Dùng joystick");
+  touchSwitch.setAttribute("aria-pressed",String(joystick));
   try { localStorage.setItem(touchModeKey,touchMode.value); } catch {}
 }
-function labelBattleTool(button,label) {
+function selectKeyboardLayout(layout) {
+  const selected = layout === "awsd" ? "awsd" : "qwer";
+  const keys = combatKeys[selected];
+  clearPad();
+  inputs = {...commonKeys};
+  for (const [action,key] of Object.entries(keys)) inputs["Key"+key] = action;
+  keyboardLayout.value = selected;
+  for (const hint of keyHints) hint.textContent = keys[hint.dataset.key];
+  try { localStorage.setItem(keyboardLayoutKey,selected); } catch {}
+}
+function labelButton(button,label) {
   button.setAttribute("aria-label",label);
   button.title=label;
 }
@@ -289,18 +312,16 @@ function updatePauseButton(value) {
   const button=byId("pause");
   const label=value ? "Tiếp tục" : "Tạm dừng";
   button.setAttribute("aria-pressed",String(value));
-  labelBattleTool(button,label);
-  byId("pause-label").textContent=label;
+  labelButton(button,label);
 }
 function setPause(value) {
   if (!game || game.phase === "matchEnd") return;
   paused = value;
   updatePauseButton(value);
   clearPad();
-  if (value) byId("resume").focus({preventScroll:true});
-  else canvas.focus({preventScroll:true});
   syncMusic();
   updateHUD();
+  (value ? byId("resume") : canvas).focus({preventScroll:true});
 }
 function start() {
   if (!artwork) return;
@@ -319,7 +340,7 @@ function start() {
   const player=ROSTER[cast[0].id];
   const hasPassive=Boolean(player.punchPassive);
   byId("key-punch").textContent=hasPassive ? "Đấm / Đánh bóng khi Nộ Khí" : "Đấm";
-  touch.querySelector('[data-action="punch"]').setAttribute("aria-label",byId("key-punch").textContent);
+  labelButton(touch.querySelector('[data-action="punch"]'),byId("key-punch").textContent);
   byId("guide-specials").hidden=hasPassive;
   byId("guide-pickle").hidden=!hasPassive;
   byId("key-skill").textContent=player.skill;
@@ -327,7 +348,7 @@ function start() {
   byId("key-blast").textContent=player.blast;
   const skillButton=touch.querySelector('[data-action="skill"]');
   const note=`Đấm hoặc Đá + Kỹ năng để dùng ${player.blast}`;
-  skillButton.setAttribute("aria-label",hasPassive ? `Kỹ năng · ${note}` : `Kỹ năng · ${player.skill} · ${note}`);
+  labelButton(skillButton,hasPassive ? `Kỹ năng · ${note}` : `Kỹ năng · ${player.skill} · ${note}`);
   practiceTools.hidden=!practiceMatch;
   byId("practice-results").hidden=!practiceMatch;
   byId("battle-practice").hidden=!practiceMatch;
@@ -351,14 +372,12 @@ function chooseMode(training) {
   byId("setup-title").textContent=training ? "Chuẩn bị luyện tập" : "Chuẩn bị trận đấu";
   byId("opponent-label").textContent=training ? "Đối luyện" : "Đối thủ máy";
   byId("match-rules").hidden=training;
-  byId("start").firstChild.textContent=training ? "Bắt đầu tập " : "Vào trận ";
-  const backLabel=training ? "Chọn lại" : "Chọn lại luật";
-  byId("back-label").textContent=backLabel;
-  labelBattleTool(byId("back-setup"),backLabel);
+  labelButton(byId("start"),training ? "Bắt đầu tập" : "Vào trận");
+  labelButton(byId("back-setup"),training ? "Chọn lại" : "Chọn lại luật");
   playSound("menu");
   show("setup");
 }
-byId("brand").onclick = byId("battle-home").onclick = () => show("home");
+pageHome.onclick = byId("battle-home").onclick = () => show("home");
 byId("choose").onclick = () => chooseMode(false);
 byId("choose-practice").onclick = () => chooseMode(true);
 byId("setup-back").onclick = () => show("home");
@@ -421,9 +440,10 @@ function fullscreenChanged() {
   fullscreenCurrent=element;
   clearPad();
   const label=element ? "Thoát toàn màn hình" : "Toàn màn hình";
-  fullscreenButton.textContent=label;
-  labelBattleTool(battleFullscreen,label);
-  for (const button of [fullscreenButton,battleFullscreen]) button.setAttribute("aria-pressed",String(Boolean(element)));
+  for (const button of [fullscreenButton,battleFullscreen]) {
+    labelButton(button,label);
+    button.setAttribute("aria-pressed",String(Boolean(element)));
+  }
   fullscreenNotice.textContent="";
   if (game && !paused && !guide.open && !practiceDialog.open) canvas.focus({preventScroll:true});
   if (element && touchScreen.matches) lockLandscape();
@@ -536,6 +556,7 @@ touch.addEventListener("click", event => {
   requestAnimationFrame(() => requestAnimationFrame(() => setInput(source)));
 });
 touchMode.addEventListener("change", () => selectTouchMode(touchMode.value));
+keyboardLayout.addEventListener("change", () => selectKeyboardLayout(keyboardLayout.value));
 function toggleTouchMode(focusArena) {
   selectTouchMode(touchMode.value === "joystick" ? "arrows" : "joystick");
   if (focusArena) canvas.focus({preventScroll:true});
@@ -549,9 +570,13 @@ touchSwitch.addEventListener("click", event => {
   if (event.detail && event.pointerType !== "mouse" && performance.now() - lastTouchSwitch < 650) return;
   toggleTouchMode(event.detail > 0);
 });
-let savedTouchMode;
-try { savedTouchMode = localStorage.getItem(touchModeKey); } catch {}
+let savedTouchMode, savedKeyboardLayout;
+try {
+  savedTouchMode = localStorage.getItem(touchModeKey);
+  savedKeyboardLayout = localStorage.getItem(keyboardLayoutKey);
+} catch {}
 selectTouchMode(savedTouchMode);
+selectKeyboardLayout(savedKeyboardLayout);
 for (const [i, backdrop] of ASSETS.stages.entries()) {
   const card = document.createElement("label");
   const radio = document.createElement("input");
