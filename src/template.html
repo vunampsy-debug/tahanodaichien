@@ -51,7 +51,14 @@
     <h1 id="game-title"><img src="/* BRAND BANNER */" width="1200" height="462" alt="TAHANO ĐẠI CHIẾN"></h1>
     <div class="hero-actions">
       <div class="hero-mode"><button id="choose" class="icon-button primary" type="button" aria-label="Bắt đầu đấu với máy"><svg class="icon" aria-hidden="true"><use href="#icon-battle"/></svg><span>Bắt đầu</span></button><span aria-hidden="true">Đấu với máy</span></div>
-      <div class="hero-mode"><button id="choose-practice" class="icon-button" type="button" aria-label="Phòng tập" title="Phòng tập"><svg class="icon" aria-hidden="true"><use href="#icon-target"/></svg></button><span aria-hidden="true">Phòng tập</span></div>
+      <button id="choose-practice" class="hero-mode hero-mode-button" type="button">
+        <span class="icon-button hero-mode-face" aria-hidden="true"><svg class="icon"><use href="#icon-target"/></svg></span>
+        <span>Phòng tập</span>
+      </button>
+      <button id="home-guide" class="hero-mode hero-mode-button" type="button" aria-haspopup="dialog" aria-controls="guide">
+        <span class="icon-button hero-mode-face" aria-hidden="true"><svg class="icon"><use href="#icon-guide"/></svg></span>
+        <span>Hướng dẫn</span>
+      </button>
     </div>
   </div>
   <p class="hero-credit">Lương Vũ Nam</p>

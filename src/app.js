@@ -419,8 +419,9 @@ byId("practice-reset").onclick = () => {
   else clearPad();
   canvas.focus({preventScroll:true});
 };
-byId("help").onclick = byId("battle-help").onclick = () => {
+byId("help").onclick = byId("battle-help").onclick = byId("home-guide").onclick = event => {
   if (game && !paused) setPause(true);
+  if (!game) event.currentTarget.focus({preventScroll:true});
   guide.showModal();
 };
 const fullscreenButton = byId("fullscreen");
