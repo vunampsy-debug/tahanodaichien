@@ -77,6 +77,14 @@ button:focus-visible, select:focus-visible, canvas:focus-visible, label:has(inpu
 }
 .brand img { display: block; flex: none; width: 36px; height: 36px; }
 .text-button { color: var(--cyan); font-size: .88rem; }
+.fullscreen-notice:not(:empty) {
+  margin-bottom: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  background: var(--well);
+  color: var(--soft);
+  font-size: .86rem;
+}
 .screen { animation: appear 160ms ease-out; }
 @keyframes appear { from { opacity: .55; } to { opacity: 1; } }
 

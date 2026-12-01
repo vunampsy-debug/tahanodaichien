@@ -339,17 +339,68 @@ byId("help").onclick = () => {
   if (game && !paused) setPause(true);
   guide.showModal();
 };
-byId("fullscreen").onclick = async () => {
+const fullscreenButton = byId("fullscreen");
+const fullscreenNotice = byId("fullscreen-notice");
+const touchScreen = matchMedia("(pointer: coarse)");
+const portraitViewport = matchMedia("(orientation: portrait)");
+const fullscreenElement = () => document.fullscreenElement ?? document.webkitFullscreenElement ?? null;
+let fullscreenBusy = false;
+let fullscreenSession;
+let fullscreenMessage = "";
+
+function updateFullscreenNotice() {
+  const rotate = touchScreen.matches && portraitViewport.matches;
+  const rotateHint = "Xoay ngang điện thoại. Nếu màn hình vẫn dọc, hãy bật tự động xoay.";
+  fullscreenNotice.textContent = fullscreenMessage === "rotate" ? (rotate ? rotateHint : "") :
+    fullscreenMessage === "unavailable" ?
+      "Trình duyệt chưa hỗ trợ toàn màn hình ở đây." + (rotate ? " " + rotateHint : "") :
+      fullscreenMessage;
+}
+function setFullscreenMessage(message) {
+  fullscreenMessage = message;
+  updateFullscreenNotice();
+}
+async function lockLandscape(session) {
   try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await document.documentElement.requestFullscreen();
+    await window.screen.orientation.lock("landscape");
   } catch {
-    byId("fullscreen").textContent = "Toàn màn hình không khả dụng";
+    if (fullscreenSession === session) setFullscreenMessage("rotate");
+  }
+}
+function fullscreenChanged() {
+  const element = fullscreenElement();
+  if (element === (fullscreenSession?.element ?? null)) return;
+  fullscreenSession = element ? {element} : undefined;
+  clearPad();
+  fullscreenButton.textContent = element ? "Thoát toàn màn hình" : "Toàn màn hình";
+  fullscreenButton.setAttribute("aria-pressed",String(Boolean(element)));
+  setFullscreenMessage("");
+  if (game && !paused && !guide.open) canvas.focus({preventScroll:true});
+  if (element && touchScreen.matches) lockLandscape(fullscreenSession);
+}
+fullscreenButton.onclick = async () => {
+  if (fullscreenBusy) return;
+  fullscreenBusy = true;
+  setFullscreenMessage("");
+  try {
+    if (fullscreenElement()) {
+      const exit = document.exitFullscreen ?? document.webkitExitFullscreen;
+      await exit.call(document);
+    } else {
+      const root = document.documentElement;
+      if (root.requestFullscreen) await root.requestFullscreen({navigationUI:"hide"});
+      else if (root.webkitRequestFullscreen) await root.webkitRequestFullscreen();
+      else setFullscreenMessage("unavailable");
+    }
+  } catch {
+    setFullscreenMessage(fullscreenElement() ? "Chưa thể thoát toàn màn hình. Hãy thử lại." : "unavailable");
+  } finally {
+    fullscreenBusy = false;
   }
 };
-document.addEventListener("fullscreenchange", () => {
-  byId("fullscreen").textContent = document.fullscreenElement ? "Thoát toàn màn hình" : "Toàn màn hình";
-});
+for (const name of ["fullscreenchange","webkitfullscreenchange"]) document.addEventListener(name,fullscreenChanged);
+document.addEventListener("webkitfullscreenerror", () => setFullscreenMessage("unavailable"));
+portraitViewport.addEventListener("change",updateFullscreenNotice);
 window.addEventListener("blur", () => {
   clearPad();
   if (game?.phase === "fight" && !paused) setPause(true);
