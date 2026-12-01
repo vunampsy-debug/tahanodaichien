@@ -2,7 +2,7 @@
 
 Game đối kháng 2D trên trình duyệt. Chọn Lương Vũ Nam, Đỗ Phương Hà, Bùi Thùy Dương, Bùi Văn Đạt hoặc Đỗ Kiều Đức An, chọn một trong sáu sân và đấu với máy. Máy tính dùng bàn phím. Trên điện thoại, cụm bên trái dùng phím hướng hoặc joystick và cụm bên phải chứa các nút hành động. Mở **Điều khiển** để xem hướng dẫn và đổi kiểu di chuyển.
 
-Chọn **Phòng tập** để luyện combo. Đối luyện có ba chế độ đứng yên, luôn đỡ và đỡ sau đòn đầu. Dùng **T** để bật Nộ Khí, **R** để dùng Chiêu 1, giữ **Q** hoặc **W** rồi bấm **R** để dùng Chiêu 2 và giữ **E** rồi bấm **Q** để vật gần.
+Chọn **Phòng tập** để luyện combo. Mở **Điều khiển** để xem các chuỗi đẩy ngã, hất tung, quét thấp, hất cao, lướt áp sát, nối đòn khi tiếp đất và phản công sau khi đỡ. Đối luyện có thể đứng yên, luôn đỡ, đỡ sau đòn đầu hoặc đấm đều để tập phản công. Dùng **T** để bật Nộ Khí, **R** để dùng Chiêu 1, giữ **Q** hoặc **W** rồi bấm **R** để dùng Chiêu 2 và giữ **E** rồi bấm **Q** để vật gần.
 
 ## Chạy trên máy
 
