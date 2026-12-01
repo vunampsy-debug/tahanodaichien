@@ -519,6 +519,10 @@ dialog::backdrop { background: #050b19d9; }
 .guide-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 #guide .guide-panels { overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .guide-panels h3 { color: var(--gold); margin-bottom: 8px; font-size: 1rem; }
+.guide-combos { grid-column: 1 / -1; }
+.guide-combos p { margin: 0 0 8px; }
+.guide-combos .keys div { grid-template-columns: minmax(5.5em, .5fr) minmax(0, 1.5fr); }
+.guide-combos .combo-note { margin: 8px 0 0; }
 .guide-touch-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
 .guide-touch-mode select { flex: 1; min-width: 118px; font-size: 16px; }
 .keys { display: grid; gap: 5px; margin: 0; }

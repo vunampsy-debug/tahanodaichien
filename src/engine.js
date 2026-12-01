@@ -51,10 +51,13 @@ const hasAttackInput = pad => edge(pad,"punch") || edge(pad,"kick") || edge(pad,
 const normalFamily = name => name?.startsWith("punch") ? "punch" : name?.startsWith("kick") ? "kick" : "";
 const hitReaction = reaction => ["hurt-light","hurt-heavy","stun"].includes(reaction?.type);
 const LINK_WINDOW = 100;
+const AIR_LINK_WINDOW = 165;
 const CHORD_WINDOW = 100;
 const NORMAL_LINK_STUN = 333;
 const MAX_NORMAL_CANCELS = 2;
 const COMBO_ADVANCE = 305;
+const DASH_ATTACK_SPEED = 525;
+const PARRY_CANCEL_DELAY = 67;
 const blankPad = () => ({ held: new Set(), tap: new Set(), dash: 0 });
 const hurtHeight = f => {
   const box = ROSTER[f.data.id].hurtbox;
@@ -198,6 +201,7 @@ class Duel {
     if (!grounded && (input === "throw" || cost)) return false;
     f.crouch = low && !ranged;
     this.start(f,name);
+    f.action.airborne = !grounded;
     if (cost) {
       this.addRage(f,-cost);
       if (f.rage === 0) f.enraged = false;
@@ -207,19 +211,21 @@ class Duel {
   linkAttack(f, other, pad) {
     const a = f.action;
     const family = normalFamily(a.name);
-    if (!family || f.y > .1) return false;
-    const special = edge(pad,"skill");
+    if (!family) return false;
+    const grounded = f.y <= .1;
+    const special = grounded && edge(pad,"skill");
     // Two buttons need not land on the exact same simulation tick.
     if (special && !a.fired && !a.comboDepth && a.time <= CHORD_WINDOW) {
       return this.beginAttack(f,"blast",pad,true);
     }
     const next = family === "punch" ? "kick" : "punch";
-    if (a.time >= a.at - LINK_WINDOW && (special || edge(pad,next))) {
+    const window = a.airborne ? AIR_LINK_WINDOW : LINK_WINDOW;
+    if (a.time >= a.at - window && (special || edge(pad,next))) {
       a.link = {move:special ? "blast" : next, at:a.time, held:new Set(attackHeld(pad))};
     }
     const link = a.link;
-    if (!link || a.hitAt === undefined || a.time - link.at > LINK_WINDOW ||
-        a.time - a.hitAt > LINK_WINDOW || !hitReaction(other.reaction) || other.reaction.source !== f.i) return false;
+    if (!grounded || !link || a.hitAt === undefined || a.time - link.at > window ||
+        a.time - a.hitAt > window || !hitReaction(other.reaction) || other.reaction.source !== f.i) return false;
     a.link = null;
     if (link.move !== "blast" && (a.projectile || a.comboDepth >= MAX_NORMAL_CANCELS)) return false;
     if (!this.beginAttack(f,link.move,{held:link.held},true)) return false;
@@ -251,6 +257,19 @@ class Duel {
     if (type === "air-fall") { f.y = Math.max(1, f.y); f.vy = Math.max(235, f.vy); }
     this.play(f, pose, true);
   }
+  parryCounter(f, pad) {
+    const reaction = f.reaction;
+    if (!reaction.canCounter) return false;
+    const elapsed = reaction.duration - reaction.left;
+    if (edge(pad,"punch") && !pressed(pad,"block") && elapsed <= LINK_WINDOW) {
+      reaction.counterHeld = new Set(attackHeld(pad));
+    }
+    if (!reaction.counterHeld || elapsed < PARRY_CANCEL_DELAY) return false;
+    f.reaction = null;
+    this.beginAttack(f,"punch",{held:reaction.counterHeld},true);
+    f.vx = f.dir * COMBO_ADVANCE;
+    return true;
+  }
   strike(attacker, defender, name, direction, zone="body", enragedHit=attacker.enraged, contact=null) {
     const shot = contact?.shot;
     const lightShot = contact?.light;
@@ -266,8 +285,10 @@ class Duel {
       this.resetCombo(attacker);
       const timing = defender.now - defender.guardAt;
       if (timing <= 65) {
-        if (name !== "blast" && !shot) this.react(attacker, "hurt-heavy", -direction, 134);
+        const melee = name !== "blast" && !shot;
+        if (melee) this.react(attacker, "hurt-heavy", -direction, 134);
         this.react(defender, "parry", direction, 0);
+        defender.reaction.canCounter = melee;
         defender.guard = Math.max(0, defender.guard - 18);
         this.notify("PHẢN ĐÒN", defender);
         this.cue("parry", defender);
@@ -324,7 +345,7 @@ class Duel {
     const type = launched ? "air-fall" : !defender.hp || route === "push" ? "knockdown" : stuns ? "stun" : m.reaction;
     this.react(defender, type, direction, m.push + (route === "push" || signature === "KKP" ? 108 : 0));
     defender.reaction.source = attacker.i;
-    if (family && attacker.y <= .1 && defender.y <= .1 && ["hurt-light","hurt-heavy"].includes(type)) {
+    if (family && defender.y <= .1 && ["hurt-light","hurt-heavy"].includes(type)) {
       defender.reaction.left = defender.reaction.duration = NORMAL_LINK_STUN;
     }
     if (forcedStun && type === "stun") defender.reaction.left = forcedStun;
@@ -367,6 +388,7 @@ class Duel {
     if (!f.block) f.guard = Math.max(0, f.guard - dt * .020);
     if (f.reaction) {
       f.reaction.left -= dt;
+      if (this.parryCounter(f,pad)) return;
       if (f.reaction.type !== "air-fall" && f.reaction.left <= 0 && f.hp > 0) {
         if (f.reaction.type === "knockdown") {
           this.react(f, "getup", -f.dir, 0, f.reaction.rageArt);
@@ -428,7 +450,13 @@ class Duel {
     }
     for (const input of ["throw", "blast", "skill", "kick", "punch"]) {
       if (!edge(pad, input)) continue;
-      if (this.beginAttack(f,input,pad,grounded)) return;
+      if (!this.beginAttack(f,input,pad,grounded)) continue;
+      if (grounded && !f.crouch && normalFamily(input) &&
+          (pad.dash === f.dir || f.dash > 0 && f.vx * f.dir > 0)) {
+        f.dash = 0;
+        f.vx = f.dir * DASH_ATTACK_SPEED;
+      }
+      return;
     }
     if (edge(pad, "jump") && grounded && !f.crouch) {
       f.landedAt = -Infinity;
@@ -463,7 +491,7 @@ class Duel {
         if (f.data.clips[f.anim].durations.length > 3) {
           f.animTime = f.data.clips[f.anim].durations.slice(0, 2).reduce((a, b) => a+b, 0);
         }
-      } else if (!f.y && motionKind(f) === "jump" && !f.action && !f.reaction) {
+      } else if (!f.y && !f.reaction && (f.action?.airborne || motionKind(f) === "jump")) {
         f.landedAt = f.now;
         this.cue("land", f);
       }
@@ -693,6 +721,12 @@ class Duel {
       if (this.practice.mode === "guard" || this.practice.mode === "after" && this.practice.defend) {
         pad.held.add("block");
         if (opponent.action?.name.endsWith("-low")) pad.held.add("crouch");
+      } else if (this.practice.mode === "attack" && !this.hitstop && !f.action && !f.reaction && !opponent.reaction) {
+        if (gap > 90) pad.held.add(f.x > opponent.x ? "left" : "right");
+        else if ((this.cpuTimer -= dt) <= 0) {
+          pad.tap.add("punch");
+          this.cpuTimer = 650;
+        }
       }
       return pad;
     }
