@@ -2,6 +2,9 @@ const byId = id => document.getElementById(id);
 const canvas = byId("arena");
 const ctx = canvas.getContext("2d");
 const guide = byId("guide");
+const practiceDialog = byId("practice-dialog");
+const practiceTools = byId("practice-tools");
+const practiceAnchor = practiceTools.nextElementSibling;
 const touch = byId("touch");
 const dpad = byId("touch-dpad");
 const stick = byId("touch-stick");
@@ -26,6 +29,7 @@ let screen = "home";
 let game = null;
 let paused = false;
 let practiceMatch = false;
+let resumePracticeOnClose = false;
 const practiceNumber = new Intl.NumberFormat("vi-VN",{maximumFractionDigits:2});
 let stickBounds;
 let lastTouchSwitch = -Infinity;
@@ -110,9 +114,10 @@ function playSound(name, x=480) {
 }
 
 const soundButton = byId("sound-toggle");
-soundButton.onclick = () => {
+const battleSound = byId("battle-sound");
+soundButton.onclick = battleSound.onclick = () => {
   soundEnabled = !soundEnabled;
-  soundButton.setAttribute("aria-pressed",String(soundEnabled));
+  for (const button of [soundButton,battleSound]) button.setAttribute("aria-pressed",String(soundEnabled));
   if (soundEnabled) unlockSound();
   if (sfxMix) sfxMix.gain.value = Number(soundEnabled);
   syncMusic();
@@ -276,11 +281,21 @@ function selectTouchMode(mode) {
   touchSwitch.textContent = joystick ? "Dùng phím hướng" : "Dùng joystick";
   try { localStorage.setItem(touchModeKey,touchMode.value); } catch {}
 }
+function labelBattleTool(button,label) {
+  button.setAttribute("aria-label",label);
+  button.title=label;
+}
+function updatePauseButton(value) {
+  const button=byId("pause");
+  const label=value ? "Tiếp tục" : "Tạm dừng";
+  button.setAttribute("aria-pressed",String(value));
+  labelBattleTool(button,label);
+  byId("pause-label").textContent=label;
+}
 function setPause(value) {
   if (!game || game.phase === "matchEnd") return;
   paused = value;
-  byId("pause").setAttribute("aria-pressed", String(value));
-  byId("pause").textContent = value ? "Tiếp tục" : "Tạm dừng";
+  updatePauseButton(value);
   clearPad();
   if (value) byId("resume").focus({preventScroll:true});
   else canvas.focus({preventScroll:true});
@@ -313,9 +328,9 @@ function start() {
   const skillButton=touch.querySelector('[data-action="skill"]');
   const note=`Đấm hoặc Đá + Kỹ năng để dùng ${player.blast}`;
   skillButton.setAttribute("aria-label",hasPassive ? `Kỹ năng · ${note}` : `Kỹ năng · ${player.skill} · ${note}`);
-  byId("practice-tools").hidden=!practiceMatch;
+  practiceTools.hidden=!practiceMatch;
   byId("practice-results").hidden=!practiceMatch;
-  byId("battle").classList.toggle("is-practice",practiceMatch);
+  byId("battle-practice").hidden=!practiceMatch;
   byId("practice-guard").value="idle";
   byId("cpu-label").textContent=practiceMatch ? "Tập" : "Máy";
   paused = false;
@@ -323,8 +338,7 @@ function start() {
   shout = 0;
   clearPad();
   byId("arena-name").textContent = `${arena.name} · ${practiceMatch ? "Phòng tập" : "BO"+settings.bestOf}`;
-  byId("pause").textContent = "Tạm dừng";
-  byId("pause").setAttribute("aria-pressed","false");
+  updatePauseButton(false);
   for (let i=0;i<2;i++) byId("hud"+i).style.setProperty("--bars",settings.bars);
   show("battle");
   canvas.focus({preventScroll:true});
@@ -338,11 +352,13 @@ function chooseMode(training) {
   byId("opponent-label").textContent=training ? "Đối luyện" : "Đối thủ máy";
   byId("match-rules").hidden=training;
   byId("start").firstChild.textContent=training ? "Bắt đầu tập " : "Vào trận ";
-  byId("back-setup").textContent=training ? "Chọn lại" : "Chọn lại luật";
+  const backLabel=training ? "Chọn lại" : "Chọn lại luật";
+  byId("back-label").textContent=backLabel;
+  labelBattleTool(byId("back-setup"),backLabel);
   playSound("menu");
   show("setup");
 }
-byId("brand").onclick = () => show("home");
+byId("brand").onclick = byId("battle-home").onclick = () => show("home");
 byId("choose").onclick = () => chooseMode(false);
 byId("choose-practice").onclick = () => chooseMode(true);
 byId("setup-back").onclick = () => show("home");
@@ -351,63 +367,66 @@ byId("match-settings").onsubmit = event => { event.preventDefault(); start(); };
 byId("pause").onclick = () => setPause(!paused);
 byId("resume").onclick = () => setPause(false);
 byId("rematch").onclick = start;
+byId("battle-practice").onclick = () => {
+  if (!game?.training || practiceDialog.open) return;
+  resumePracticeOnClose=!paused;
+  if (resumePracticeOnClose) setPause(true);
+  byId("practice-dialog-body").append(practiceTools);
+  practiceDialog.showModal();
+};
+practiceDialog.addEventListener("close", () => {
+  practiceAnchor.before(practiceTools);
+  if (game?.training && resumePracticeOnClose) setPause(false);
+  resumePracticeOnClose=false;
+});
 byId("practice-guard").onchange = event => {
   game.setPracticeMode(event.target.value);
-  canvas.focus({preventScroll:true});
+  if (!practiceDialog.open) canvas.focus({preventScroll:true});
 };
 byId("practice-rage").onclick = () => {
   game.fighters[0].rage=RULES.rageMax;
-  canvas.focus({preventScroll:true});
+  if (practiceDialog.open) practiceDialog.close();
+  else canvas.focus({preventScroll:true});
 };
 byId("practice-reset").onclick = () => {
   game.resetPractice();
   dtCarry=0;
+  if (practiceDialog.open) {
+    resumePracticeOnClose=true;
+    practiceDialog.close();
+    return;
+  }
   if (paused) setPause(false);
   else clearPad();
   canvas.focus({preventScroll:true});
 };
-byId("help").onclick = () => {
+byId("help").onclick = byId("battle-help").onclick = () => {
   if (game && !paused) setPause(true);
   guide.showModal();
 };
 const fullscreenButton = byId("fullscreen");
+const battleFullscreen = byId("battle-fullscreen");
 const fullscreenNotice = byId("fullscreen-notice");
 const touchScreen = matchMedia("(pointer: coarse)");
-const portraitViewport = matchMedia("(orientation: portrait)");
 const fullscreenElement = () => document.fullscreenElement ?? document.webkitFullscreenElement ?? null;
 let fullscreenBusy = false;
-let fullscreenSession;
-let fullscreenMessage = "";
+let fullscreenCurrent = null;
 
-function updateFullscreenNotice() {
-  const rotate = touchScreen.matches && portraitViewport.matches;
-  const rotateHint = "Xoay ngang điện thoại. Nếu màn hình vẫn dọc, hãy bật tự động xoay.";
-  fullscreenNotice.textContent = fullscreenMessage === "rotate" ? (rotate ? rotateHint : "") :
-    fullscreenMessage === "unavailable" ?
-      "Trình duyệt chưa hỗ trợ toàn màn hình ở đây." + (rotate ? " " + rotateHint : "") :
-      fullscreenMessage;
-}
-function setFullscreenMessage(message) {
-  fullscreenMessage = message;
-  updateFullscreenNotice();
-}
-async function lockLandscape(session) {
-  try {
-    await window.screen.orientation.lock("landscape");
-  } catch {
-    if (fullscreenSession === session) setFullscreenMessage("rotate");
-  }
+async function lockLandscape() {
+  try { await window.screen.orientation?.lock?.("landscape"); } catch {}
 }
 function fullscreenChanged() {
   const element = fullscreenElement();
-  if (element === (fullscreenSession?.element ?? null)) return;
-  fullscreenSession = element ? {element} : undefined;
+  if (element === fullscreenCurrent) return;
+  fullscreenCurrent=element;
   clearPad();
-  fullscreenButton.textContent = element ? "Thoát toàn màn hình" : "Toàn màn hình";
-  fullscreenButton.setAttribute("aria-pressed",String(Boolean(element)));
-  setFullscreenMessage("");
-  if (game && !paused && !guide.open) canvas.focus({preventScroll:true});
-  if (element && touchScreen.matches) lockLandscape(fullscreenSession);
+  const label=element ? "Thoát toàn màn hình" : "Toàn màn hình";
+  fullscreenButton.textContent=label;
+  labelBattleTool(battleFullscreen,label);
+  for (const button of [fullscreenButton,battleFullscreen]) button.setAttribute("aria-pressed",String(Boolean(element)));
+  fullscreenNotice.textContent="";
+  if (game && !paused && !guide.open && !practiceDialog.open) canvas.focus({preventScroll:true});
+  if (element && touchScreen.matches) lockLandscape();
 }
 function changeWebkitFullscreen(change) {
   return new Promise((resolve,reject) => {
@@ -425,10 +444,10 @@ function changeWebkitFullscreen(change) {
     try { change(); } catch { onError(); }
   });
 }
-fullscreenButton.onclick = async () => {
+fullscreenButton.onclick = battleFullscreen.onclick = async () => {
   if (fullscreenBusy) return;
   fullscreenBusy = true;
-  setFullscreenMessage("");
+  fullscreenNotice.textContent="";
   try {
     if (fullscreenElement()) {
       if (document.exitFullscreen) await document.exitFullscreen();
@@ -437,16 +456,16 @@ fullscreenButton.onclick = async () => {
       const root = document.documentElement;
       if (root.requestFullscreen) await root.requestFullscreen({navigationUI:"hide"});
       else if (root.webkitRequestFullscreen) await changeWebkitFullscreen(() => root.webkitRequestFullscreen());
-      else setFullscreenMessage("unavailable");
+      else fullscreenNotice.textContent="Trình duyệt chưa hỗ trợ toàn màn hình ở đây.";
     }
   } catch {
-    setFullscreenMessage(fullscreenElement() ? "Chưa thể thoát toàn màn hình. Hãy thử lại." : "unavailable");
+    fullscreenNotice.textContent=fullscreenElement() ? "Chưa thể thoát toàn màn hình. Hãy thử lại." :
+      "Trình duyệt chưa hỗ trợ toàn màn hình ở đây.";
   } finally {
     fullscreenBusy = false;
   }
 };
 for (const name of ["fullscreenchange","webkitfullscreenchange"]) document.addEventListener(name,fullscreenChanged);
-portraitViewport.addEventListener("change",updateFullscreenNotice);
 window.addEventListener("blur", () => {
   clearPad();
   if (game?.phase === "fight" && !paused) setPause(true);
@@ -457,7 +476,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) clearPad();
 });
 window.addEventListener("keydown", event => {
-  if (screen !== "battle" || guide.open) return;
+  if (screen !== "battle" || guide.open || practiceDialog.open) return;
   if (event.code === "Escape" || event.code === "KeyP") {
     if (!event.repeat) setPause(!paused);
     event.preventDefault();
@@ -471,7 +490,7 @@ window.addEventListener("keydown", event => {
 });
 window.addEventListener("keyup", event => setInput(event.code));
 function canUseTouch() {
-  return game && !paused && !guide.open && game.phase !== "matchEnd";
+  return game && !paused && !guide.open && !practiceDialog.open && game.phase !== "matchEnd";
 }
 touch.addEventListener("pointerdown", event => {
   if (!canUseTouch() || event.button !== 0) return;
@@ -750,7 +769,7 @@ function frame(now) {
   const dt=Math.min(Math.max(0,now-last),67);
   last=now;
   if(game) {
-    if(!paused&&!guide.open) {
+    if(!paused&&!guide.open&&!practiceDialog.open) {
       dtCarry+=dt; shout=Math.max(0,shout-dt);
       const step=1000/60;
       while(dtCarry>=step) {

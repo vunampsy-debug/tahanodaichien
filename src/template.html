@@ -55,7 +55,37 @@
   </div>
 </section>
 <section id="battle" class="screen" hidden aria-label="Sàn đấu">
-  <div class="battlebar"><button id="back-setup" type="button">Chọn lại luật</button><span id="arena-name"></span><button id="pause" type="button" aria-pressed="false">Tạm dừng</button></div>
+  <div class="battlebar">
+    <nav class="battle-tools" aria-label="Điều khiển trận đấu">
+      <button class="battle-tool mobile-tool" id="battle-home" type="button" aria-label="Trang chủ" title="Trang chủ">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9"/></svg>
+      </button>
+      <button class="battle-tool" id="back-setup" type="button" aria-label="Chọn lại luật" title="Chọn lại luật">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg>
+        <span id="back-label">Chọn lại luật</span>
+      </button>
+      <button class="battle-tool mobile-tool" id="battle-sound" type="button" aria-label="Âm thanh" title="Âm thanh" aria-pressed="true">
+        <svg class="sound-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zm13-.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13"/></svg>
+        <svg class="sound-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zm13 0 6 6m0-6-6 6"/></svg>
+      </button>
+      <button class="battle-tool mobile-tool" id="battle-help" type="button" aria-label="Điều khiển" title="Điều khiển" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm4 3v6m-3-3h6m4-1h.1m3 2h.1"/></svg>
+      </button>
+      <button class="battle-tool mobile-tool" id="battle-practice" type="button" aria-label="Cài đặt phòng tập" title="Cài đặt phòng tập" aria-haspopup="dialog" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16M8 3v4m8 3v4m-6 3v4"/></svg>
+      </button>
+      <button class="battle-tool mobile-tool" id="battle-fullscreen" type="button" aria-label="Toàn màn hình" title="Toàn màn hình" aria-pressed="false">
+        <svg class="fullscreen-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
+        <svg class="fullscreen-exit" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5"/></svg>
+      </button>
+      <button class="battle-tool" id="pause" type="button" aria-label="Tạm dừng" title="Tạm dừng" aria-pressed="false">
+        <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14m6-14v14" stroke-width="3"/></svg>
+        <svg class="resume-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 11 7-11 7z"/></svg>
+        <span id="pause-label">Tạm dừng</span>
+      </button>
+    </nav>
+    <span id="arena-name"></span>
+  </div>
   <div class="arena">
     <canvas id="arena" width="960" height="540" tabindex="0" aria-label="Sàn đấu"></canvas>
     <div class="hud" aria-label="Trạng thái trận">
@@ -93,8 +123,8 @@
       <div class="touch-dpad" id="touch-dpad">
         <button data-action="high" type="button" aria-label="Lên, đánh cao"></button>
         <button data-action="left" type="button" aria-label="Sang trái"></button>
-        <button data-action="right" type="button" aria-label="Sang phải"></button>
         <button data-action="crouch" type="button" aria-label="Xuống, cúi và đánh thấp"></button>
+        <button data-action="right" type="button" aria-label="Sang phải"></button>
       </div>
       <div class="touch-stick-slot" id="touch-stick-slot" hidden>
         <div class="touch-stick" id="touch-stick" role="group" aria-label="Joystick bốn hướng">
@@ -105,10 +135,10 @@
     </div>
     <div class="touch-actions" role="group" aria-label="Hành động">
       <button data-action="jump" type="button">Nhảy</button>
-      <button data-action="block" type="button">Đỡ</button>
-      <button data-action="skill" type="button">Kỹ năng</button>
       <button data-action="punch" type="button">Đấm</button>
       <button data-action="kick" type="button">Đá</button>
+      <button data-action="block" type="button">Đỡ</button>
+      <button data-action="skill" type="button">Kỹ năng</button>
       <button data-action="power" type="button">Nộ Khí</button>
     </div>
   </div>
@@ -132,6 +162,13 @@
     <span class="quick-action">· <kbd>Q</kbd>/<kbd>W</kbd>+<kbd>R</kbd> <span id="key-blast">Chiêu 2</span></span>
   </p>
 </section>
+<dialog id="practice-dialog" aria-labelledby="practice-title">
+  <div class="section-head">
+    <h2 id="practice-title">Cài đặt phòng tập</h2>
+    <form method="dialog"><button type="submit">Đóng</button></form>
+  </div>
+  <div id="practice-dialog-body"></div>
+</dialog>
 <dialog id="guide" aria-labelledby="guide-title">
   <div class="section-head">
     <h2 id="guide-title">Điều khiển</h2>
