@@ -1,6 +1,6 @@
 const RULES = {
-  rageMax: 100, rageGainPerSecond: 4, rageDrainPerSecond: 5.5,
-  rageOnDamageDealt: .75, rageOnDamageTaken: .5, enragedDamage: 1.5,
+  rageMax: 100, rageGainPerSecond: 2, rageDrainPerSecond: 5.5,
+  rageOnDamageDealt: .375, rageOnDamageTaken: .25, enragedDamage: 1.5,
   left: 64, right: 896, ground: 445, minimumGap: 72,
   jumpSpeed: 870, jumpGravity: 1720, airSpeedMultiplier: 1.42,
 };
@@ -78,7 +78,7 @@ function baseDamage(profile, name) {
 }
 
 class Duel {
-  constructor(fighters, {seconds=99, bars=3, bestOf=3, difficulty="normal", training=false} = {}, random=Math.random) {
+  constructor(fighters, {seconds=99, bars=5, bestOf=3, difficulty="normal", training=false} = {}, random=Math.random) {
     this.art = fighters;
     this.maxHp = bars * 100;
     this.training = training;
