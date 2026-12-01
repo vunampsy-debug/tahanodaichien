@@ -18,9 +18,12 @@ const MOVES = {
 const NOTE_IMPACT = { ...MOVES.blast, guard: 9, reaction: "hurt-light", push: 34 };
 const ROSTER = {
   nam: { name: "Lương Vũ Nam", speed: 216, skill: "Cú đánh iu thương", blast: "Kamehahaha",
-    damage: {punch:14, kick:24, skill:34, blast:44} },
+    damage: {punch:14, kick:24, skill:40, blast:60},
+    specials: {skill:{missingHpFraction:.10, stun:500}, blast:{missingHpFraction:.15, charge:500, reaction:"knockdown"}} },
   ha: { name: "Đỗ Phương Hà", speed: 231, skill: "Chưởng Ngọc", blast: "Chưởng Ki Đỏ",
-    damage: {punch:12, kick:22, skill:31, blast:41} },
+    damage: {punch:12, kick:22, skill:40, blast:50},
+    specials: {skill:{maxHpFraction:.05, push:250, reaction:"hurt-heavy"},
+      blast:{maxHpFraction:.05, push:380, reaction:"hurt-heavy"}} },
   duong: { name: "Bùi Thùy Dương", speed: 224, skill: "Chọc đinh ba", blast: "Phi đinh ba",
     damage: {punch:13, kick:23, skill:45, blast:45}, fixedSpecialDamage: true,
     blastDot: {fraction:.01, interval:500, duration:3500},
@@ -161,7 +164,8 @@ class Duel {
     const clip = f.data.clips[pose];
     const move = MOVES[name];
     const event = clip.events.find(e => ["hit", "custom:slash", "custom:projectile", f.data.formEvent].includes(e.name));
-    const at = move?.at ?? event?.at_ms ?? 0;
+    const animationAt = move?.at ?? event?.at_ms ?? 0;
+    const at = profile.specials?.[name]?.charge ?? animationAt;
     const visibleFrames = clip.durations[event?.position ?? 0];
     let projectile = profile.projectiles?.[name];
     if (f.enraged && name === "punch" && profile.punchPassive) {
@@ -171,8 +175,8 @@ class Duel {
     }
     f.action = {
       name, pose, time: 0, fired: false,
-      at, activeUntil: clip.events.find(e=>e.name==="active_end")?.at_ms ?? at + visibleFrames,
-      duration: move?.duration ?? clip.milliseconds,
+      at, animationAt, activeUntil: (clip.events.find(e=>e.name==="active_end")?.at_ms ?? animationAt + visibleFrames) + at - animationAt,
+      duration: (move?.duration ?? clip.milliseconds) + at - animationAt,
       facing: f.dir, enraged: f.enraged, contactFrame:clip.frames[event?.position ?? 0],
       projectile, comboDepth: 0,
     };
@@ -257,8 +261,12 @@ class Duel {
     const m = lightShot ? NOTE_IMPACT : MOVES[name];
     if (!defender.hp || defender.invul > 0 || ["knockdown", "air-fall"].includes(defender.reaction?.type)) return;
     const profile = ROSTER[attacker.data.id];
-    const directDamage = shot ? shot.damage + defender.maxHp * (shot.maxHpFraction ?? 0) : baseDamage(profile, name);
-    const fixed = shot || profile.fixedSpecialDamage && m.cost > 0;
+    const special = profile.specials?.[name];
+    const bonus = shot ?? special;
+    const directDamage = (shot?.damage ?? baseDamage(profile, name))
+      + defender.maxHp * (bonus?.maxHpFraction ?? 0)
+      + (defender.maxHp - defender.hp) * (bonus?.missingHpFraction ?? 0);
+    const fixed = bonus || profile.fixedSpecialDamage && m.cost > 0;
     const rageMultiplier = enragedHit && !fixed ? RULES.enragedDamage : 1;
     const frontal = defender.dir === -direction;
     const matchingGuard = m.level === "low" ? defender.crouch : m.level === "high" ? !defender.crouch : true;
@@ -317,17 +325,18 @@ class Duel {
     const signature = attacker.comboMoves.slice(-3).join("");
     const route = ["PPP","PKP"].includes(signature) ? "push" :
       ["KKK","KKP","KPK"].includes(signature) ? "lift" : signature === "PPK" ? "slam" : "";
-    const forcedStun = shot?.stun;
+    const forcedStun = bonus?.stun;
     const launched = ((!lightShot && !forcedStun) || !defender.hp) &&
       (name === "throw" || m.reaction === "air-fall" || defender.y > 12 || route === "lift" || route === "slam");
     const stuns = forcedStun || (!lightShot && (attacker.combo+1)%5 === 0);
-    const type = launched ? "air-fall" : !defender.hp || route === "push" ? "knockdown" : stuns ? "stun" : m.reaction;
-    this.react(defender, type, direction, m.push + (route === "push" || signature === "KKP" ? 108 : 0));
+    const type = launched ? "air-fall" : !defender.hp || route === "push" ? "knockdown" :
+      special?.reaction ?? (stuns ? "stun" : m.reaction);
+    this.react(defender, type, direction, (special?.push ?? m.push) + (route === "push" || signature === "KKP" ? 108 : 0));
     defender.reaction.source = attacker.i;
     if (family && attacker.y <= .1 && defender.y <= .1 && ["hurt-light","hurt-heavy"].includes(type)) {
       defender.reaction.left = defender.reaction.duration = NORMAL_LINK_STUN;
     }
-    if (forcedStun && type === "stun") defender.reaction.left = forcedStun;
+    if (forcedStun && type === "stun") defender.reaction.left = defender.reaction.duration = forcedStun;
     if (route === "slam") {
       defender.vy = 415;
       defender.reaction.slam = true;
@@ -386,6 +395,9 @@ class Duel {
     if (f.action) {
       const a = f.action;
       a.time += dt;
+      if (a.at !== a.animationAt) {
+        f.animTime = a.time < a.at ? a.time * a.animationAt / a.at : a.animationAt + a.time - a.at;
+      }
       if (this.linkAttack(f,other,pad)) return;
       f.vx *= Math.exp(-dt / 70);
       if (!a.fired && a.time >= a.at) {

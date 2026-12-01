@@ -148,10 +148,22 @@ function showFighter(side) {
   const title=document.createElement("h3");
   title.textContent=profile.name;
   const stats=document.createElement("dl");
-  const percent=fraction=>`${(fraction*100).toLocaleString("vi-VN")}% máu tối đa`;
+  const percent=(fraction,health="máu tối đa")=>`${(fraction*100).toLocaleString("vi-VN")}% ${health}`;
   function special(action) {
     const shots=profile.projectiles?.[action]?.shots;
     const name=profile[action];
+    const move=profile.specials?.[action];
+    if (move) {
+      const damage=move.missingHpFraction ? percent(move.missingHpFraction,"máu đã mất") : percent(move.maxHpFraction);
+      const time=ms=>(ms/1000).toLocaleString("vi-VN");
+      const notes=[
+        move.charge && `Tụ lực ${time(move.charge)} giây`,
+        move.stun && `Choáng ${time(move.stun)} giây`,
+        move.reaction==="knockdown" && "Gây bất tỉnh",
+        move.push && (action==="blast" ? "Đẩy lùi xa hơn" : "Đẩy lùi"),
+      ].filter(Boolean);
+      return [`${name} · ${profile.damage[action]} + ${damage}`,...notes].join(" · ");
+    }
     if (!shots) return profile.fixedSpecialDamage ? `${name} · ${profile.damage[action]} sát thương` : name;
     if (shots.length===1) {
       const [{damage,maxHpFraction,stun}]=shots;
