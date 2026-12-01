@@ -378,18 +378,34 @@ function fullscreenChanged() {
   if (game && !paused && !guide.open) canvas.focus({preventScroll:true});
   if (element && touchScreen.matches) lockLandscape(fullscreenSession);
 }
+function changeWebkitFullscreen(change) {
+  return new Promise((resolve,reject) => {
+    function finish(result) {
+      clearTimeout(timeout);
+      document.removeEventListener("webkitfullscreenchange",onChange);
+      document.removeEventListener("webkitfullscreenerror",onError);
+      result();
+    }
+    const onChange = () => finish(resolve);
+    const onError = () => finish(() => reject(new Error("WebKit fullscreen request failed")));
+    const timeout = setTimeout(onError,2000);
+    document.addEventListener("webkitfullscreenchange",onChange);
+    document.addEventListener("webkitfullscreenerror",onError);
+    try { change(); } catch { onError(); }
+  });
+}
 fullscreenButton.onclick = async () => {
   if (fullscreenBusy) return;
   fullscreenBusy = true;
   setFullscreenMessage("");
   try {
     if (fullscreenElement()) {
-      const exit = document.exitFullscreen ?? document.webkitExitFullscreen;
-      await exit.call(document);
+      if (document.exitFullscreen) await document.exitFullscreen();
+      else await changeWebkitFullscreen(() => document.webkitExitFullscreen());
     } else {
       const root = document.documentElement;
       if (root.requestFullscreen) await root.requestFullscreen({navigationUI:"hide"});
-      else if (root.webkitRequestFullscreen) await root.webkitRequestFullscreen();
+      else if (root.webkitRequestFullscreen) await changeWebkitFullscreen(() => root.webkitRequestFullscreen());
       else setFullscreenMessage("unavailable");
     }
   } catch {
@@ -399,7 +415,6 @@ fullscreenButton.onclick = async () => {
   }
 };
 for (const name of ["fullscreenchange","webkitfullscreenchange"]) document.addEventListener(name,fullscreenChanged);
-document.addEventListener("webkitfullscreenerror", () => setFullscreenMessage("unavailable"));
 portraitViewport.addEventListener("change",updateFullscreenNotice);
 window.addEventListener("blur", () => {
   clearPad();
