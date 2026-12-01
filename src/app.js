@@ -667,14 +667,6 @@ function drawFighter(f, interpolation) {
   tile(a.body,pose.frame,dx,dy,1,alpha);
   if (hold?.front) drawHeldWeapon(a.fx,a.weapon,hold,dx,dy,alpha);
   if (mirrorMatch) ctx.shadowBlur=0;
-  if (f.block || f.reaction?.type==="parry") {
-    const perfect=f.now-f.guardAt<180;
-    ctx.strokeStyle=perfect?"#fff4bc":"#95e5d4bd";
-    ctx.lineWidth=4;
-    ctx.beginPath();
-    ctx.ellipse(24,f.crouch?-63:-103,57,f.crouch?47:80,0,-1.08,1.08);
-    ctx.stroke();
-  }
   if (f.reaction?.type==="stun") {
     for (let i=0;i<3;i++) {
       const a=f.now/300+i*2*Math.PI/3;
