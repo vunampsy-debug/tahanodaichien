@@ -161,8 +161,8 @@ function showFighter(side) {
       const notes=[
         move.charge && `Tụ lực ${time(move.charge)} giây`,
         move.stun && `Choáng ${time(move.stun)} giây`,
-        move.reaction==="knockdown" && "Gây bất tỉnh",
-        move.push && (action==="blast" ? "Đẩy lùi xa hơn" : "Đẩy lùi"),
+        move.reaction==="knockdown" && (move.melee ? "Nhảy đá, đánh bật ngã và đẩy lùi rất xa" : "Gây bất tỉnh"),
+        move.push && !move.melee && (action==="blast" ? "Đẩy lùi xa hơn" : "Đẩy lùi"),
       ].filter(Boolean);
       return [`${name} · ${profile.damage[action]} + ${damage}`,...notes].join(" · ");
     }
@@ -187,7 +187,8 @@ function showFighter(side) {
   }
   for (const [label, value] of [
     ["Sát thương", `Đấm ${profile.damage.punch} · Đá ${profile.damage.kick}`],
-    profile.punchPassive ? ["Nội tại", `${profile.skill} · Khi Nộ Khí, đấm chuyển thành đánh bóng tầm xa và tăng ${profile.punchPassive.bonus*100}% sát thương`] :
+    profile.rageNormalMultiplier ? ["Nội tại", `${profile.skill} · Khi Nộ Khí, đấm, đá và vật gây gấp ${profile.rageNormalMultiplier} lần sát thương`] :
+      profile.punchPassive ? ["Nội tại", `${profile.skill} · Khi Nộ Khí, đấm chuyển thành đánh bóng tầm xa và tăng ${profile.punchPassive.bonus*100}% sát thương`] :
       ["Đặc biệt 1", special("skill")],
     ["Đặc biệt 2", blast]
   ]) {
@@ -362,11 +363,12 @@ function start() {
   hud[1].name.textContent=names[1];
   canvas.setAttribute("aria-label",names[0]+" đấu "+names[1]);
   const player=ROSTER[cast[0].id];
-  const hasPassive=Boolean(player.punchPassive);
-  byId("key-punch").textContent=hasPassive ? "Đấm / Đánh bóng khi Nộ Khí" : "Đấm";
+  const hasPassive=Boolean(player.punchPassive || player.rageNormalMultiplier);
+  byId("key-punch").textContent=player.punchPassive ? "Đấm / Đánh bóng khi Nộ Khí" : "Đấm";
   labelButton(touch.querySelector('[data-action="punch"]'),byId("key-punch").textContent);
   byId("guide-specials").hidden=hasPassive;
-  byId("guide-pickle").hidden=!hasPassive;
+  byId("guide-pickle").hidden=!player.punchPassive;
+  byId("guide-kim").hidden=!player.rageNormalMultiplier;
   byId("key-skill").textContent=player.skill;
   byId("key-skill").parentElement.hidden=hasPassive;
   byId("key-blast").textContent=player.blast;
@@ -721,6 +723,15 @@ function drawFighter(f, interpolation) {
     }
   }
   const flight=a.registration[f.action?.name];
+  const kickFlame = flight?.legFlames?.[pose.frame];
+  if (kickFlame) {
+    const [x,y,scale,angle] = kickFlame;
+    ctx.save();
+    ctx.translate(dx+x,dy+y);
+    ctx.rotate(angle);
+    effect(a,"kick-flame",f.action.time,0,0,scale);
+    ctx.restore();
+  }
   if (flight?.charge && !f.action.fired) {
     const charge=clamp(f.action.time/f.action.at,0,1);
     const [x,y]=flight.hands?.[Math.min(pose.index,flight.hands.length-1)] ?? flight.hand;
@@ -799,7 +810,8 @@ function updateHUD() {
     h.form.textContent=f.enraged?"ĐANG NỘ":f.rage>=RULES.rageMax?"NỘ KHÍ ĐẦY":"NỘ KHÍ";
   }
   const player=game.fighters[0];
-  const cost=ROSTER[player.data.id].punchPassive || pad.held.has("punch") || pad.held.has("kick") ? MOVES.blast.cost : MOVES.skill.cost;
+  const profile=ROSTER[player.data.id];
+  const cost=profile.punchPassive || profile.rageNormalMultiplier || pad.held.has("punch") || pad.held.has("kick") ? MOVES.blast.cost : MOVES.skill.cost;
   for (const [action,enabled] of [
     ["power", !player.enraged && player.rage >= RULES.rageMax],
     ["skill", player.enraged && player.rage >= cost]

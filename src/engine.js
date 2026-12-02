@@ -41,12 +41,17 @@ const ROSTER = {
     hurtbox: {standing:210, crouch:124}, damage: {punch:14, kick:24},
     punchPassive: {bonus:.03, speed:680, lifetime:1050, hitstop:66},
     projectiles: {blast:{speed:780, shots:[{damage:50, maxHpFraction:.10, stun:1000}]}} },
+  kim: { name:"Nguyễn Kim", speed:228, skill:"Bậc thầy võ thuật", blast:"Cú đá nghiêm túc",
+    damage:{punch:14,kick:24,blast:60}, rageNormalMultiplier:2,
+    specials:{blast:{missingHpFraction:.20, push:1300, reaction:"knockdown", melee:true,
+      range:175, band:[38,110], jump:485, lunge:480}},
+    sounds:{blast:"swing-heavy"} },
 };
 const REACTION_TIME = { "hurt-light": 200, "hurt-heavy": 250, stun: 900, knockdown: 1000, "air-fall": 2000, getup: 450, parry: 230 };
 const CPU = { easy: [335, 245, .20, .35], normal: [190, 160, .43, .62],
   hard: [124, 108, .65, .82], nightmare: [84, 79, .75, .95] };
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
-const movePriority = { throw:1, punch:2, kick:3, skill:4 };
+const movePriority = { throw:1, punch:2, kick:3, skill:4, blast:4 };
 const edge = (pad, action) => pad.tap.has(action);
 const attackHeld = pad => pad.attackHeld ?? pad.held;
 const pressed = (pad, action) => edge(pad, action) || attackHeld(pad).has(action);
@@ -160,12 +165,13 @@ class Duel {
   formPose(f, name, en = f.enraged) { return en ? f.data.forms[name] ?? name : name; }
   start(f, name) {
     const profile = ROSTER[f.data.id];
+    const special = profile.specials?.[name];
     const pose = this.formPose(f, name);
     const clip = f.data.clips[pose];
     const move = MOVES[name];
     const event = clip.events.find(e => ["hit", "custom:slash", "custom:projectile", f.data.formEvent].includes(e.name));
     const animationAt = move?.at ?? event?.at_ms ?? 0;
-    const at = profile.specials?.[name]?.charge ?? animationAt;
+    const at = special?.charge ?? animationAt;
     const visibleFrames = clip.durations[event?.position ?? 0];
     let projectile = profile.projectiles?.[name];
     if (f.enraged && name === "punch" && profile.punchPassive) {
@@ -178,14 +184,19 @@ class Duel {
       at, animationAt, activeUntil: (clip.events.find(e=>e.name==="active_end")?.at_ms ?? animationAt + visibleFrames) + at - animationAt,
       duration: (move?.duration ?? clip.milliseconds) + at - animationAt,
       facing: f.dir, enraged: f.enraged, contactFrame:clip.frames[event?.position ?? 0],
-      projectile, comboDepth: 0,
+      projectile, melee: special?.melee, comboDepth: 0,
     };
     this.play(f, pose, true);
+    if (special?.jump) {
+      f.y = .2;
+      f.vy = special.jump;
+      f.vx = f.dir * special.lunge;
+    }
     if (move?.cost) this.notify(ROSTER[f.data.id][name], f, f.data.id === "nam" ? "#ffdbac" : "#ffb5cb");
   }
   beginAttack(f, input, pad, grounded) {
     const profile = ROSTER[f.data.id];
-    if (input === "skill" && profile.punchPassive) {
+    if (input === "skill" && (profile.punchPassive || profile.rageNormalMultiplier)) {
       if (f.i === 0) this.notify("ĐẤM HOẶC ĐÁ + KỸ NĂNG",f);
       return false;
     }
@@ -267,14 +278,14 @@ class Duel {
       + defender.maxHp * (bonus?.maxHpFraction ?? 0)
       + (defender.maxHp - defender.hp) * (bonus?.missingHpFraction ?? 0);
     const fixed = bonus || profile.fixedSpecialDamage && m.cost > 0;
-    const rageMultiplier = enragedHit && !fixed ? RULES.enragedDamage : 1;
+    const rageMultiplier = enragedHit && !fixed ? profile.rageNormalMultiplier ?? RULES.enragedDamage : 1;
     const frontal = defender.dir === -direction;
     const matchingGuard = m.level === "low" ? defender.crouch : m.level === "high" ? !defender.crouch : true;
     if (name !== "throw" && frontal && defender.block && matchingGuard) {
       this.resetCombo(attacker);
       const timing = defender.now - defender.guardAt;
       if (timing <= 65) {
-        if (name !== "blast" && !shot) this.react(attacker, "hurt-heavy", -direction, 134);
+        if ((name !== "blast" || special?.melee) && !shot) this.react(attacker, "hurt-heavy", -direction, 134);
         this.react(defender, "parry", direction, 0);
         defender.guard = Math.max(0, defender.guard - 18);
         this.notify("PHẢN ĐÒN", defender);
@@ -306,8 +317,10 @@ class Duel {
     }
     const counter = defender.action && !defender.action.fired;
     const zoneMultiplier = zone === "head" ? 1.2 : zone === "leg" ? .85 : 1;
-    const damage = fixed ? directDamage : Math.max(1, Math.round(directDamage * zoneMultiplier *
-      rageMultiplier * (counter ? 1.15 : 1)));
+    const normalDamage = directDamage * zoneMultiplier * (counter ? 1.15 : 1);
+    const damage = fixed ? directDamage : enragedHit && profile.rageNormalMultiplier ?
+      Math.max(1, Math.round(normalDamage)) * profile.rageNormalMultiplier :
+      Math.max(1, Math.round(normalDamage * rageMultiplier));
     const lost = Math.min(defender.hp, damage);
     defender.hp -= lost;
     const spec = profile.blastDot;
@@ -399,7 +412,7 @@ class Duel {
         f.animTime = a.time < a.at ? a.time * a.animationAt / a.at : a.animationAt + a.time - a.at;
       }
       if (this.linkAttack(f,other,pad)) return;
-      f.vx *= Math.exp(-dt / 70);
+      f.vx *= Math.exp(-dt / (a.melee ? 290 : 70));
       if (!a.fired && a.time >= a.at) {
         a.fired = true;
         if (a.name === "transform") {
@@ -410,7 +423,7 @@ class Duel {
           this.emitMove(f, a);
         }
       }
-      if (a.fired && a.name !== "transform" && a.name !== "blast" && !a.projectile &&
+      if (a.fired && a.name !== "transform" && (a.name !== "blast" || a.melee) && !a.projectile &&
           !a.connected && a.time <= a.activeUntil) intents.push({ f, other, a });
       if (a.time >= a.duration) f.action = null;
       return;
@@ -518,6 +531,7 @@ class Duel {
       (family==="skill" || family==="blast" ? family+"-"+f.data.id :
        family==="punch" ? "swing-light" : family==="kick" ? "swing-heavy" : "throw");
     this.cue(sound, f);
+    if (a.melee) return;
     const art = f.data.registration;
     const [dx,dy] = f.data.offsets[a.contactFrame];
     if (name === "skill" && !projectile) {
@@ -542,13 +556,14 @@ class Duel {
   contactFor({ f, other, a }) {
     const {name, facing} = a;
     const m = MOVES[name];
+    const special = ROSTER[f.data.id].specials?.[name];
     if (!other.hp || other.invul > 0 || ["knockdown","air-fall"].includes(other.reaction?.type)) return null;
     const along = (other.x-f.x)*facing;
-    if (along < 0 || along > m.range) return null;
+    if (along < 0 || along > (special?.range ?? m.range)) return null;
     if (name === "throw" && (other.y > 12 || f.y > 12 || other.crouch || other.reaction)) return null;
     const top = hurtHeight(other);
     const handHeight = name === "skill" ? -f.data.registration.skill.hand[1] : null;
-    const [lo,hi] = handHeight ? [handHeight-38, handHeight+24] : m.band ?? [62,154];
+    const [lo,hi] = handHeight ? [handHeight-38, handHeight+24] : special?.band ?? m.band ?? [62,154];
     const bottom = Math.max(f.y+lo,other.y+7);
     const ceiling = Math.min(f.y+hi,other.y+top);
     if (bottom > ceiling) return null;
@@ -697,7 +712,9 @@ class Duel {
   }
   cpu(dt) {
     const [opponent, f] = this.fighters;
-    const rangedPunch = ROSTER[f.data.id].punchPassive;
+    const profile = ROSTER[f.data.id];
+    const rangedPunch = profile.punchPassive;
+    const meleeBlast = profile.specials?.blast?.melee;
     const pad = blankPad();
     const gap = Math.abs(f.x - opponent.x);
     if (this.phase !== "fight") return pad;
@@ -725,11 +742,11 @@ class Duel {
       pad.held.add("block");
       if (this.cpuCrouch) pad.held.add("crouch");
       pad.tap.add("block");
-    } else if (f.enraged && f.rage >= MOVES.blast.cost && gap >= 155 && gap < 420) {
+    } else if (f.enraged && f.rage >= MOVES.blast.cost && (meleeBlast ? gap >= 74 && gap < 230 : gap >= 155 && gap < 420)) {
       pad.tap.add("blast");
     } else if (f.enraged && rangedPunch && gap >= 126 && gap < 435) {
       pad.tap.add("punch");
-    } else if (f.enraged && !rangedPunch && f.rage >= MOVES.skill.cost && gap < 166) {
+    } else if (f.enraged && !rangedPunch && !profile.rageNormalMultiplier && f.rage >= MOVES.skill.cost && gap < 166) {
       pad.tap.add("skill");
     } else if (f.rage >= RULES.rageMax && !f.enraged) pad.tap.add("power");
     else if (gap <= 89 && opponent.block && !opponent.crouch && this.random() < attack) pad.tap.add("throw");
