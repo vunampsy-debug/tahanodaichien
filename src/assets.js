@@ -1448,5 +1448,5 @@ ASSETS.fighters.kim = {
   fx: {"uri":"./media/kim-fx.e18c6af0fd36.webp","cells":[[0,2,164,247,0,0],[176,2,154,259,0,0],[352,2,172,237,0,0],[528,2,159,249,0,0],[730,2,96,38,0,0],[840,2,90,40,0,0],[950,2,101,36,0,0],[1060,2,93,38,0,0]]},
   effects: {"ki-aura":{"frames":[0,1,2,3],"durations":[82,82,82,82],"loop":true,"milliseconds":328,"events":[]},"kick-flame":{"frames":[4,5,6,7],"durations":[82,82,82,82],"loop":true,"milliseconds":328,"events":[]}},
   portrait: "./media/kim-portrait.c58b433084d7.webp",
-  face: "./media/kim-face.bc287f677c7b.webp"
+  face: "./media/kim-face.50e4b11a0ebc.webp"
 };
