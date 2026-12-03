@@ -56,9 +56,10 @@ const ROSTER = {
         {damage:10, range:163, band:[109,153], push:45, reaction:"hurt-light", sound:"swing-light"},
         {damage:20, maxHpFraction:.10, range:172, band:[109,153], push:195, reaction:"hurt-heavy", sound:"swing-heavy"},
       ]},
-      blast:{melee:true, description:"Đạp trước đẩy lùi xa rồi dịch chuyển áp sát, đạp ngang đánh ngã", hits:[
-        {damage:20, range:177, band:[53,148], push:1180, reaction:"hurt-heavy", sound:"swing-heavy"},
-        {damage:30, maxHpFraction:.15, range:175, band:[74,147], push:1000, reaction:"knockdown", sound:"swing-heavy"},
+      blast:{melee:true, description:"Đạp chân trái hai lần đẩy lùi xa, rồi dịch chuyển đạp chân phải đánh ngã", hits:[
+        {damage:10, range:177, band:[53,148], push:720, advance:840, reaction:"hurt-heavy", sound:"swing-heavy"},
+        {damage:20, range:177, band:[58,153], push:1200, advance:0, reaction:"hurt-heavy", sound:"swing-heavy"},
+        {damage:30, maxHpFraction:.10, range:175, band:[74,147], push:1000, reaction:"knockdown", sound:"swing-heavy"},
       ]},
     } },
   khiem: { name:"Hồ Ngọc Bảo Khiêm", speed:219, skill:"Kịch Nghệ Ứng Tác", blast:"Anh em PDP",
@@ -217,7 +218,7 @@ class Duel {
       hits:clip.events.filter(e=>e.name==="hit").map((e,index)=>({...special.hits[index], at:e.at_ms})),
       followAt:clip.events.find(e=>e.name==="follow-step")?.at_ms,
       next:0,
-      landed:false,
+      landed:0,
     };
     let projectile = profile.projectiles?.[name];
     if (f.enraged && name === "punch" && profile.punchPassive) {
@@ -677,8 +678,8 @@ class Duel {
     const step = sequence.hits[sequence.next];
     if (!step) return;
     if (sequence.next > 0 && sequence.followAt !== undefined) {
-      if (!sequence.landed || !other.hp) return;
-      if (a.time >= sequence.followAt) {
+      if (sequence.landed !== sequence.next || !other.hp) return;
+      if (sequence.next === sequence.hits.length-1 && a.time >= sequence.followAt) {
         const gap = 84;
         const inside = a.facing > 0 ? other.x >= RULES.left + gap : other.x <= RULES.right - gap;
         if (!inside) a.facing *= -1;
@@ -725,7 +726,10 @@ class Duel {
       a.connected = true;
       if (this.strike(f,other,a.name,a.facing,zone,a.enraged,hit)) {
         a.hitAt = a.time;
-        if (a.sequence) a.sequence.landed = true;
+        if (a.sequence) {
+          a.sequence.landed++;
+          if (hit.step.advance !== undefined && f.action === a) f.vx = a.facing*hit.step.advance;
+        }
       }
       this.hitstop = Math.max(this.hitstop, hit.step ? 58 : a.name === "skill" ? 116 : a.name.startsWith("kick") ? 83 : 66);
     }
