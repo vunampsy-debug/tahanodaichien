@@ -386,6 +386,7 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
   white-space: nowrap;
 }
 .fighter-rage { color: var(--gold); }
+.fighter-rage .weakened { color: #a9e7ff; }
 .cpu-label { color: var(--soft); }
 .cpu { text-align: right; }
 .cpu .fighter-details, .cpu .fighter-rage { flex-direction: row-reverse; }

@@ -140,6 +140,9 @@ soundButton.onclick = battleSound.onclick = event => {
 function selectedFighter(side) {
   return document.querySelector(`input[name="fighter${side}"]:checked`).value;
 }
+function rageBoostText({movement,attack,leech}) {
+  return `+${Math.round(movement*100)}% tốc độ di chuyển, +${Math.round(attack*100)}% tốc độ đánh và ${Math.round(leech*100)}% hút máu đến khi hết Nộ.`;
+}
 function showFighter(side) {
   const id=selectedFighter(side);
   const profile=ROSTER[id], art=ASSETS.fighters[id];
@@ -190,9 +193,10 @@ function showFighter(side) {
     }
     if (!shots) return profile.fixedSpecialDamage ? `${name} · ${profile.damage[action]} sát thương` : name;
     if (shots.length===1) {
-      const [{damage,maxHpFraction,stun}]=shots;
+      const [{damage,maxHpFraction,stun,weaken}]=shots;
       const stunText=stun ? ` · Choáng ${stun/1000} giây` : "";
-      return `${name} · ${damage}${maxHpFraction ? ` + ${percent(maxHpFraction)}` : " sát thương"}${stunText}`;
+      const weakenText=weaken ? ` · Giảm ${percent(weaken.movement,"tốc độ di chuyển")}, ${percent(weaken.attack,"tốc độ đánh")} và ${percent(weaken.damage,"sát thương")} của đối thủ trong ${weaken.duration/1000} giây` : "";
+      return `${name} · ${damage}${maxHpFraction ? ` + ${percent(maxHpFraction)}` : " sát thương"}${stunText}${weakenText}`;
     }
     const bonuses=new Map();
     shots.forEach(({maxHpFraction},index)=>{
@@ -209,7 +213,8 @@ function showFighter(side) {
   }
   for (const [label, value] of [
     ["Sát thương", `Đấm ${profile.damage.punch} · Đá ${profile.damage.kick}`],
-    profile.rageNormalMultiplier ? ["Nội tại", `${profile.skill} · Khi Nộ Khí, đấm, đá và vật gây gấp ${profile.rageNormalMultiplier} lần sát thương`] :
+    profile.rageBoost ? ["Nội tại", `${profile.skill} · Khi Nộ Khí, ${rageBoostText(profile.rageBoost)}`] :
+      profile.rageNormalMultiplier ? ["Nội tại", `${profile.skill} · Khi Nộ Khí, đấm, đá và vật gây gấp ${profile.rageNormalMultiplier} lần sát thương`] :
       profile.punchPassive ? ["Nội tại", `${profile.skill} · Khi Nộ Khí, đấm chuyển thành đánh bóng tầm xa và tăng ${profile.punchPassive.bonus*100}% sát thương`] :
       ["Đặc biệt 1", special("skill")],
     ["Đặc biệt 2", blast]
@@ -389,13 +394,18 @@ function start() {
   hud[1].name.textContent=names[1];
   canvas.setAttribute("aria-label",names[0]+" đấu "+names[1]);
   const player=ROSTER[cast[0].id];
-  const hasPassive=Boolean(player.punchPassive || player.rageNormalMultiplier);
+  const hasPassive=hasRagePassive(player);
   byId("key-punch").textContent=player.punchPassive ? "Đấm / Đánh bóng khi Nộ Khí" : "Đấm";
   labelButton(touch.querySelector('[data-action="punch"]'),byId("key-punch").textContent);
   byId("guide-specials").hidden=hasPassive;
   byId("guide-skill-cost").textContent=player.balance ? `${player.balance.cost} Nộ mỗi đòn` : `${MOVES.skill.cost} Nộ`;
   byId("guide-pickle").hidden=!player.punchPassive;
   byId("guide-kim").hidden=!player.rageNormalMultiplier;
+  byId("guide-rage-boost").hidden=!player.rageBoost;
+  if (player.rageBoost) {
+    byId("guide-rage-boost").querySelector("dt").textContent=player.skill;
+    byId("guide-rage-boost").querySelector("dd").textContent=`Khi Nộ Khí, ${rageBoostText(player.rageBoost)}`;
+  }
   byId("key-skill").textContent=player.skill;
   byId("key-skill").parentElement.hidden=hasPassive;
   byId("key-blast").textContent=player.blast;
@@ -879,11 +889,13 @@ function updateHUD() {
     h.guard.style.width=f.guard+"%";
     h.vital.textContent=`${Math.ceil(f.hp)} HP`;
     h.score.textContent="●".repeat(game.scores[f.i])+"○".repeat(game.wins-game.scores[f.i]);
-    h.form.textContent=f.balance ? "CÂN BẰNG" : f.enraged ? "ĐANG NỘ" : f.rage>=RULES.rageMax ? "NỘ KHÍ ĐẦY" : "NỘ KHÍ";
+    const weakened=Boolean(weakening(f));
+    h.form.classList.toggle("weakened",weakened);
+    h.form.textContent=weakened ? "SUY YẾU" : f.balance ? "CÂN BẰNG" : f.enraged ? "ĐANG NỘ" : f.rage>=RULES.rageMax ? "NỘ KHÍ ĐẦY" : "NỘ KHÍ";
   }
   const player=game.fighters[0];
   const profile=ROSTER[player.data.id];
-  const hasPassive=profile.punchPassive || profile.rageNormalMultiplier;
+  const hasPassive=hasRagePassive(profile);
   const skillReady=!hasPassive && (player.balance || player.rage >= (profile.balance?.cost ?? MOVES.skill.cost));
   const blastReady=player.rage >= MOVES.blast.cost;
   const available=pad.held.has("kick") ? blastReady : skillReady || (!pad.held.has("punch") && blastReady);
