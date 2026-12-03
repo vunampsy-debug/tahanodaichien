@@ -64,6 +64,10 @@ const ROSTER = {
   khiem: { name:"Hồ Ngọc Bảo Khiêm", speed:219, skill:"Kịch Nghệ Ứng Tác", blast:"Anh em PDP",
     hurtbox:{standing:202,crouch:117}, damage:{punch:14,kick:24}, copyBlast:true,
     assists:["nam","duong","dat","kim","quang"] },
+  vananh: { name:"Lê Thị Vân Anh", speed:224, skill:"Khỏe mạnh và cân bằng", blast:"Dâu Dứa Tấn Công",
+    hurtbox:{standing:194,crouch:112}, damage:{punch:13,kick:23},
+    balance:{cost:4,damage:.10,speed:.10,leech:.10},
+    spirits:{duration:5000,damage:.30,leech:.15} },
 };
 const REACTION_TIME = { "hurt-light": 200, "hurt-heavy": 250, stun: 900, knockdown: 1000, "air-fall": 2000, getup: 450, parry: 230 };
 const CPU = { easy: [335, 245, .20, .35], normal: [190, 160, .43, .62],
@@ -145,6 +149,7 @@ class Duel {
       data, i, x, y: 0, prevX:x, prevY:0, vy:0, vx:0, dir,
       hp: this.maxHp, maxHp: this.maxHp, rage: 0, guard: 0, guardAt: -500,
       block: false, crouch: false, dash: 0, action: null, reaction: null, enraged: false, invul: 0,
+      balance:false, spirits:null,
       anim: "idle", animTime: 0, landedAt: -Infinity, now: 0, combo: 0, comboDamage: 0, comboMoves: [],
       pending: blankPad(),
     };
@@ -172,14 +177,18 @@ class Duel {
   }
   cue(name, fighter) { this.soundEvents.push([name, fighter.x]); }
   addRage(f, amount) { f.rage = clamp(f.rage + amount, 0, RULES.rageMax); }
+  spendRage(f, amount) {
+    this.addRage(f,-amount);
+    if (f.rage === 0) f.enraged = false;
+    if (f.balance && f.rage < ROSTER[f.data.id].balance.cost) f.balance = false;
+  }
   gainFromDamage(attacker, defender, lost, enragedHit) {
     if (!attacker.assistOwner && !attacker.enraged && !enragedHit) this.addRage(attacker, lost * RULES.rageOnDamageDealt);
     if (!defender.enraged) this.addRage(defender, lost * RULES.rageOnDamageTaken);
   }
   updateRage(f, dt) {
     if (f.enraged) {
-      this.addRage(f, -dt * RULES.rageDrainPerSecond / 1000);
-      if (f.rage === 0) f.enraged = false;
+      this.spendRage(f, dt * RULES.rageDrainPerSecond / 1000);
     } else if (f.hp > 0) {
       this.addRage(f, dt * RULES.rageGainPerSecond / 1000);
     }
@@ -193,7 +202,10 @@ class Duel {
     const name = copied ? "blast" : input;
     const special = profile.specials?.[name];
     const summon = name==="blast" ? profile.assists : null;
-    const role = copied && !summon ? special?.melee ? "copy-"+art.id : "skill" : name;
+    const spirits = name==="blast" ? profile.spirits : null;
+    const role = copied && !summon && !spirits ? special?.melee ? "copy-"+art.id : "skill" : name;
+    const balance = f.enraged && f.balance && f.rage>=actor.balance?.cost &&
+      (normalFamily(name) || name==="throw") ? actor.balance : null;
     const pose = this.formPose(f, role);
     const clip = f.data.clips[pose];
     const move = MOVES[name];
@@ -219,19 +231,31 @@ class Duel {
       duration: (move?.duration ?? clip.milliseconds) + at - animationAt,
       facing: f.dir, enraged: f.enraged, contactFrame:clip.frames[event?.position ?? 0],
       projectile, melee: special?.melee, sequence, comboDepth: 0,
-      art, damageScale:copied ? PDP_DAMAGE : f.damageScale ?? 1, summon,
+      art, damageScale:copied ? PDP_DAMAGE : f.damageScale ?? 1, summon, spirits, balance,
     };
     this.play(f, pose, true);
+    if (balance) this.spendRage(f,balance.cost);
     if (special?.jump) {
       f.y = .2;
       f.vy = special.jump;
       f.vx = f.dir * special.lunge;
     }
     if (move?.cost) this.notify(copied ? `${actor.skill} · ${profile.blast}` : actor[input],
-      f, f.data.id === "nam" ? "#ffdbac" : "#ffb5cb");
+      f, f.data.id === "nam" ? "#ffdbac" : "#ffb5cb","ability");
   }
   beginAttack(f, input, pad, grounded) {
     const profile = ROSTER[f.data.id];
+    if (input === "skill" && profile.balance) {
+      if (!grounded) return false;
+      if (!f.enraged || !f.balance && f.rage < profile.balance.cost) {
+        if (f.i === 0) this.notify(f.enraged ? "THIẾU NỘ KHÍ" : "CẦN BẬT NỘ KHÍ",f);
+        return false;
+      }
+      f.balance = !f.balance;
+      this.notify(f.balance ? profile.skill : "TẮT CÂN BẰNG",f,"#ffe698","ability");
+      this.cue(f.balance ? "rage" : "dash",f);
+      return true;
+    }
     if (input === "skill" && (profile.punchPassive || profile.rageNormalMultiplier)) {
       if (f.i === 0) this.notify("ĐẤM HOẶC ĐÁ + KỸ NĂNG",f);
       return false;
@@ -249,10 +273,7 @@ class Duel {
     if (!grounded && (input === "throw" || cost)) return false;
     f.crouch = low && !ranged;
     this.start(f,name);
-    if (cost) {
-      this.addRage(f,-cost);
-      if (f.rage === 0) f.enraged = false;
-    }
+    if (cost) this.spendRage(f,cost);
     return true;
   }
   linkAttack(f, other, pad) {
@@ -360,9 +381,19 @@ class Duel {
     const originalDamage = fixed ? directDamage : enragedHit && profile.rageNormalMultiplier ?
       Math.max(1, Math.round(normalDamage)) * profile.rageNormalMultiplier :
       Math.max(1, Math.round(normalDamage * rageMultiplier));
-    const damage = originalDamage * damageScale;
+    const balance = contact?.a?.balance ?? contact?.action?.balance;
+    const spirits = attacker.spirits;
+    const fruit = spirits ? (this.random()<.5 ? "strawberry" : "pineapple") : null;
+    const fruitDamage = fruit==="pineapple" ? spirits.damage : 0;
+    const damage = originalDamage * damageScale * (1 + (balance?.damage ?? 0)) * (1 + fruitDamage);
     const lost = Math.min(defender.hp, damage);
     defender.hp -= lost;
+    const leech = (balance?.leech ?? 0) + (fruit==="strawberry" ? spirits.leech : 0);
+    if (leech && attacker.hp) attacker.hp = Math.min(attacker.maxHp,attacker.hp + lost*leech);
+    if (fruit) {
+      spirits.fruit = fruit;
+      spirits.flash = 380;
+    }
     const spec = profile.blastDot;
     if (name === "blast" && spec && defender.hp) {
       this.damageOverTime.push({
@@ -408,7 +439,8 @@ class Duel {
     }
     this.shake = type === "knockdown" ? 185 : type === "hurt-light" ? 65 : 120;
     this.cue(type==="hurt-light" ? "hit-light" : name==="blast" || shot ? "impact" : "hit-heavy", defender);
-    this.notify(counter ? `PHẢN KÍCH · ${damage}` : zone === "head" ? `ĐẦU · ${damage}` : String(damage), defender);
+    const damageLabel = balance || fruit ? Number(damage.toFixed(2)).toLocaleString("vi-VN") : damage;
+    this.notify(counter ? `PHẢN KÍCH · ${damageLabel}` : zone === "head" ? `ĐẦU · ${damageLabel}` : String(damageLabel), defender);
     if (credit.combo > 1) this.notify(`${credit.combo} HIT`, credit, "#ffe28c","combo");
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
@@ -449,8 +481,8 @@ class Duel {
     if (!f.hp) return;
     if (f.action) {
       const a = f.action;
-      a.time += dt;
-      if (a.at !== a.animationAt) {
+      a.time += dt * (1 + (a.balance?.speed ?? 0));
+      if (a.balance || a.at !== a.animationAt) {
         f.animTime = a.time < a.at ? a.time * a.animationAt / a.at : a.animationAt + a.time - a.at;
       }
       if (this.linkAttack(f,other,pad)) return;
@@ -461,7 +493,7 @@ class Duel {
         a.fired = true;
         if (a.name === "transform") {
           f.enraged = true;
-          this.notify("NỘ KHÍ", f, f.i ? "#8ee8da" : "#ffd790");
+          this.notify("NỘ KHÍ", f, f.i ? "#8ee8da" : "#ffd790","ability");
           this.cue("rage", f);
         } else {
           this.emitMove(f, a);
@@ -604,6 +636,12 @@ class Duel {
     const { name, facing, projectile } = a;
     if (a.summon) {
       this.summonAssist(f,a);
+      return;
+    }
+    if (a.spirits) {
+      f.spirits = {art:a.art,left:a.spirits.duration,duration:a.spirits.duration,damage:a.spirits.damage*a.damageScale,
+                   leech:a.spirits.leech,flash:0,fruit:null};
+      this.cue("rage",f);
       return;
     }
     const family = name.split("-")[0];
@@ -751,6 +789,7 @@ class Duel {
     this.projectiles = [];
     this.assists = [];
     this.damageOverTime = [];
+    for (const f of this.fighters) f.spirits = null;
     if (winner && !winner.reaction && winner.y < 1) {
       winner.action = null;
       winner.block = false;
@@ -773,6 +812,11 @@ class Duel {
     for (const f of this.fighters) {
       f.prevX = f.x;
       f.prevY = f.y;
+      if (f.spirits) {
+        f.spirits.left -= dt;
+        f.spirits.flash = Math.max(0,f.spirits.flash-dt);
+        if (f.spirits.left <= 1e-7 || !f.hp) f.spirits = null;
+      }
     }
     for (const assist of this.assists) {
       if (!assist) continue;
@@ -867,13 +911,15 @@ class Duel {
       pad.held.add("block");
       if (this.cpuCrouch) pad.held.add("crouch");
       pad.tap.add("block");
+    } else if (f.enraged && profile.balance && !f.balance && f.rage >= profile.balance.cost) {
+      pad.tap.add("skill");
     } else if (f.enraged && f.rage >= MOVES.blast.cost &&
-        (profile.assists ? !this.assists[f.i] : blast?.melee ?
+        (profile.spirits ? !f.spirits : profile.assists ? !this.assists[f.i] : blast?.melee ?
           gap >= 74 && gap < (blast.hits?.[0].range ?? 230) : gap >= 155 && gap < 420)) {
       pad.tap.add("blast");
     } else if (f.enraged && rangedPunch && gap >= 126 && gap < 435) {
       pad.tap.add("punch");
-    } else if (f.enraged && !rangedPunch && !profile.rageNormalMultiplier && f.rage >= MOVES.skill.cost &&
+    } else if (f.enraged && !profile.balance && !rangedPunch && !profile.rageNormalMultiplier && f.rage >= MOVES.skill.cost &&
         gap < skillRange) {
       pad.tap.add("skill");
     } else if (f.rage >= RULES.rageMax && !f.enraged) pad.tap.add("power");

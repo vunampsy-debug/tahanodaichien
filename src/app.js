@@ -152,6 +152,14 @@ function showFighter(side) {
   const stats=document.createElement("dl");
   const percent=(fraction,health="máu tối đa")=>`${(fraction*100).toLocaleString("vi-VN")}% ${health}`;
   function special(action) {
+    if (profile.balance && action==="skill") {
+      const {cost,damage,speed,leech}=profile.balance;
+      return `${profile.skill} · Bật/tắt khi Nộ · ${cost} Nộ mỗi đòn · +${percent(damage,"sát thương")}, +${percent(speed,"tốc độ đánh")}, ${percent(leech,"hút máu")}`;
+    }
+    if (profile.spirits && action==="blast") {
+      const {duration,damage,leech}=profile.spirits;
+      return `${profile.blast} · Gọi hai tinh linh trong ${duration/1000} giây · Mỗi đòn trúng nhận ngẫu nhiên Dứa +${percent(damage,"sát thương")} hoặc Dâu +${percent(leech,"hút máu")}`;
+    }
     if (profile.copyBlast && action==="skill") {
       return `${profile.skill} · Dùng kỹ năng 2 của đối phương với 50% sát thương`;
     }
@@ -692,6 +700,16 @@ function effect(asset, id, time, x, y, scale, opacity=1) {
   const {frame,index} = frameAt(asset.effects[id],time);
   tile(asset.fx,frame,x,y,scale,opacity,asset.registration.origins[id]?.[index]);
 }
+function drawSpirits(spirits, x, y, direction) {
+  const age=spirits.duration-spirits.left;
+  const fade=clamp(Math.min(age/130,spirits.left/280),0,1);
+  for (const [i,id] of ["strawberry","pineapple"].entries()) {
+    const active=spirits.fruit===id && spirits.flash>0;
+    const wave=Math.sin(age/190+i*Math.PI);
+    effect(spirits.art,active ? id+"-hit" : id,age,
+      x+direction*((i ? 76 : -68)+wave*4),y-(i ? 143 : 118)+wave*7,active ? 1.13 : 1,fade);
+  }
+}
 function drawHeldWeapon(atlas, weapon, hold, dx, dy, opacity) {
   ctx.save();
   ctx.translate(dx+hold.x,dy+hold.y);
@@ -786,6 +804,7 @@ function drawFighter(f, interpolation) {
     effect(attackArt,sourceFlight.charge,action.time,x+dx,y+dy,.44+.30*charge);
   }
   ctx.restore();
+  if (f.spirits) drawSpirits(f.spirits,x,y,f.dir);
 }
 function draw(interpolation=1) {
   ctx.clearRect(0,0,canvas.width,canvas.height);
@@ -856,11 +875,12 @@ function updateHUD() {
     h.guard.style.width=f.guard+"%";
     h.vital.textContent=`${Math.ceil(f.hp)} HP`;
     h.score.textContent="●".repeat(game.scores[f.i])+"○".repeat(game.wins-game.scores[f.i]);
-    h.form.textContent=f.enraged?"ĐANG NỘ":f.rage>=RULES.rageMax?"NỘ KHÍ ĐẦY":"NỘ KHÍ";
+    h.form.textContent=f.balance ? "CÂN BẰNG" : f.enraged ? "ĐANG NỘ" : f.rage>=RULES.rageMax ? "NỘ KHÍ ĐẦY" : "NỘ KHÍ";
   }
   const player=game.fighters[0];
   const profile=ROSTER[player.data.id];
-  const cost=profile.punchPassive || profile.rageNormalMultiplier || pad.held.has("punch") || pad.held.has("kick") ? MOVES.blast.cost : MOVES.skill.cost;
+  const blastInput=profile.punchPassive || profile.rageNormalMultiplier || pad.held.has("punch") || pad.held.has("kick");
+  const cost=blastInput ? MOVES.blast.cost : profile.balance?.cost ?? MOVES.skill.cost;
   for (const [action,enabled] of [
     ["power", !player.enraged && player.rage >= RULES.rageMax],
     ["skill", player.enraged && player.rage >= cost]
