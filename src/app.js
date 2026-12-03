@@ -733,14 +733,16 @@ function drawFighter(f, interpolation) {
   const falling=f.reaction?.rageArt && ["air-fall","knockdown","getup"].includes(f.reaction.type);
   ctx.fillStyle = `rgba(12,22,19,${Math.max(.11,.35-height/490)})`;
   ctx.beginPath();
-  ctx.ellipse(x,RULES.ground+2,f.reaction?.type==="knockdown"?73:43-height*.095,8-height*.026,0,0,Math.PI*2);
+  const shadowRadius=f.reaction?.type==="knockdown" ? 73 : (a.shadowRadius ?? 43)-height*.095;
+  ctx.ellipse(x,RULES.ground+2,shadowRadius,8-height*.026,0,0,Math.PI*2);
   ctx.fill();
   ctx.save();
   ctx.translate(x,y);
   ctx.scale(f.dir,1);
   const powered=f.enraged || f.action?.enraged;
   if (powered && (!falling || f.animTime<320)) {
-    effect(a,"ki-aura",f.now,falling?-25:0,6,falling?.73:(a.auraScale ?? .86),falling?.64*(1-f.animTime/320):.74);
+    effect(a,"ki-aura",f.now,falling?-25:0,a.auraOffsetY ?? 6,
+      falling?.73:(a.auraScale ?? .86),falling?.64*(1-f.animTime/320):.74);
   }
   const pose=bodyPose(f);
   const [dx,dy]=a.offsets[pose.frame];
