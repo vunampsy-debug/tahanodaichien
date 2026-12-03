@@ -259,11 +259,11 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
   box-shadow: var(--rim);
 }
 .roster legend { padding: 0 6px; }
-.face-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.face-options { display: flex; flex-wrap: wrap; gap: 5px; }
 .face-options label {
   position: relative;
   display: block;
-  width: clamp(58px, calc((100% - 48px) / 7), 74px);
+  width: clamp(58px, calc((100% - (var(--fighter-count) - 1) * 5px) / var(--fighter-count)), 74px);
   aspect-ratio: 1;
   border: 2px solid #52788e;
   background: radial-gradient(ellipse at 50% 68%, #315e78, #122b42 83%);

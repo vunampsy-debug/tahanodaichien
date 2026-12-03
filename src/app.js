@@ -152,6 +152,13 @@ function showFighter(side) {
   const stats=document.createElement("dl");
   const percent=(fraction,health="máu tối đa")=>`${(fraction*100).toLocaleString("vi-VN")}% ${health}`;
   function special(action) {
+    if (profile.copyBlast && action==="skill") {
+      return `${profile.skill} · Dùng kỹ năng 2 của đối phương với 50% sát thương`;
+    }
+    if (profile.assists && action==="blast") {
+      const allies=profile.assists.map(id=>ROSTER[id].name.split(" ").at(-1));
+      return `${profile.blast} · Gọi ngẫu nhiên ${allies.slice(0,-1).join(", ")} hoặc ${allies.at(-1)} trong 5 giây · 50% sát thương`;
+    }
     const shots=profile.projectiles?.[action]?.shots;
     const name=profile[action];
     const move=profile.specials?.[action];
@@ -210,6 +217,7 @@ function showFighter(side) {
 }
 for (let side=0;side<2;side++) {
   const picker=byId("faces"+side);
+  picker.style.setProperty("--fighter-count",Object.keys(ROSTER).length);
   for (const [i,[id,profile]] of Object.entries(ROSTER).entries()) {
     practiceFighters[side].add(new Option(profile.name,id));
     const entry=document.createElement("label");
@@ -691,6 +699,32 @@ function drawHeldWeapon(atlas, weapon, hold, dx, dy, opacity) {
   tile(atlas,weapon.frame,0,0,weapon.scale,opacity,weapon.origin);
   ctx.restore();
 }
+const assistOutlines = new WeakMap();
+function drawAssistOutline(atlas, frame, dx, dy, opacity) {
+  const [sx,sy,w,h,left,top] = atlas.cells[frame];
+  let frames = assistOutlines.get(atlas);
+  if (!frames) {
+    frames = new Map();
+    assistOutlines.set(atlas,frames);
+  }
+  let outline = frames.get(frame);
+  if (!outline) {
+    outline = document.createElement("canvas");
+    outline.width = w+4;
+    outline.height = h+4;
+    const mask = outline.getContext("2d");
+    for (const [x,y] of [[0,2],[2,0],[4,2],[2,4]]) {
+      mask.drawImage(atlas.image,sx,sy,w,h,x,y,w,h);
+    }
+    mask.globalCompositeOperation = "source-in";
+    mask.fillStyle = "#ffdc48";
+    mask.fillRect(0,0,outline.width,outline.height);
+    frames.set(frame,outline);
+  }
+  ctx.globalAlpha = opacity;
+  ctx.drawImage(outline,left-ASSETS.anchor[0]+dx-2,top-ASSETS.anchor[1]+dy-2);
+  ctx.globalAlpha = 1;
+}
 function drawFighter(f, interpolation) {
   const a=f.data;
   const x=f.prevX+(f.x-f.prevX)*interpolation;
@@ -710,10 +744,11 @@ function drawFighter(f, interpolation) {
   }
   const pose=bodyPose(f);
   const [dx,dy]=a.offsets[pose.frame];
-  const alpha=f.invul>0 && !f.reaction && Math.floor(f.now/55)%2 ? .65 : 1;
-  const mirrorMatch=f.i===1 && game.fighters[0].data.id===a.id;
+  const alpha=f.assistOwner ? clamp(f.left/300,0,1) : f.invul>0 && !f.reaction && Math.floor(f.now/55)%2 ? .65 : 1;
+  const mirrorMatch=!f.assistOwner && f.i===1 && game.fighters[0].data.id===a.id;
   const hold=powered && a.weapon?.holds[pose.frame];
   if (mirrorMatch) {ctx.shadowColor="#71e6d7"; ctx.shadowBlur=10;}
+  if (f.assistOwner) drawAssistOutline(a.body,pose.frame,dx,dy,alpha);
   if (hold && !hold.front) drawHeldWeapon(a.fx,a.weapon,hold,dx,dy,alpha);
   tile(a.body,pose.frame,dx,dy,1,alpha);
   if (hold?.front) drawHeldWeapon(a.fx,a.weapon,hold,dx,dy,alpha);
@@ -728,20 +763,25 @@ function drawFighter(f, interpolation) {
       ctx.fill();
     }
   }
-  const flight=a.registration[f.action?.name];
+  const action=f.action;
+  const flight=a.registration[action?.pose] ?? a.registration[action?.name];
+  const attackArt=action?.art;
+  const sourceFlight=attackArt?.registration[action.name];
   const kickFlame = flight?.legFlames?.[pose.frame];
   if (kickFlame) {
     const [x,y,scale,angle] = kickFlame;
     ctx.save();
     ctx.translate(dx+x,dy+y);
     ctx.rotate(angle);
-    effect(a,"kick-flame",f.action.time,0,0,scale);
+    effect(attackArt,"kick-flame",action.time,0,0,scale);
     ctx.restore();
   }
-  if (flight?.charge && !f.action.fired) {
-    const charge=clamp(f.action.time/f.action.at,0,1);
-    const [x,y]=flight.hands?.[Math.min(pose.index,flight.hands.length-1)] ?? flight.hand;
-    effect(a,flight.charge,f.action.time,x+dx,y+dy,.44+.30*charge);
+  if (sourceFlight?.charge && !action.fired) {
+    const charge=clamp(action.time/action.at,0,1);
+    const [x,y]=attackArt === a ?
+      sourceFlight.hands?.[Math.min(pose.index,sourceFlight.hands.length-1)] ?? sourceFlight.hand :
+      a.registration.skill.chargeHand;
+    effect(attackArt,sourceFlight.charge,action.time,x+dx,y+dy,.44+.30*charge);
   }
   ctx.restore();
 }
@@ -753,6 +793,7 @@ function draw(interpolation=1) {
   ctx.fillStyle=tone;ctx.fillRect(0,0,960,119);
   ctx.save();
   if (game.shake) ctx.translate(Math.sin(game.shake*.21)*game.shake*.017,0);
+  for (const f of game.assists) if (f) drawFighter(f,interpolation);
   for (const f of game.fighters) drawFighter(f,interpolation);
   for (const fx of game.effects) {
     ctx.save();
@@ -763,7 +804,7 @@ function draw(interpolation=1) {
   }
   for(const p of game.projectiles) {
     if (p.delay>0) continue;
-    const a=p.owner.data;
+    const a=p.art;
     const flight=a.registration[p.name];
     ctx.save();
     ctx.translate(p.x,p.y);
