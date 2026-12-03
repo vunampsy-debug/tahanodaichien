@@ -578,18 +578,16 @@ kbd {
   color: var(--cyan);
 }
 .touch-actions {
-  grid-template-areas: "jump punch" "kick block" "skill power";
+  grid-template-areas: "jump block" "punch kick" "power power";
   grid-template-columns: repeat(2, var(--touch-key));
   grid-template-rows: repeat(3, var(--touch-key));
 }
 .touch-actions [data-action="jump"] { grid-area: jump; }
 .touch-actions [data-action="block"] { grid-area: block; }
-.touch-actions [data-action="skill"] { grid-area: skill; }
 .touch-actions [data-action="punch"] { grid-area: punch; }
 .touch-actions [data-action="kick"] { grid-area: kick; }
-.touch-actions [data-action="power"] { grid-area: power; }
+.touch-actions [data-action="power"] { grid-area: power; justify-self: center; width: var(--touch-key); }
 .touch-actions :is([data-action="punch"], [data-action="kick"]) { --touch-bg: #233e58; }
-.touch-actions [data-action="skill"] { --touch-bg: #453622; --touch-border: #a07e46; color: #ffdd8b; }
 .touch-actions [data-action="power"] { --touch-bg: #302b45; }
 .touch button.charged { --touch-border: var(--gold); color: var(--gold); }
 .touch button.charged::before {

@@ -2,7 +2,7 @@
 
 Game đối kháng 2D trên trình duyệt. Chọn một trong chín nhân vật, gồm Lương Vũ Nam, Đỗ Phương Hà, Bùi Thùy Dương, Bùi Văn Đạt, Đỗ Kiều Đức An, Nguyễn Kim, Nghiêm Xuân Quang, Hồ Ngọc Bảo Khiêm và Lê Thị Vân Anh, rồi chọn sân để đấu với máy. Máy tính dùng bàn phím. Trên điện thoại, cụm bên trái dùng phím hướng hoặc joystick và cụm bên phải chứa các nút hành động. Mở **Điều khiển** để xem hướng dẫn và đổi kiểu di chuyển.
 
-Chọn **Phòng tập** để luyện combo. Đối luyện có ba chế độ đứng yên, luôn đỡ và đỡ sau đòn đầu. Dùng **T** để bật Nộ Khí, **R** để dùng Chiêu 1, giữ **Q** hoặc **W** rồi bấm **R** để dùng Chiêu 2 và giữ **E** rồi bấm **Q** để vật gần.
+Chọn **Phòng tập** để luyện combo. Đối luyện có ba chế độ đứng yên, luôn đỡ và đỡ sau đòn đầu. Dùng **R** để bật Nộ Khí khi thanh đầy, **Q + R** cho Chiêu 1 và **W + R** cho Chiêu 2. Giữ **E** rồi bấm **Q** để vật gần. Với cụm **AWSD**, dùng **D** để bật Nộ Khí, **A + D** cho Chiêu 1 và **W + D** cho Chiêu 2. Trên điện thoại, kết hợp nút **Nộ Khí** với **Đấm** hoặc **Đá** để ra chiêu tương ứng.
 
 ## Chạy trên máy
 

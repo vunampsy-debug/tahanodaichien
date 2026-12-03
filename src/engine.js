@@ -78,11 +78,22 @@ const movePriority = { throw:1, punch:2, kick:3, skill:4, blast:4 };
 const edge = (pad, action) => pad.tap.has(action);
 const attackHeld = pad => pad.attackHeld ?? pad.held;
 const pressed = (pad, action) => edge(pad, action) || attackHeld(pad).has(action);
-const hasAttackInput = pad => edge(pad,"punch") || edge(pad,"kick") || edge(pad,"skill");
+const hasAttackInput = pad => edge(pad,"punch") || edge(pad,"kick") || edge(pad,"power");
 const normalFamily = name => name?.startsWith("punch") ? "punch" : name?.startsWith("kick") ? "kick" : "";
 const hitReaction = reaction => ["hurt-light","hurt-heavy","stun"].includes(reaction?.type);
 const LINK_WINDOW = 100;
 const CHORD_WINDOW = 100;
+function rageChord(pad, bufferedPower = false) {
+  if (pressed(pad,"power") || bufferedPower) {
+    if (edge(pad,"kick")) return "blast";
+    if (edge(pad,"punch")) return "skill";
+  }
+  if (edge(pad,"power")) {
+    if (pressed(pad,"kick")) return "blast";
+    if (pressed(pad,"punch")) return "skill";
+  }
+  return null;
+}
 const NORMAL_LINK_STUN = 333;
 const MAX_NORMAL_CANCELS = 2;
 const COMBO_ADVANCE = 305;
@@ -150,7 +161,7 @@ class Duel {
       data, i, x, y: 0, prevX:x, prevY:0, vy:0, vx:0, dir,
       hp: this.maxHp, maxHp: this.maxHp, rage: 0, guard: 0, guardAt: -500,
       block: false, crouch: false, dash: 0, action: null, reaction: null, enraged: false, invul: 0,
-      balance:false, spirits:null,
+      balance:false, spirits:null, powerAt:null,
       anim: "idle", animTime: 0, landedAt: -Infinity, now: 0, combo: 0, comboDamage: 0, comboMoves: [],
       pending: blankPad(),
     };
@@ -196,6 +207,7 @@ class Duel {
   }
   formPose(f, name, en = f.enraged) { return en ? f.data.forms[name] ?? name : name; }
   start(f, input) {
+    f.powerAt = null;
     const actor = ROSTER[f.data.id];
     const copied = input==="skill" && actor.copyBlast;
     const art = copied ? this.fighters[1-f.i].data : f.data;
@@ -258,7 +270,7 @@ class Duel {
       return true;
     }
     if (input === "skill" && (profile.punchPassive || profile.rageNormalMultiplier)) {
-      if (f.i === 0) this.notify("ĐẤM HOẶC ĐÁ + KỸ NĂNG",f);
+      if (f.i === 0) this.notify(`${profile.skill} · NỘI TẠI`,f);
       return false;
     }
     const normal = normalFamily(input);
@@ -281,23 +293,25 @@ class Duel {
     const a = f.action;
     const family = normalFamily(a.name);
     if (!family || f.y > .1) return false;
-    const special = edge(pad,"skill");
+    const special = rageChord(pad) ?? (edge(pad,"power") ? (family === "punch" ? "skill" : "blast") : null);
     // Two buttons need not land on the exact same simulation tick.
     if (special && !a.fired && !a.comboDepth && a.time <= CHORD_WINDOW) {
-      return this.beginAttack(f,"blast",pad,true);
+      return this.beginAttack(f,special,pad,true) && f.action !== a;
     }
     const next = family === "punch" ? "kick" : "punch";
     if (a.time >= a.at - LINK_WINDOW && (special || edge(pad,next))) {
-      a.link = {move:special ? "blast" : next, at:a.time, held:new Set(attackHeld(pad))};
+      a.link = {move:special ?? next, at:a.time, held:new Set(attackHeld(pad))};
     }
     const link = a.link;
     if (!link || a.hitAt === undefined || a.time - link.at > LINK_WINDOW ||
         a.time - a.hitAt > LINK_WINDOW || !hitReaction(other.reaction) || other.reaction.source !== f.i) return false;
     a.link = null;
-    if (link.move !== "blast" && (a.projectile || a.comboDepth >= MAX_NORMAL_CANCELS)) return false;
+    const normal = normalFamily(link.move);
+    if (normal && (a.projectile || a.comboDepth >= MAX_NORMAL_CANCELS)) return false;
     if (!this.beginAttack(f,link.move,{held:link.held},true)) return false;
+    if (f.action === a) return false;
     f.action.comboDepth = a.comboDepth + 1;
-    if (normalFamily(link.move)) f.vx = f.action.facing * COMBO_ADVANCE;
+    if (normal) f.vx = f.action.facing * COMBO_ADVANCE;
     return true;
   }
   play(f, anim, reset = false) {
@@ -313,6 +327,7 @@ class Duel {
   }
   react(f, type, direction, push, rageArt = f.enraged) {
     f.action = null;
+    f.powerAt = null;
     f.block = false;
     f.crouch = false;
     f.dash = 0;
@@ -509,6 +524,7 @@ class Duel {
     const grounded = f.y <= .1;
     f.crouch = grounded && pad.held.has("crouch");
     f.block = grounded && pad.held.has("block");
+    if (!grounded || f.block) f.powerAt = null;
     if (f.block && edge(pad, "block")) f.guardAt = f.now;
     if (grounded && edge(pad,"punch") && pressed(pad,"block")) {
       f.block = false;
@@ -520,13 +536,21 @@ class Duel {
       this.play(f, this.formPose(f, f.crouch ? "block-low" : "block-high"));
       return;
     }
-    if (edge(pad, "power") && !f.enraged && grounded && f.rage >= RULES.rageMax) {
-      this.start(f, "transform");
+    const powerAge = f.powerAt === null ? Infinity : f.now - f.powerAt;
+    const special = rageChord(pad,powerAge <= CHORD_WINDOW);
+    if (special) {
+      f.powerAt = null;
+      this.beginAttack(f,special,pad,grounded);
       return;
     }
-    if (edge(pad,"skill") && (pressed(pad,"punch") || pressed(pad,"kick"))) {
-      this.beginAttack(f,"blast",pad,grounded);
-      return;
+    // A lone Nộ input waits briefly so it can also be the first button of a chord.
+    if (grounded && edge(pad,"power")) f.powerAt = f.now;
+    else if (f.powerAt !== null && powerAge >= CHORD_WINDOW) {
+      f.powerAt = null;
+      if (!f.enraged && f.rage >= RULES.rageMax) {
+        this.start(f,"transform");
+        return;
+      }
     }
     for (const input of ["throw", "blast", "skill", "kick", "punch"]) {
       if (!edge(pad, input)) continue;

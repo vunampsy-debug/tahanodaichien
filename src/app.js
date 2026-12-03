@@ -16,6 +16,7 @@ const keyboardLayout = byId("keyboard-layout");
 const keyHints = document.querySelectorAll("kbd[data-key]");
 const pageHome = byId("page-home");
 const touchButtons = [...touch.querySelectorAll("button[data-action]")];
+const powerButton = touch.querySelector('[data-action="power"]');
 const heldInputs = new Map();
 const touchPointers = new Map();
 const touchModeKey = "tahano.touch-movement";
@@ -26,11 +27,11 @@ const pad = blankPad();
 const directions = new Map();
 const commonKeys = {
   ArrowLeft:"left", ArrowRight:"right", ArrowUp:"high", ArrowDown:"crouch",
-  Space:"jump", KeyT:"power",
+  Space:"jump",
 };
 const combatKeys = {
-  qwer:{punch:"Q", kick:"W", block:"E", skill:"R"},
-  awsd:{punch:"A", kick:"W", block:"S", skill:"D"},
+  qwer:{punch:"Q", kick:"W", block:"E", power:"R"},
+  awsd:{punch:"A", kick:"W", block:"S", power:"D"},
 };
 let inputs;
 const hud = [0, 1].map(i => Object.fromEntries(
@@ -268,7 +269,10 @@ function clearPad() {
   pad.held.clear();
   pad.tap.clear();
   pad.dash = 0;
-  if (game) game.fighters[0].pending = blankPad();
+  if (game) {
+    game.fighters[0].pending = blankPad();
+    game.fighters[0].powerAt = null;
+  }
   directions.clear();
   resetStick();
   for (const pointer of captured) {
@@ -389,14 +393,14 @@ function start() {
   byId("key-punch").textContent=player.punchPassive ? "Đấm / Đánh bóng khi Nộ Khí" : "Đấm";
   labelButton(touch.querySelector('[data-action="punch"]'),byId("key-punch").textContent);
   byId("guide-specials").hidden=hasPassive;
+  byId("guide-skill-cost").textContent=player.balance ? `${player.balance.cost} Nộ mỗi đòn` : `${MOVES.skill.cost} Nộ`;
   byId("guide-pickle").hidden=!player.punchPassive;
   byId("guide-kim").hidden=!player.rageNormalMultiplier;
   byId("key-skill").textContent=player.skill;
   byId("key-skill").parentElement.hidden=hasPassive;
   byId("key-blast").textContent=player.blast;
-  const skillButton=touch.querySelector('[data-action="skill"]');
-  const note=`Đấm hoặc Đá + Kỹ năng để dùng ${player.blast}`;
-  labelButton(skillButton,hasPassive ? `Kỹ năng · ${note}` : `Kỹ năng · ${player.skill} · ${note}`);
+  const skillHint=hasPassive ? "" : ` · Đấm + Nộ Khí để dùng ${player.skill}`;
+  labelButton(powerButton,`Nộ Khí${skillHint} · Đá + Nộ Khí để dùng ${player.blast}`);
   practiceTools.hidden=!practiceMatch;
   byId("practice-results").hidden=!practiceMatch;
   byId("battle-practice").hidden=!practiceMatch;
@@ -879,12 +883,11 @@ function updateHUD() {
   }
   const player=game.fighters[0];
   const profile=ROSTER[player.data.id];
-  const blastInput=profile.punchPassive || profile.rageNormalMultiplier || pad.held.has("punch") || pad.held.has("kick");
-  const cost=blastInput ? MOVES.blast.cost : profile.balance?.cost ?? MOVES.skill.cost;
-  for (const [action,enabled] of [
-    ["power", !player.enraged && player.rage >= RULES.rageMax],
-    ["skill", player.enraged && player.rage >= cost]
-  ]) touch.querySelector(`button[data-action="${action}"]`).classList.toggle("charged",enabled);
+  const hasPassive=profile.punchPassive || profile.rageNormalMultiplier;
+  const skillReady=!hasPassive && (player.balance || player.rage >= (profile.balance?.cost ?? MOVES.skill.cost));
+  const blastReady=player.rage >= MOVES.blast.cost;
+  const available=pad.held.has("kick") ? blastReady : skillReady || (!pad.held.has("punch") && blastReady);
+  powerButton.classList.toggle("charged",player.enraged ? available : player.rage >= RULES.rageMax);
   byId("timer").textContent=game.roundMs?String(Math.ceil(game.timer/1000)):"∞";
   byId("round").textContent=game.training ? "Tập" : "Hiệp "+game.round;
   if (game.training) {
