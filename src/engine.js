@@ -629,7 +629,7 @@ class Duel {
     const displacement = f.x - f.prevX;
     const distance = Math.abs(displacement);
     const previous = f.animTime;
-    const stride = kind === "run" ? 142 : 115;
+    const stride = kind === "run" ? 142 : f.data.gait?.walkStride ?? 115;
     const direction = f.data.gait?.reverseOnRetreat && displacement * f.dir < 0 ? -1 : 1;
     const period = clip.milliseconds;
     const advance = distance * period / stride;
