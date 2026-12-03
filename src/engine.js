@@ -626,13 +626,17 @@ class Duel {
     const kind = motionKind(f);
     if (kind !== "walk" && kind !== "run") return;
     const clip = f.data.clips[f.anim];
-    const distance = Math.abs(f.x - f.prevX);
+    const displacement = f.x - f.prevX;
+    const distance = Math.abs(displacement);
     const previous = f.animTime;
     const stride = kind === "run" ? 142 : 115;
-    f.animTime = (previous + distance * clip.milliseconds / stride) % clip.milliseconds;
+    const direction = f.data.gait?.reverseOnRetreat && displacement * f.dir < 0 ? -1 : 1;
+    const period = clip.milliseconds;
+    const advance = distance * period / stride;
+    f.animTime = ((previous + direction * advance) % period + period) % period;
     if (distance > 1.5 && kind === "run" && clip.events.some(event => {
-      const at = event.at_ms;
-      return f.animTime >= previous ? previous <= at && at < f.animTime : at >= previous || at < f.animTime;
+      const untilContact = (direction * (event.at_ms - previous) + period) % period;
+      return untilContact < advance;
     })) this.dust(f, 4);
   }
   dust(f, count) {
