@@ -289,6 +289,11 @@ function press(action) {
   if (pad.held.has(action)) return;
   pad.held.add(action);
   pad.tap.add(action);
+  if (action === "power" || action === "high" || action === "crouch") {
+    // Capture overlapping presses before either input can be released between ticks.
+    const special = rageChord(pad);
+    if (special) pad.tap.add("rage-"+special);
+  }
   if (action !== "left" && action !== "right") return;
   const now = performance.now();
   if (now - (directions.get(action) ?? -999) <= 255) pad.dash = action === "left" ? -1 : 1;
@@ -409,8 +414,8 @@ function start() {
   byId("key-skill").textContent=player.skill;
   byId("key-skill").parentElement.hidden=hasPassive;
   byId("key-blast").textContent=player.blast;
-  const skillHint=hasPassive ? "" : ` · Đấm + Nộ Khí để dùng ${player.skill}`;
-  labelButton(powerButton,`Nộ Khí${skillHint} · Đá + Nộ Khí để dùng ${player.blast}`);
+  const skillHint=hasPassive ? "" : ` · Lên + Nộ Khí để dùng ${player.skill}`;
+  labelButton(powerButton,`Nộ Khí${skillHint} · Xuống + Nộ Khí để dùng ${player.blast}`);
   practiceTools.hidden=!practiceMatch;
   byId("practice-results").hidden=!practiceMatch;
   byId("battle-practice").hidden=!practiceMatch;
@@ -898,7 +903,7 @@ function updateHUD() {
   const hasPassive=hasRagePassive(profile);
   const skillReady=!hasPassive && (player.balance || player.rage >= (profile.balance?.cost ?? MOVES.skill.cost));
   const blastReady=player.rage >= MOVES.blast.cost;
-  const available=pad.held.has("kick") ? blastReady : skillReady || (!pad.held.has("punch") && blastReady);
+  const available=pad.held.has("crouch") ? blastReady : skillReady || (!pad.held.has("high") && blastReady);
   powerButton.classList.toggle("charged",player.enraged ? available : player.rage >= RULES.rageMax);
   byId("timer").textContent=game.roundMs?String(Math.ceil(game.timer/1000)):"∞";
   byId("round").textContent=game.training ? "Tập" : "Hiệp "+game.round;

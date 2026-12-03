@@ -87,19 +87,22 @@ const movePriority = { throw:1, punch:2, kick:3, skill:4, blast:4 };
 const edge = (pad, action) => pad.tap.has(action);
 const attackHeld = pad => pad.attackHeld ?? pad.held;
 const pressed = (pad, action) => edge(pad, action) || attackHeld(pad).has(action);
-const hasAttackInput = pad => edge(pad,"punch") || edge(pad,"kick") || edge(pad,"power");
+const hasAttackInput = pad => edge(pad,"punch") || edge(pad,"kick") || edge(pad,"power") ||
+  edge(pad,"high") || edge(pad,"crouch");
 const normalFamily = name => name?.startsWith("punch") ? "punch" : name?.startsWith("kick") ? "kick" : "";
 const hitReaction = reaction => ["hurt-light","hurt-heavy","stun"].includes(reaction?.type);
 const LINK_WINDOW = 100;
 const CHORD_WINDOW = 100;
 function rageChord(pad, bufferedPower = false) {
+  if (edge(pad,"rage-blast")) return "blast";
+  if (edge(pad,"rage-skill")) return "skill";
   if (pressed(pad,"power") || bufferedPower) {
-    if (edge(pad,"kick")) return "blast";
-    if (edge(pad,"punch")) return "skill";
+    if (edge(pad,"crouch")) return "blast";
+    if (edge(pad,"high")) return "skill";
   }
   if (edge(pad,"power")) {
-    if (pressed(pad,"kick")) return "blast";
-    if (pressed(pad,"punch")) return "skill";
+    if (pressed(pad,"crouch")) return "blast";
+    if (pressed(pad,"high")) return "skill";
   }
   return null;
 }
@@ -293,7 +296,7 @@ class Duel {
       return false;
     }
     if (!grounded && (input === "throw" || cost)) return false;
-    f.crouch = low && !ranged;
+    f.crouch = low && !ranged && !cost;
     this.start(f,name);
     if (cost) this.spendRage(f,cost);
     return true;
@@ -302,8 +305,7 @@ class Duel {
     const a = f.action;
     const family = normalFamily(a.name);
     if (!family || f.y > .1) return false;
-    const special = rageChord(pad) ?? (edge(pad,"power") ? (family === "punch" ? "skill" : "blast") : null);
-    // Two buttons need not land on the exact same simulation tick.
+    const special = rageChord(pad);
     if (special && !a.fired && !a.comboDepth && a.time <= CHORD_WINDOW) {
       return this.beginAttack(f,special,pad,true) && f.action !== a;
     }
