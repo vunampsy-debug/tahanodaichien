@@ -263,7 +263,7 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
 .face-options label {
   position: relative;
   display: block;
-  width: clamp(58px, 7vw, 74px);
+  width: clamp(58px, calc((100% - 48px) / 7), 74px);
   aspect-ratio: 1;
   border: 2px solid #52788e;
   background: radial-gradient(ellipse at 50% 68%, #315e78, #122b42 83%);

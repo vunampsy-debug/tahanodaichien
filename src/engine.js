@@ -46,6 +46,19 @@ const ROSTER = {
     specials:{blast:{missingHpFraction:.20, push:1300, reaction:"knockdown", melee:true,
       range:175, band:[38,110], jump:485, lunge:480}},
     sounds:{blast:"swing-heavy"} },
+  quang: { name:"Nghiêm Xuân Quang", speed:220, skill:"Chiến lược số 1", blast:"Chiến lược số 4",
+    hurtbox:{standing:210,crouch:124}, damage:{punch:14,kick:24},
+    specials:{
+      skill:{melee:true, description:"Thủ đinh tấn, đấm liên hoàn", hits:[
+        {damage:10, range:157, band:[109,153], push:36, reaction:"hurt-light", sound:"swing-light"},
+        {damage:10, range:163, band:[109,153], push:45, reaction:"hurt-light", sound:"swing-light"},
+        {damage:20, maxHpFraction:.10, range:172, band:[109,153], push:195, reaction:"hurt-heavy", sound:"swing-heavy"},
+      ]},
+      blast:{melee:true, description:"Đạp trước đẩy lùi xa rồi dịch chuyển áp sát, đạp ngang đánh ngã", hits:[
+        {damage:20, range:177, band:[53,148], push:1180, reaction:"hurt-heavy", sound:"swing-heavy"},
+        {damage:30, maxHpFraction:.15, range:175, band:[74,147], push:1000, reaction:"knockdown", sound:"swing-heavy"},
+      ]},
+    } },
 };
 const REACTION_TIME = { "hurt-light": 200, "hurt-heavy": 250, stun: 900, knockdown: 1000, "air-fall": 2000, getup: 450, parry: 230 };
 const CPU = { easy: [335, 245, .20, .35], normal: [190, 160, .43, .62],
@@ -173,6 +186,12 @@ class Duel {
     const animationAt = move?.at ?? event?.at_ms ?? 0;
     const at = special?.charge ?? animationAt;
     const visibleFrames = clip.durations[event?.position ?? 0];
+    const sequence = special?.hits && {
+      hits:clip.events.filter(e=>e.name==="hit").map((e,index)=>({...special.hits[index], at:e.at_ms})),
+      followAt:clip.events.find(e=>e.name==="follow-step")?.at_ms,
+      next:0,
+      landed:false,
+    };
     let projectile = profile.projectiles?.[name];
     if (f.enraged && name === "punch" && profile.punchPassive) {
       const passive = profile.punchPassive;
@@ -184,7 +203,7 @@ class Duel {
       at, animationAt, activeUntil: (clip.events.find(e=>e.name==="active_end")?.at_ms ?? animationAt + visibleFrames) + at - animationAt,
       duration: (move?.duration ?? clip.milliseconds) + at - animationAt,
       facing: f.dir, enraged: f.enraged, contactFrame:clip.frames[event?.position ?? 0],
-      projectile, melee: special?.melee, comboDepth: 0,
+      projectile, melee: special?.melee, sequence, comboDepth: 0,
     };
     this.play(f, pose, true);
     if (special?.jump) {
@@ -268,13 +287,14 @@ class Duel {
   }
   strike(attacker, defender, name, direction, zone="body", enragedHit=attacker.enraged, contact=null) {
     const shot = contact?.shot;
+    const step = contact?.step;
     const lightShot = contact?.light;
     const m = lightShot ? NOTE_IMPACT : MOVES[name];
     if (!defender.hp || defender.invul > 0 || ["knockdown", "air-fall"].includes(defender.reaction?.type)) return;
     const profile = ROSTER[attacker.data.id];
     const special = profile.specials?.[name];
-    const bonus = shot ?? special;
-    const directDamage = (shot?.damage ?? baseDamage(profile, name))
+    const bonus = step ?? shot ?? special;
+    const directDamage = (step?.damage ?? shot?.damage ?? baseDamage(profile, name))
       + defender.maxHp * (bonus?.maxHpFraction ?? 0)
       + (defender.maxHp - defender.hp) * (bonus?.missingHpFraction ?? 0);
     const fixed = bonus || profile.fixedSpecialDamage && m.cost > 0;
@@ -343,8 +363,8 @@ class Duel {
       (name === "throw" || m.reaction === "air-fall" || defender.y > 12 || route === "lift" || route === "slam");
     const stuns = forcedStun || (!lightShot && (attacker.combo+1)%5 === 0);
     const type = launched ? "air-fall" : !defender.hp || route === "push" ? "knockdown" :
-      special?.reaction ?? (stuns ? "stun" : m.reaction);
-    this.react(defender, type, direction, (special?.push ?? m.push) + (route === "push" || signature === "KKP" ? 108 : 0));
+      step?.reaction ?? special?.reaction ?? (stuns ? "stun" : m.reaction);
+    this.react(defender, type, direction, (step?.push ?? special?.push ?? m.push) + (route === "push" || signature === "KKP" ? 108 : 0));
     defender.reaction.source = attacker.i;
     if (family && attacker.y <= .1 && defender.y <= .1 && ["hurt-light","hurt-heavy"].includes(type)) {
       defender.reaction.left = defender.reaction.duration = NORMAL_LINK_STUN;
@@ -413,7 +433,9 @@ class Duel {
       }
       if (this.linkAttack(f,other,pad)) return;
       f.vx *= Math.exp(-dt / (a.melee ? 290 : 70));
-      if (!a.fired && a.time >= a.at) {
+      if (a.sequence) {
+        this.advanceSequence(f, other, a, intents);
+      } else if (!a.fired && a.time >= a.at) {
         a.fired = true;
         if (a.name === "transform") {
           f.enraged = true;
@@ -423,7 +445,7 @@ class Duel {
           this.emitMove(f, a);
         }
       }
-      if (a.fired && a.name !== "transform" && (a.name !== "blast" || a.melee) && !a.projectile &&
+      if (!a.sequence && a.fired && a.name !== "transform" && (a.name !== "blast" || a.melee) && !a.projectile &&
           !a.connected && a.time <= a.activeUntil) intents.push({ f, other, a });
       if (a.time >= a.duration) f.action = null;
       return;
@@ -553,23 +575,48 @@ class Duel {
                               speed:projectile.speed, light:projectile.light, hitstop:projectile.hitstop });
     });
   }
-  contactFor({ f, other, a }) {
+  advanceSequence(f, other, a, intents) {
+    const sequence = a.sequence;
+    const step = sequence.hits[sequence.next];
+    if (!step) return;
+    if (sequence.next > 0 && sequence.followAt !== undefined) {
+      if (!sequence.landed || !other.hp) return;
+      if (a.time >= sequence.followAt) {
+        const gap = 84;
+        const inside = a.facing > 0 ? other.x >= RULES.left + gap : other.x <= RULES.right - gap;
+        if (!inside) a.facing *= -1;
+        f.dir = a.facing;
+        this.dust(f, 7);
+        f.x = f.prevX = clamp(other.x - a.facing * gap, RULES.left, RULES.right);
+        f.vx = 0;
+        this.dust(f, 7);
+        this.cue("dash", f);
+        sequence.followAt = undefined;
+      }
+    }
+    if (a.time < step.at) return;
+    a.fired = true;
+    sequence.next++;
+    this.cue(step.sound, f);
+    intents.push({f, other, a, step});
+  }
+  contactFor({ f, other, a, step }) {
     const {name, facing} = a;
     const m = MOVES[name];
     const special = ROSTER[f.data.id].specials?.[name];
     if (!other.hp || other.invul > 0 || ["knockdown","air-fall"].includes(other.reaction?.type)) return null;
     const along = (other.x-f.x)*facing;
-    if (along < 0 || along > (special?.range ?? m.range)) return null;
+    if (along < 0 || along > (step?.range ?? special?.range ?? m.range)) return null;
     if (name === "throw" && (other.y > 12 || f.y > 12 || other.crouch || other.reaction)) return null;
     const top = hurtHeight(other);
-    const handHeight = name === "skill" ? -f.data.registration.skill.hand[1] : null;
-    const [lo,hi] = handHeight ? [handHeight-38, handHeight+24] : special?.band ?? m.band ?? [62,154];
+    const handHeight = !step && name === "skill" ? -f.data.registration.skill.hand[1] : null;
+    const [lo,hi] = handHeight ? [handHeight-38, handHeight+24] : step?.band ?? special?.band ?? m.band ?? [62,154];
     const bottom = Math.max(f.y+lo,other.y+7);
     const ceiling = Math.min(f.y+hi,other.y+top);
     if (bottom > ceiling) return null;
     const center = (bottom+ceiling)/2 - other.y;
-    const zone = name==="throw" || name==="skill" ? "body" : center > top*.70 ? "head" : center < top*.36 ? "leg" : "body";
-    return { f, other, a, zone, x:other.x-facing*29, y:RULES.ground-other.y-center };
+    const zone = step || name==="throw" || name==="skill" ? "body" : center > top*.70 ? "head" : center < top*.36 ? "leg" : "body";
+    return { f, other, a, step, zone, x:other.x-facing*29, y:RULES.ground-other.y-center };
   }
   resolveIntents(intents) {
     const hits = intents.map(intent => this.contactFor(intent)).filter(Boolean);
@@ -578,8 +625,11 @@ class Duel {
       if (hits.some(other => priority(other) > priority(hit))) continue;
       const {f, other, a, zone} = hit;
       a.connected = true;
-      if (this.strike(f,other,a.name,a.facing,zone,a.enraged,hit)) a.hitAt = a.time;
-      this.hitstop = Math.max(this.hitstop, a.name === "skill" ? 116 : a.name.startsWith("kick") ? 83 : 66);
+      if (this.strike(f,other,a.name,a.facing,zone,a.enraged,hit)) {
+        a.hitAt = a.time;
+        if (a.sequence) a.sequence.landed = true;
+      }
+      this.hitstop = Math.max(this.hitstop, hit.step ? 58 : a.name === "skill" ? 116 : a.name.startsWith("kick") ? 83 : 66);
     }
   }
   updateProjectiles(dt) {
@@ -714,7 +764,7 @@ class Duel {
     const [opponent, f] = this.fighters;
     const profile = ROSTER[f.data.id];
     const rangedPunch = profile.punchPassive;
-    const meleeBlast = profile.specials?.blast?.melee;
+    const blast = profile.specials?.blast;
     const pad = blankPad();
     const gap = Math.abs(f.x - opponent.x);
     if (this.phase !== "fight") return pad;
@@ -742,11 +792,13 @@ class Duel {
       pad.held.add("block");
       if (this.cpuCrouch) pad.held.add("crouch");
       pad.tap.add("block");
-    } else if (f.enraged && f.rage >= MOVES.blast.cost && (meleeBlast ? gap >= 74 && gap < 230 : gap >= 155 && gap < 420)) {
+    } else if (f.enraged && f.rage >= MOVES.blast.cost &&
+        (blast?.melee ? gap >= 74 && gap < (blast.hits?.[0].range ?? 230) : gap >= 155 && gap < 420)) {
       pad.tap.add("blast");
     } else if (f.enraged && rangedPunch && gap >= 126 && gap < 435) {
       pad.tap.add("punch");
-    } else if (f.enraged && !rangedPunch && !profile.rageNormalMultiplier && f.rage >= MOVES.skill.cost && gap < 166) {
+    } else if (f.enraged && !rangedPunch && !profile.rageNormalMultiplier && f.rage >= MOVES.skill.cost &&
+        gap < (profile.specials?.skill?.hits?.[0].range ?? 166)) {
       pad.tap.add("skill");
     } else if (f.rage >= RULES.rageMax && !f.enraged) pad.tap.add("power");
     else if (gap <= 89 && opponent.block && !opponent.crouch && this.random() < attack) pad.tap.add("throw");

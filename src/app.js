@@ -155,6 +155,12 @@ function showFighter(side) {
     const shots=profile.projectiles?.[action]?.shots;
     const name=profile[action];
     const move=profile.specials?.[action];
+    if (move?.hits) {
+      const damage=move.hits.map(hit=>hit.damage).join("/");
+      const bonuses=move.hits.flatMap((hit,index)=>hit.maxHpFraction ?
+        [`đòn ${index+1} thêm ${percent(hit.maxHpFraction)}`] : []);
+      return [`${name} · ${move.description}`,`${damage} sát thương`,...bonuses].join(" · ");
+    }
     if (move) {
       const damage=move.missingHpFraction ? percent(move.missingHpFraction,"máu đã mất") : percent(move.maxHpFraction);
       const time=ms=>(ms/1000).toLocaleString("vi-VN");
