@@ -169,7 +169,12 @@ function showFighter(side) {
   title.textContent=profile.name;
   const stats=document.createElement("dl");
   const percent=(fraction,health="máu tối đa")=>`${(fraction*100).toLocaleString("vi-VN")}% ${health}`;
+  const time=ms=>(ms/1000).toLocaleString("vi-VN");
   function special(action) {
+    if (profile.teleport && action==="skill") {
+      const {vanish,duration,boost}=profile.teleport;
+      return `${profile.skill} · Biến mất ${time(vanish)} giây, xuất hiện ở một vị trí ngẫu nhiên sau lưng đối thủ và tăng ${Math.round(boost*100)}% tốc độ đánh, di chuyển trong ${time(duration)} giây`;
+    }
     if (profile.balance && action==="skill") {
       const {cost,damage,speed,leech}=profile.balance;
       return `${profile.skill} · Bật/tắt khi Nộ · ${cost} Nộ mỗi đòn · +${percent(damage,"sát thương")}, +${percent(speed,"tốc độ đánh")}, ${percent(leech,"hút máu")}`;
@@ -196,9 +201,9 @@ function showFighter(side) {
     }
     if (move) {
       const damage=move.missingHpFraction ? percent(move.missingHpFraction,"máu đã mất") : percent(move.maxHpFraction);
-      const time=ms=>(ms/1000).toLocaleString("vi-VN");
       const notes=[
         move.charge && `Tụ lực ${time(move.charge)} giây`,
+        action==="blast" && profile.teleport && `+${percent(profile.teleport.comboDamage,"sát thương")} nếu kích hoạt trong ${time(profile.teleport.comboWindow)} giây sau khi xuất hiện`,
         move.stun && `Choáng ${time(move.stun)} giây`,
         move.reaction==="knockdown" && (move.melee ? "Nhảy đá, đánh bật ngã và đẩy lùi rất xa" : "Gây bất tỉnh"),
         move.push && !move.melee && (action==="blast" ? "Đẩy lùi xa hơn" : "Đẩy lùi"),
@@ -810,6 +815,7 @@ function drawAssistOutline(atlas, frame, dx, dy, opacity) {
   ctx.globalAlpha = 1;
 }
 function drawFighter(f, interpolation) {
+  if (game.phase==="fight" && vanished(f)) return;
   const a=f.data;
   const x=f.prevX+(f.x-f.prevX)*interpolation;
   const height=f.prevY+(f.y-f.prevY)*interpolation;
@@ -865,7 +871,7 @@ function drawFighter(f, interpolation) {
   if (sourceFlight?.charge && !action.fired) {
     const charge=clamp(action.time/action.at,0,1);
     const [x,y]=attackArt === a ?
-      sourceFlight.hands?.[Math.min(pose.index,sourceFlight.hands.length-1)] ?? sourceFlight.hand :
+      sourceFlight.chargeHand ?? sourceFlight.hands?.[Math.min(pose.index,sourceFlight.hands.length-1)] ?? sourceFlight.hand :
       a.registration.skill.chargeHand;
     effect(attackArt,sourceFlight.charge,action.time,x+dx,y+dy,.44+.30*charge);
   }
