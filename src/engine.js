@@ -75,13 +75,24 @@ const ROSTER = {
     projectiles:{blast:{speed:740,lifetime:1300,light:true,sound:"blast-an",shots:[
       {damage:30,weaken:{duration:3000,movement:.30,attack:.20,damage:.10}},
     ]}} },
+  go: { name:"Thầy Gộ", system:"anime", speed:220, skill:"Màn Trọng Lực", blast:"Hố Đen Tím",
+    hurtbox:{standing:212,crouch:123}, damage:{punch:14,kick:24},
+    rageWard:{full:.10,empty:.90},
+    projectiles:{blast:{speed:460,lifetime:1850,hitRadius:63,sound:"blast-an",shots:[
+      {damage:10,missingHpFraction:.50},
+    ]}} },
 };
 const REACTION_TIME = { "hurt-light": 200, "hurt-heavy": 250, stun: 900, knockdown: 1000, "air-fall": 2000, getup: 450, parry: 230 };
 const CPU = { easy: [335, 245, .20, .35], normal: [190, 160, .43, .62],
   hard: [124, 108, .65, .82], nightmare: [84, 79, .75, .95] };
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
-const hasRagePassive = profile => Boolean(profile.punchPassive || profile.rageNormalMultiplier || profile.rageBoost);
+const hasRagePassive = profile => Boolean(profile.punchPassive || profile.rageNormalMultiplier || profile.rageBoost || profile.rageWard);
 const rageBoost = fighter => fighter.enraged ? ROSTER[fighter.data.id].rageBoost : null;
+function rageWardSlow(fighter) {
+  const ward = ROSTER[fighter.data.id].rageWard;
+  if (!fighter.enraged || !fighter.hp || !ward) return 0;
+  return ward.empty + (ward.full - ward.empty) * fighter.rage / RULES.rageMax;
+}
 const weakening = fighter => fighter.weakened?.until > fighter.now ? fighter.weakened : null;
 const movePriority = { throw:1, punch:2, kick:3, skill:4, blast:4 };
 const edge = (pad, action) => pad.tap.has(action);
@@ -515,7 +526,8 @@ class Duel {
     const weakened = weakening(f);
     if (f.action) {
       const a = f.action;
-      const rate = a.name === "transform" ? 1 : (1 + (a.balance?.speed ?? 0) + (boost?.attack ?? 0)) * (1 - (weakened?.attack ?? 0));
+      const rate = a.name === "transform" ? 1 : (1 + (a.balance?.speed ?? 0) + (boost?.attack ?? 0)) *
+        (1 - (weakened?.attack ?? 0)) * (1 - rageWardSlow(other));
       a.time += dt * rate;
       f.animTime = a.time < a.at ? a.time * a.animationAt / a.at : a.animationAt + a.time - a.at;
       if (this.linkAttack(f,other,pad)) return;
@@ -716,7 +728,8 @@ class Duel {
     }
     projectile.shots.forEach((shot,index) => {
       this.projectiles.push({ ...flight, shot, delay:index*(projectile.interval ?? 0),
-                              speed:projectile.speed, light:projectile.light, hitstop:projectile.hitstop });
+                              speed:projectile.speed, light:projectile.light, hitstop:projectile.hitstop,
+                              hitRadius:projectile.hitRadius });
     });
   }
   advanceSequence(f, other, a, intents) {
@@ -794,7 +807,10 @@ class Duel {
       p.x += p.dir * (p.speed ?? 565) * travelTime / 1000;
       const left = Math.min(prior,p.x), right = Math.max(prior,p.x);
       const top = RULES.ground-other.y-hurtHeight(other), bottom = RULES.ground-other.y-7;
-      if (right+12 >= other.x-30 && left-12 <= other.x+30 && p.y+16 >= top && p.y-16 <= bottom &&
+      const reachY = p.hitRadius ?? 16;
+      const verticalGap = Math.max(0,top-p.y,p.y-bottom);
+      const reachX = p.hitRadius ? Math.sqrt(Math.max(0,reachY**2-verticalGap**2)) : 12;
+      if (right+reachX >= other.x-30 && left-reachX <= other.x+30 && p.y+reachY >= top && p.y-reachY <= bottom &&
           other.invul <= 0 &&
           !["knockdown", "air-fall"].includes(other.reaction?.type) && p.left > 0) {
         p.x = clamp(other.x-p.dir*30,left,right);

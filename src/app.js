@@ -140,8 +140,22 @@ soundButton.onclick = battleSound.onclick = event => {
 function selectedFighter(side) {
   return document.querySelector(`input[name="fighter${side}"]:checked`).value;
 }
+const fighterSystems = {real:"Nhân Vật Đời Thật", anime:"Nhân Vật Anime"};
+const fighterSystem = profile => profile.system === "anime" ? "anime" : "real";
+function showFighterSystem(side) {
+  const active = fighterSystem(ROSTER[selectedFighter(side)]);
+  const roster = byId("roster"+side);
+  for (const button of roster.querySelectorAll(".roster-systems button")) {
+    button.setAttribute("aria-pressed",String(button.dataset.system === active));
+  }
+  for (const choices of byId("faces"+side).children) choices.hidden = choices.dataset.system !== active;
+  showFighter(side);
+}
 function rageBoostText({movement,attack,leech}) {
   return `+${Math.round(movement*100)}% tốc độ di chuyển, +${Math.round(attack*100)}% tốc độ đánh và ${Math.round(leech*100)}% hút máu đến khi hết Nộ.`;
+}
+function rageWardText({full,empty}) {
+  return `Làm chậm đòn đánh của đối thủ từ ${Math.round(full*100)}% khi thanh Nộ đầy đến ${Math.round(empty*100)}% ngay trước khi hết Nộ.`;
 }
 function showFighter(side) {
   const id=selectedFighter(side);
@@ -193,10 +207,11 @@ function showFighter(side) {
     }
     if (!shots) return profile.fixedSpecialDamage ? `${name} · ${profile.damage[action]} sát thương` : name;
     if (shots.length===1) {
-      const [{damage,maxHpFraction,stun,weaken}]=shots;
+      const [{damage,maxHpFraction,missingHpFraction,stun,weaken}]=shots;
       const stunText=stun ? ` · Choáng ${stun/1000} giây` : "";
       const weakenText=weaken ? ` · Giảm ${percent(weaken.movement,"tốc độ di chuyển")}, ${percent(weaken.attack,"tốc độ đánh")} và ${percent(weaken.damage,"sát thương")} của đối thủ trong ${weaken.duration/1000} giây` : "";
-      return `${name} · ${damage}${maxHpFraction ? ` + ${percent(maxHpFraction)}` : " sát thương"}${stunText}${weakenText}`;
+      const bonus=missingHpFraction ? percent(missingHpFraction,"máu đã mất của đối thủ") : maxHpFraction ? percent(maxHpFraction) : "";
+      return `${name} · ${damage}${bonus ? ` + ${bonus}` : " sát thương"}${stunText}${weakenText}`;
     }
     const bonuses=new Map();
     shots.forEach(({maxHpFraction},index)=>{
@@ -213,7 +228,8 @@ function showFighter(side) {
   }
   for (const [label, value] of [
     ["Sát thương", `Đấm ${profile.damage.punch} · Đá ${profile.damage.kick}`],
-    profile.rageBoost ? ["Nội tại", `${profile.skill} · Khi Nộ Khí, ${rageBoostText(profile.rageBoost)}`] :
+    profile.rageWard ? ["Nội tại", `${profile.skill} · ${rageWardText(profile.rageWard)}`] :
+      profile.rageBoost ? ["Nội tại", `${profile.skill} · Khi Nộ Khí, ${rageBoostText(profile.rageBoost)}`] :
       profile.rageNormalMultiplier ? ["Nội tại", `${profile.skill} · Khi Nộ Khí, đấm, đá và vật gây gấp ${profile.rageNormalMultiplier} lần sát thương`] :
       profile.punchPassive ? ["Nội tại", `${profile.skill} · Khi Nộ Khí, đấm chuyển thành đánh bóng tầm xa và tăng ${profile.punchPassive.bonus*100}% sát thương`] :
       ["Đặc biệt 1", special("skill")],
@@ -231,23 +247,53 @@ function showFighter(side) {
 }
 for (let side=0;side<2;side++) {
   const picker=byId("faces"+side);
-  picker.style.setProperty("--fighter-count",Object.keys(ROSTER).length);
-  for (const [i,[id,profile]] of Object.entries(ROSTER).entries()) {
-    practiceFighters[side].add(new Option(profile.name,id));
-    const entry=document.createElement("label");
-    const input=document.createElement("input");
-    input.type="radio"; input.name="fighter"+side; input.value=id; input.checked=i===side;
-    input.setAttribute("aria-label",profile.name);
-    input.onchange=()=>showFighter(side);
-    const face=document.createElement("img");
-    face.src=ASSETS.fighters[id].face;
-    face.alt="";
-    face.width=72; face.height=72;
-    entry.title=profile.name;
-    entry.append(input,face);
-    picker.append(entry);
+  const systems=byId("systems"+side);
+  const roster=Object.entries(ROSTER);
+  const defaultId=roster[side][0];
+  for (const [system,label] of Object.entries(fighterSystems)) {
+    const members=roster.filter(([,profile])=>fighterSystem(profile)===system);
+    const button=document.createElement("button");
+    button.type="button";
+    button.dataset.system=system;
+    button.textContent=members.length ? label : `${label} · Chưa có`;
+    button.disabled=!members.length;
+    systems.append(button);
+    if (!members.length) {
+      labelButton(button,`${label} · Chưa có nhân vật`);
+      continue;
+    }
+    const options=document.createElement("optgroup");
+    options.label=label;
+    practiceFighters[side].append(options);
+    const choices=document.createElement("div");
+    choices.className="face-options";
+    choices.dataset.system=system;
+    choices.id=`faces${side}-${system}`;
+    choices.style.setProperty("--fighter-count",members.length);
+    button.setAttribute("aria-controls",choices.id);
+    button.onclick=()=>{
+      if (fighterSystem(ROSTER[selectedFighter(side)]) === system) return;
+      choices.querySelector("input").checked=true;
+      showFighterSystem(side);
+    };
+    for (const [id,profile] of members) {
+      options.append(new Option(profile.name,id));
+      const entry=document.createElement("label");
+      const input=document.createElement("input");
+      input.type="radio"; input.name="fighter"+side; input.value=id; input.checked=id===defaultId;
+      input.setAttribute("aria-label",profile.name);
+      input.onchange=()=>showFighterSystem(side);
+      const face=document.createElement("img");
+      face.src=ASSETS.fighters[id].face;
+      face.alt="";
+      face.width=72; face.height=72;
+      entry.title=profile.name;
+      entry.append(input,face);
+      choices.append(entry);
+    }
+    picker.append(choices);
   }
-  showFighter(side);
+  showFighterSystem(side);
 }
 
 function show(name) {
@@ -406,10 +452,11 @@ function start() {
   byId("guide-skill-cost").textContent=player.balance ? `${player.balance.cost} Nộ mỗi đòn` : `${MOVES.skill.cost} Nộ`;
   byId("guide-pickle").hidden=!player.punchPassive;
   byId("guide-kim").hidden=!player.rageNormalMultiplier;
-  byId("guide-rage-boost").hidden=!player.rageBoost;
-  if (player.rageBoost) {
-    byId("guide-rage-boost").querySelector("dt").textContent=player.skill;
-    byId("guide-rage-boost").querySelector("dd").textContent=`Khi Nộ Khí, ${rageBoostText(player.rageBoost)}`;
+  const passiveGuide=byId("guide-rage-passive");
+  passiveGuide.hidden=!player.rageBoost && !player.rageWard;
+  if (!passiveGuide.hidden) {
+    passiveGuide.querySelector("dt").textContent=player.skill;
+    passiveGuide.querySelector("dd").textContent=player.rageWard ? rageWardText(player.rageWard) : `Khi Nộ Khí, ${rageBoostText(player.rageBoost)}`;
   }
   byId("key-skill").textContent=player.skill;
   byId("key-skill").parentElement.hidden=hasPassive;
@@ -473,7 +520,7 @@ practiceSwitch.onclick = () => {
   practiceFighters.forEach((select,side)=>{
     const radio=byId("faces"+side).querySelector(`input[value="${select.value}"]`);
     radio.checked=true;
-    showFighter(side);
+    showFighterSystem(side);
   });
   if (practiceDialog.open) {
     resumePracticeOnClose=false;

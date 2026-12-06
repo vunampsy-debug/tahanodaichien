@@ -259,6 +259,9 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
   box-shadow: var(--rim);
 }
 .roster legend { padding: 0 6px; }
+.roster-systems { display: flex; flex-wrap: wrap; gap: 5px; }
+.roster-systems button { min-height: 32px; padding: 4px 7px; font-size: .84rem; }
+.roster-systems button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
 .face-options { display: flex; flex-wrap: wrap; gap: 5px; }
 .face-options label {
   position: relative;
