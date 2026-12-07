@@ -96,7 +96,7 @@ const ROSTER = {
   aquamarine: { name:"Aquamarine", system:"fantasy", speed:223, skill:"Dịch chuyển", blast:"Dòng nước bất tận",
     hurtbox:{standing:201,crouch:117}, damage:{punch:13,kick:23},
     teleport:{vanish:250,retreatRange:600,boost:.50,untilRage:true},
-    punchPassive:{ability:"blast",range:500,bonus:0,speed:710,lifetime:1080,hitstop:66,sound:"blast-an"} },
+    punchPassive:{ability:"blast",range:500,bonus:0,cost:3,damageOnly:true,speed:710,lifetime:1080,hitstop:0,sound:"blast-an"} },
 };
 const REACTION_TIME = { "hurt-light": 200, "hurt-heavy": 250, stun: 900, "air-juggle": 420, knockdown: 1000, "air-fall": 2000, getup: 450, parry: 230 };
 const CPU = { easy: [335, 245, .20, .35], normal: [190, 160, .43, .62],
@@ -392,7 +392,8 @@ class Duel {
         copied && hasPassiveBlast(profile))) {
       const passive = profile.punchPassive;
       const base = Math.round(baseDamage(profile,"punch") * RULES.enragedDamage);
-      projectile = { ...passive, shots:[{damage:Number((base * (1 + passive.bonus)).toFixed(2))}], sound:passive.sound ?? "paddle-an" };
+      const shot = {damage:Number((base * (1 + passive.bonus)).toFixed(2)),damageOnly:passive.damageOnly};
+      projectile = { ...passive, shots:[shot], sound:passive.sound ?? "paddle-an" };
     }
     f.action = {
       name, pose, time: 0, fired: false,
@@ -462,12 +463,13 @@ class Duel {
     const low = grounded && held.has("crouch");
     const name = water ? "punch" : chain?.style?.pose ??
       (normal && !ranged ? input + (low ? "-low" : held.has("high") ? "-high" : "") : input);
-    const cost = MOVES[name].cost ?? 0;
+    const moveCost = MOVES[name].cost ?? 0;
+    const cost = water ? profile.punchPassive.cost ?? 0 : moveCost;
     if (cost && (!f.enraged || f.rage < cost)) {
       if (f.i === 0) this.notify(f.enraged ? "THIẾU NỘ KHÍ" : "CẦN BẬT NỘ KHÍ",f);
       return false;
     }
-    if (!grounded && (input === "throw" || cost)) return false;
+    if (!grounded && (input === "throw" || moveCost)) return false;
     const opponent = this.fighters[1-f.i];
     const copiesFire = input==="skill" && profile.copyBlast && ROSTER[opponent.data.id].fire;
     if (profile.fire && input==="skill" && f.fireRing) return false;
@@ -543,6 +545,7 @@ class Duel {
   }
   strike(attacker, defender, name, direction, zone="body", enragedHit=attacker.enraged, contact=null) {
     const shot = contact?.shot;
+    const damageOnly = shot?.damageOnly;
     const step = contact?.step;
     const lightShot = contact?.light;
     const m = lightShot ? NOTE_IMPACT : MOVES[name];
@@ -569,21 +572,21 @@ class Duel {
       const timing = defender.now - defender.guardAt;
       if (timing <= 65) {
         if ((name !== "blast" || special?.melee) && !shot) this.react(attacker, "hurt-heavy", -direction, 134);
-        this.react(defender, "parry", direction, 0);
+        if (!damageOnly) this.react(defender, "parry", direction, 0);
         defender.guard = Math.max(0, defender.guard - 18);
         this.notify("PHẢN ĐÒN", defender);
         this.cue("parry", defender);
         return;
       }
       if (timing <= 180) {
-        defender.vx = direction * 55;
+        if (!damageOnly) defender.vx = direction * 55;
         this.notify("ĐỠ CHUẨN", defender, "#a7e8ff");
         this.cue("parry", defender);
         return;
       }
       defender.guard = clamp(defender.guard + m.guard, 0, 100);
-      defender.vx = direction * 70;
-      if (defender.guard < 100) {
+      if (!damageOnly) defender.vx = direction * 70;
+      if (damageOnly || defender.guard < 100) {
         if (style?.safe && attacker.action === action) action.duration = Math.min(action.duration,action.time+style.safe);
         const chip = m.cost ? Math.round(directDamage * .15 * rageMultiplier) * damageScale * outgoing : 0;
         const lost = Math.min(chip, Math.max(0, defender.hp - 1));
@@ -599,7 +602,7 @@ class Duel {
       this.cue("guard-break", defender);
       return;
     }
-    const counter = defender.action && !defender.action.fired;
+    const counter = !damageOnly && defender.action && !defender.action.fired;
     const zoneMultiplier = zone === "head" ? 1.2 : zone === "leg" ? .85 : 1;
     const normalDamage = directDamage * zoneMultiplier * (counter ? 1.15 : 1);
     const originalDamage = fixed ? directDamage : enragedHit && profile.rageNormalMultiplier ?
@@ -630,41 +633,44 @@ class Duel {
         nextTick: defender.now + spec.interval, ticks: spec.duration / spec.interval,
       });
     }
-    if (!hitReaction(defender.reaction) || defender.reaction.source !== attacker.i) this.resetCombo(credit);
-    const family = !shot && normalFamily(name);
-    const chain = family === "punch" ? "P" : family === "kick" ? "K" : null;
-    if (attacker === credit) {
-      if (chain) credit.comboMoves.push(chain);
-      else credit.comboMoves.length = 0;
+    if (damageOnly || !hitReaction(defender.reaction) || defender.reaction.source !== attacker.i) this.resetCombo(credit);
+    let type;
+    if (!damageOnly) {
+      const family = !shot && normalFamily(name);
+      const chain = family === "punch" ? "P" : family === "kick" ? "K" : null;
+      if (attacker === credit) {
+        if (chain) credit.comboMoves.push(chain);
+        else credit.comboMoves.length = 0;
+      }
+      const signature = attacker === credit && !chainStep ? credit.comboMoves.slice(-3).join("") : "";
+      const route = ["PPP","PKP"].includes(signature) ? "push" :
+        ["KKK","KKP","KPK"].includes(signature) ? "lift" : signature === "PPK" ? "slam" : "";
+      const forcedStun = style?.stun ?? bonus?.stun;
+      const launched = ((!lightShot && !forcedStun) || !defender.hp) &&
+        (name === "throw" || m.reaction === "air-fall" || defender.y > 12 || route === "lift" || route === "slam");
+      const stuns = forcedStun || (!lightShot && (credit.combo+1)%5 === 0);
+      const continuing = chainStep?.routes.length && !chainStep.finish;
+      const staysAirborne = style?.launch || defender.y > 12;
+      type = launched ? "air-fall" : !defender.hp || route === "push" ? "knockdown" :
+        step?.reaction ?? special?.reaction ?? (stuns ? "stun" : m.reaction);
+      if (defender.hp && continuing) type = forcedStun ? "stun" : staysAirborne ? "air-juggle" :
+        m.reaction === "hurt-light" ? "hurt-light" : "hurt-heavy";
+      if (defender.hp && style?.reaction) type = style.reaction;
+      const push = style?.push ?? (continuing ? chainStep.index ? 32 : 62 : step?.push ?? special?.push ?? m.push);
+      type = this.react(defender, type, direction, push + (route === "push" || signature === "KKP" ? 108 : 0));
+      defender.reaction.source = attacker.i;
+      if (family && attacker.y <= .1 && defender.y <= .1 && ["hurt-light","hurt-heavy"].includes(type)) {
+        defender.reaction.left = defender.reaction.duration = NORMAL_LINK_STUN;
+      }
+      if (forcedStun && type === "stun") defender.reaction.left = defender.reaction.duration = forcedStun;
+      if (style?.launch && ["air-juggle","air-fall"].includes(type)) defender.vy = style.launch;
+      if (continuing && name === "kick-low" && !defender.fireRing?.armor) defender.reaction.linkFall = true;
+      if (route === "slam" && !defender.fireRing?.armor) {
+        defender.vy = 415;
+        defender.reaction.slam = true;
+      }
+      if (route === "lift" && !defender.fireRing?.armor) defender.vy = Math.max(defender.vy, 315);
     }
-    const signature = attacker === credit && !chainStep ? credit.comboMoves.slice(-3).join("") : "";
-    const route = ["PPP","PKP"].includes(signature) ? "push" :
-      ["KKK","KKP","KPK"].includes(signature) ? "lift" : signature === "PPK" ? "slam" : "";
-    const forcedStun = style?.stun ?? bonus?.stun;
-    const launched = ((!lightShot && !forcedStun) || !defender.hp) &&
-      (name === "throw" || m.reaction === "air-fall" || defender.y > 12 || route === "lift" || route === "slam");
-    const stuns = forcedStun || (!lightShot && (credit.combo+1)%5 === 0);
-    const continuing = chainStep?.routes.length && !chainStep.finish;
-    const staysAirborne = style?.launch || defender.y > 12;
-    let type = launched ? "air-fall" : !defender.hp || route === "push" ? "knockdown" :
-      step?.reaction ?? special?.reaction ?? (stuns ? "stun" : m.reaction);
-    if (defender.hp && continuing) type = forcedStun ? "stun" : staysAirborne ? "air-juggle" :
-      m.reaction === "hurt-light" ? "hurt-light" : "hurt-heavy";
-    if (defender.hp && style?.reaction) type = style.reaction;
-    const push = style?.push ?? (continuing ? chainStep.index ? 32 : 62 : step?.push ?? special?.push ?? m.push);
-    type = this.react(defender, type, direction, push + (route === "push" || signature === "KKP" ? 108 : 0));
-    defender.reaction.source = attacker.i;
-    if (family && attacker.y <= .1 && defender.y <= .1 && ["hurt-light","hurt-heavy"].includes(type)) {
-      defender.reaction.left = defender.reaction.duration = NORMAL_LINK_STUN;
-    }
-    if (forcedStun && type === "stun") defender.reaction.left = defender.reaction.duration = forcedStun;
-    if (style?.launch && ["air-juggle","air-fall"].includes(type)) defender.vy = style.launch;
-    if (continuing && name === "kick-low" && !defender.fireRing?.armor) defender.reaction.linkFall = true;
-    if (route === "slam" && !defender.fireRing?.armor) {
-      defender.vy = 415;
-      defender.reaction.slam = true;
-    }
-    if (route === "lift" && !defender.fireRing?.armor) defender.vy = Math.max(defender.vy, 315);
     this.gainFromDamage(attacker, defender, lost, enragedHit);
     credit.combo++;
     credit.comboDamage += lost;
@@ -675,9 +681,10 @@ class Duel {
       this.practice.best = Math.max(this.practice.best,credit.combo);
       this.practice.chain = chainStep?.finish?.name ?? "";
     }
-    this.shake = style?.shake ?? (type === "knockdown" ? 185 : type === "hurt-light" ? 65 : 120);
+    if (!damageOnly) this.shake = style?.shake ?? (type === "knockdown" ? 185 : type === "hurt-light" ? 65 : 120);
     this.cue(type==="hurt-light" ? "hit-light" : name==="blast" || shot ? "impact" : "hit-heavy", defender);
-    const damageLabel = balance || fruit || outgoing !== 1 ? Number(damage.toFixed(2)).toLocaleString("vi-VN") : damage;
+    const damageLabel = damageOnly ? Number(lost.toFixed(2)).toLocaleString("vi-VN") :
+      balance || fruit || outgoing !== 1 ? Number(damage.toFixed(2)).toLocaleString("vi-VN") : damage;
     this.notify(counter ? `PHẢN KÍCH · ${damageLabel}` : zone === "head" ? `ĐẦU · ${damageLabel}` : String(damageLabel), defender);
     if (credit.combo > 1) this.notify(chainStep?.finish ? `${credit.combo} HIT · ${chainStep.finish.name}` : `${credit.combo} HIT`, credit, "#ffe28c","combo");
     for (let i = 0; i < 12; i++) {
@@ -1093,7 +1100,7 @@ class Duel {
         p.y = clamp(p.y,top,bottom);
         p.burst = true;
         p.left = 166;
-        if (this.strike(p.owner,other,p.name,p.dir,"body",p.enraged,p) && p.owner.action === p.action && p.action) {
+        if (this.strike(p.owner,other,p.name,p.dir,"body",p.enraged,p) && !p.shot?.damageOnly && p.owner.action === p.action && p.action) {
           p.action.hitAt = p.action.time;
         }
         this.hitstop = Math.max(this.hitstop,p.hitstop ?? (p.light ? 38 : 100));
@@ -1320,7 +1327,7 @@ class Duel {
       pad.tap.add("blast");
     } else if (f.enraged && profile.teleport?.retreatRange && f.teleportedAt===-Infinity && f.rage>=MOVES.skill.cost && gap<190) {
       pad.tap.add("skill");
-    } else if (f.enraged && rangedPunch && gap >= 126 && gap <= (rangedPunch.range ?? 434)) {
+    } else if (f.enraged && rangedPunch && f.rage >= (rangedPunch.cost ?? 0) && gap >= 126 && gap <= (rangedPunch.range ?? 434)) {
       pad.tap.add("punch");
     } else if (f.enraged && !profile.balance && !hasRagePassive(profile) && f.rage >= MOVES.skill.cost &&
         (fire ? !f.fireRing && gap<=fire.radius : copyFire ? fireReleaseReady(f,opponent) && gap<=copyFire.burst.radius : gap < skillRange)) {

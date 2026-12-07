@@ -160,8 +160,8 @@ function rageWardText({full,empty}) {
 function meowText({totalFraction,duration,limit}) {
   return `Khi Nộ, mỗi đòn trúng gây thêm ${totalFraction*100}% máu tối đa trong tối đa ${duration/1000} giây. Tối đa ${limit} vết mỗi lần Nộ. Vết cào biến mất khi hết Nộ.`;
 }
-function waterPunchText({range}) {
-  return `Khi Nộ, đòn đấm chuyển thành chưởng nước với tầm tối đa ${range} px.`;
+function waterPunchText({range,cost}) {
+  return `Khi Nộ, đòn đấm chuyển thành chưởng nước tầm ${range} px. Mỗi chưởng tốn ${cost} Nộ, chỉ gây sát thương và có thể K.O. trực tiếp.`;
 }
 function showFighter(side) {
   const id=selectedFighter(side);
