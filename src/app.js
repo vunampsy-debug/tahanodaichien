@@ -848,18 +848,25 @@ function drawEffects(behindFighters) {
     ctx.restore();
   }
 }
-function drawFireRing(fighter, interpolation, foreground) {
-  const ring=fighter.fireRing;
-  if (!ring) return;
-  const x=fighter.prevX+(fighter.x-fighter.prevX)*interpolation;
-  const y=RULES.ground-(fighter.prevY+(fighter.y-fighter.prevY)*interpolation)+3;
+function drawGroundRing(art, id, time, x, y, scale, foreground) {
   const split=y+3;
   ctx.save();
   ctx.beginPath();
   ctx.rect(-20,foreground ? split : 0,canvas.width+40,foreground ? canvas.height-split+20 : split);
   ctx.clip();
-  effect(ring.art,"fire-ring",fighter.now-ring.startedAt,x,y,ring.radius/ring.rule.radius,foreground ? .99 : .76);
+  effect(art,id,time,x,y,scale,foreground ? .99 : .76);
   ctx.restore();
+}
+function drawArenaRings(interpolation, foreground) {
+  for (const f of game.fighters) {
+    const zone=f.healingZone;
+    if (zone) drawGroundRing(zone.art,"healing-zone",f.now-zone.startedAt,zone.x,RULES.ground+12,zone.rule.radius/150,foreground);
+    const ring=f.fireRing;
+    if (!ring) continue;
+    const x=f.prevX+(f.x-f.prevX)*interpolation;
+    const y=RULES.ground-(f.prevY+(f.y-f.prevY)*interpolation)+3;
+    drawGroundRing(ring.art,"fire-ring",f.now-ring.startedAt,x,y,ring.radius/ring.rule.radius,foreground);
+  }
 }
 function drawSpirits(spirits, x, y, direction) {
   const age=spirits.duration-spirits.left;
@@ -977,14 +984,10 @@ function draw(interpolation=1) {
   ctx.save();
   if (game.shake) ctx.translate(Math.sin(game.shake*.21)*game.shake*.017,0);
   drawEffects(true);
-  for (const f of game.fighters) {
-    const zone=f.healingZone;
-    if (zone) effect(zone.art,"healing-zone",f.now-zone.startedAt,zone.x,RULES.ground+3,zone.rule.radius/150,.87);
-  }
-  for (const f of game.fighters) drawFireRing(f,interpolation,false);
+  drawArenaRings(interpolation,false);
   for (const f of game.assists) if (f) drawFighter(f,interpolation);
   for (const f of game.fighters) drawFighter(f,interpolation);
-  for (const f of game.fighters) drawFireRing(f,interpolation,true);
+  drawArenaRings(interpolation,true);
   drawEffects(false);
   for(const p of game.projectiles) {
     if (p.delay>0) continue;
