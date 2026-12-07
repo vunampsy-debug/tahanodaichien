@@ -140,8 +140,8 @@ soundButton.onclick = battleSound.onclick = event => {
 function selectedFighter(side) {
   return document.querySelector(`input[name="fighter${side}"]:checked`).value;
 }
-const fighterSystems = {real:"Nhân Vật Đời Thật", anime:"Nhân Vật Anime"};
-const fighterSystem = profile => profile.system === "anime" ? "anime" : "real";
+const fighterSystems = {real:"Nhân Vật Đời Thật", fantasy:"Nhân Vật Kỳ Ảo"};
+const fighterSystem = profile => profile.system ?? "real";
 function showFighterSystem(side) {
   const active = fighterSystem(ROSTER[selectedFighter(side)]);
   const roster = byId("roster"+side);
@@ -158,7 +158,10 @@ function rageWardText({full,empty}) {
   return `Làm chậm đòn đánh của đối thủ từ ${Math.round(full*100)}% khi thanh Nộ đầy đến ${Math.round(empty*100)}% ngay trước khi hết Nộ.`;
 }
 function meowText({totalFraction,duration,limit}) {
-  return `Khi Nộ, mỗi đòn trúng gây thêm ${totalFraction*100}% máu tối đa trong ${duration/1000} giây. Tối đa ${limit} vết mỗi lần Nộ.`;
+  return `Khi Nộ, mỗi đòn trúng gây thêm ${totalFraction*100}% máu tối đa trong tối đa ${duration/1000} giây. Tối đa ${limit} vết mỗi lần Nộ. Vết cào biến mất khi hết Nộ.`;
+}
+function waterPunchText({range}) {
+  return `Khi Nộ, đòn đấm chuyển thành chưởng nước với tầm tối đa ${range} px.`;
 }
 function showFighter(side) {
   const id=selectedFighter(side);
@@ -174,8 +177,17 @@ function showFighter(side) {
   const percent=(fraction,health="máu tối đa")=>`${(fraction*100).toLocaleString("vi-VN")}% ${health}`;
   const time=ms=>(ms/1000).toLocaleString("vi-VN");
   function special(action) {
+    if (profile.fire) {
+      const {radius,damage,maxHpFraction,interval,burst}=profile.fire;
+      return action==="skill" ?
+        `${profile.skill} · Vòng lửa bán kính ${radius} px gây ${damage} + ${percent(maxHpFraction)} mỗi ${time(interval)} giây tiếp xúc. Chống ngã khi vòng lửa đang cháy` :
+        `${profile.blast} · Cần Lửa địa ngục. Mở rộng bán kính lên ${burst.radius} px rồi giải phóng sau ${time(burst.delay)} giây, gây ${burst.damage} + ${percent(burst.maxHpFraction)} trong vùng`;
+    }
     if (profile.teleport && action==="skill") {
-      const {vanish,duration,boost}=profile.teleport;
+      const {vanish,duration,boost,retreatRange}=profile.teleport;
+      if (retreatRange) {
+        return `${profile.skill} · Tới điểm xa đối thủ nhất có thể, tối đa ${retreatRange} px. Tăng ${Math.round(boost*100)}% tốc độ đánh và di chuyển đến khi hết Nộ`;
+      }
       return `${profile.skill} · Biến mất ${time(vanish)} giây, xuất hiện ở một vị trí ngẫu nhiên sau lưng đối thủ và tăng ${Math.round(boost*100)}% tốc độ đánh, di chuyển trong ${time(duration)} giây`;
     }
     if (profile.balance && action==="skill") {
@@ -244,9 +256,9 @@ function showFighter(side) {
       profile.rageWard ? ["Nội tại", `${profile.skill} · ${rageWardText(profile.rageWard)}`] :
       profile.rageBoost ? ["Nội tại", `${profile.skill} · Khi Nộ Khí, ${rageBoostText(profile.rageBoost)}`] :
       profile.rageNormalMultiplier ? ["Nội tại", `${profile.skill} · Khi Nộ Khí, đấm, đá và vật gây gấp ${profile.rageNormalMultiplier} lần sát thương`] :
-      profile.punchPassive ? ["Nội tại", `${profile.skill} · Khi Nộ Khí, đấm chuyển thành đánh bóng tầm xa và tăng ${profile.punchPassive.bonus*100}% sát thương`] :
+      profile.punchPassive && !hasPassiveBlast(profile) ? ["Nội tại", `${profile.skill} · Khi Nộ Khí, đấm chuyển thành đánh bóng tầm xa và tăng ${profile.punchPassive.bonus*100}% sát thương`] :
       ["Đặc biệt 1", special("skill")],
-    ["Đặc biệt 2", blast]
+    hasPassiveBlast(profile) ? ["Nội tại",`${profile.blast} · ${waterPunchText(profile.punchPassive)}`] : ["Đặc biệt 2", blast]
   ]) {
     const item=document.createElement("div");
     const term=document.createElement("dt"), definition=document.createElement("dd");
@@ -488,24 +500,31 @@ function start() {
   canvas.setAttribute("aria-label",names[0]+" đấu "+names[1]);
   const player=ROSTER[cast[0].id];
   const hasPassive=hasRagePassive(player);
-  byId("key-punch").textContent=player.punchPassive ? "Đấm / Đánh bóng khi Nộ Khí" : "Đấm";
+  const passiveBlast=hasPassiveBlast(player);
+  byId("key-punch").textContent=passiveBlast ? "Đấm / Chưởng nước khi Nộ Khí" :
+    player.punchPassive ? "Đấm / Đánh bóng khi Nộ Khí" : "Đấm";
   labelButton(touch.querySelector('[data-action="punch"]'),byId("key-punch").textContent);
   byId("guide-specials").hidden=hasPassive;
   byId("guide-skill-cost").textContent=player.balance ? `${player.balance.cost} Nộ mỗi đòn` : `${MOVES.skill.cost} Nộ`;
-  byId("guide-pickle").hidden=!player.punchPassive;
+  byId("guide-blast-condition").hidden=!player.fire;
+  byId("guide-blast").hidden=passiveBlast;
+  byId("guide-pickle").hidden=!player.punchPassive || passiveBlast;
   byId("guide-kim").hidden=!player.rageNormalMultiplier;
   const passiveGuide=byId("guide-rage-passive");
-  passiveGuide.hidden=!player.rageBoost && !player.rageWard && !player.meow;
+  passiveGuide.hidden=!player.rageBoost && !player.rageWard && !player.meow && !passiveBlast;
   if (!passiveGuide.hidden) {
-    passiveGuide.querySelector("dt").textContent=player.skill;
-    passiveGuide.querySelector("dd").textContent=player.meow ? meowText(player.meow) :
+    passiveGuide.querySelector("dt").textContent=passiveBlast ? player.blast : player.skill;
+    passiveGuide.querySelector("dd").textContent=passiveBlast ? waterPunchText(player.punchPassive) : player.meow ? meowText(player.meow) :
       player.rageWard ? rageWardText(player.rageWard) : `Khi Nộ Khí, ${rageBoostText(player.rageBoost)}`;
   }
   byId("key-skill").textContent=player.skill;
   byId("key-skill").parentElement.hidden=hasPassive;
   byId("key-blast").textContent=player.blast;
+  byId("key-blast").parentElement.hidden=passiveBlast;
   const skillHint=hasPassive ? "" : ` · Lên + Nộ Khí để dùng ${player.skill}`;
-  labelButton(powerButton,`Nộ Khí${skillHint} · Xuống + Nộ Khí để dùng ${player.blast}`);
+  const condition=player.fire ? " khi vòng Lửa địa ngục đang cháy" : "";
+  const blastHint=passiveBlast ? "" : ` · Xuống + Nộ Khí để dùng ${player.blast}${condition}`;
+  labelButton(powerButton,`Nộ Khí${skillHint}${blastHint}`);
   practiceTools.hidden=!practiceMatch;
   byId("practice-results").hidden=!practiceMatch;
   byId("battle-practice").hidden=!practiceMatch;
@@ -809,6 +828,19 @@ function effect(asset, id, time, x, y, scale, opacity=1) {
   const {frame,index} = frameAt(asset.effects[id],time);
   tile(asset.fx,frame,x,y,scale,opacity,asset.registration.origins[id]?.[index]);
 }
+function drawFireRing(fighter, interpolation, foreground) {
+  const ring=fighter.fireRing;
+  if (!ring) return;
+  const x=fighter.prevX+(fighter.x-fighter.prevX)*interpolation;
+  const y=RULES.ground-(fighter.prevY+(fighter.y-fighter.prevY)*interpolation)+3;
+  const split=y+3;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(-20,foreground ? split : 0,canvas.width+40,foreground ? canvas.height-split+20 : split);
+  ctx.clip();
+  effect(ring.art,"fire-ring",fighter.now-ring.startedAt,x,y,ring.radius/ring.rule.radius,foreground ? .99 : .76);
+  ctx.restore();
+}
 function drawSpirits(spirits, x, y, direction) {
   const age=spirits.duration-spirits.left;
   const fade=clamp(Math.min(age/130,spirits.left/280),0,1);
@@ -924,8 +956,10 @@ function draw(interpolation=1) {
   ctx.fillStyle=tone;ctx.fillRect(0,0,960,119);
   ctx.save();
   if (game.shake) ctx.translate(Math.sin(game.shake*.21)*game.shake*.017,0);
+  for (const f of game.fighters) drawFireRing(f,interpolation,false);
   for (const f of game.assists) if (f) drawFighter(f,interpolation);
   for (const f of game.fighters) drawFighter(f,interpolation);
+  for (const f of game.fighters) drawFireRing(f,interpolation,true);
   for (const fx of game.effects) {
     ctx.save();
     ctx.translate(fx.x,fx.y);
@@ -988,13 +1022,18 @@ function updateHUD() {
     h.score.textContent="●".repeat(game.scores[f.i])+"○".repeat(game.wins-game.scores[f.i]);
     const weakened=Boolean(weakening(f));
     h.form.classList.toggle("weakened",weakened);
-    h.form.textContent=weakened ? "SUY YẾU" : f.balance ? "CÂN BẰNG" : f.enraged ? "ĐANG NỘ" : f.rage>=RULES.rageMax ? "NỘ KHÍ ĐẦY" : "NỘ KHÍ";
+    const releaseAt=f.fireRing?.releaseAt;
+    h.form.textContent=releaseAt!=null ? `FLAME ON! ${Math.max(1,Math.ceil((releaseAt-f.now)/1000))}s` :
+      f.fireRing ? "LỬA ĐỊA NGỤC" : weakened ? "SUY YẾU" : f.balance ? "CÂN BẰNG" :
+      f.enraged ? "ĐANG NỘ" : f.rage>=RULES.rageMax ? "NỘ KHÍ ĐẦY" : "NỘ KHÍ";
   }
-  const player=game.fighters[0];
+  const [player,opponent]=game.fighters;
   const profile=ROSTER[player.data.id];
   const hasPassive=hasRagePassive(profile);
-  const skillReady=!hasPassive && (player.balance || player.rage >= (profile.balance?.cost ?? MOVES.skill.cost));
-  const blastReady=player.rage >= MOVES.blast.cost;
+  const copyingFire=profile.copyBlast && ROSTER[opponent.data.id].fire;
+  const skillReady=!hasPassive && (player.balance || player.rage >= (profile.balance?.cost ?? MOVES.skill.cost)) &&
+    !(profile.fire && player.fireRing) && (!copyingFire || fireReleaseReady(player,opponent));
+  const blastReady=!hasPassiveBlast(profile) && player.rage >= MOVES.blast.cost && (!profile.fire || fireReleaseReady(player));
   const available=pad.held.has("crouch") ? blastReady : skillReady || (!pad.held.has("high") && blastReady);
   powerButton.classList.toggle("charged",player.enraged ? available : player.rage >= RULES.rageMax);
   byId("timer").textContent=game.roundMs?String(Math.ceil(game.timer/1000)):"∞";

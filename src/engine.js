@@ -83,18 +83,28 @@ const ROSTER = {
       damage:8,maxHpFraction:.01,range:112,band:[21,205],push:i===9 ? 165 : 21,
       reaction:"hurt-heavy",sound:i===9 ? "swing-heavy" : "swing-light",hitstop:i===9 ? 68 : 28,
     }))}} },
-  go: { name:"Thầy Gộ", system:"anime", speed:220, skill:"Màn Trọng Lực", blast:"Hố Đen Tím",
+  go: { name:"Blackhole", system:"fantasy", speed:220, skill:"Màn Trọng Lực", blast:"Hố Đen Tím",
     hurtbox:{standing:212,crouch:123}, damage:{punch:14,kick:24},
     rageWard:{full:.10,empty:.90},
     projectiles:{blast:{speed:460,lifetime:1850,hitRadius:63,sound:"blast-an",shots:[
-      {damage:10,missingHpFraction:.50},
+      {damage:10,missingHpFraction:.35},
     ]}} },
+  hoavien: { name:"Hỏa Viên", system:"fantasy", speed:225, skill:"Lửa địa ngục", blast:"Flame on!",
+    hurtbox:{standing:200,crouch:117}, damage:{punch:13,kick:23},
+    fire:{radius:150,interval:1000,damage:5,maxHpFraction:.01,
+      burst:{radius:300,delay:5000,damage:50,maxHpFraction:.10}} },
+  aquamarine: { name:"Aquamarine", system:"fantasy", speed:223, skill:"Dịch chuyển", blast:"Dòng nước bất tận",
+    hurtbox:{standing:201,crouch:117}, damage:{punch:13,kick:23},
+    teleport:{vanish:250,retreatRange:600,boost:.50,untilRage:true},
+    punchPassive:{ability:"blast",range:500,bonus:0,speed:710,lifetime:1080,hitstop:66,sound:"blast-an"} },
 };
 const REACTION_TIME = { "hurt-light": 200, "hurt-heavy": 250, stun: 900, "air-juggle": 420, knockdown: 1000, "air-fall": 2000, getup: 450, parry: 230 };
 const CPU = { easy: [335, 245, .20, .35], normal: [190, 160, .43, .62],
   hard: [124, 108, .65, .82], nightmare: [84, 79, .75, .95] };
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
-const hasRagePassive = profile => Boolean(profile.punchPassive || profile.rageNormalMultiplier || profile.rageBoost || profile.rageWard || profile.meow);
+const hasPassiveBlast = profile => profile.punchPassive?.ability==="blast";
+const hasRagePassive = profile => Boolean(profile.punchPassive && !hasPassiveBlast(profile) || profile.rageNormalMultiplier ||
+  profile.rageBoost || profile.rageWard || profile.meow);
 const rageBoost = fighter => fighter.enraged ? ROSTER[fighter.data.id].rageBoost : null;
 function rageWardSlow(fighter) {
   const ward = ROSTER[fighter.data.id].rageWard;
@@ -103,6 +113,9 @@ function rageWardSlow(fighter) {
 }
 const weakening = fighter => fighter.weakened?.until > fighter.now ? fighter.weakened : null;
 const vanished = fighter => Boolean(fighter.action?.teleport && !fighter.action.fired);
+function fireReleaseReady(owner, source=owner) {
+  return Boolean(source.fireRing && (source===owner ? source.fireRing.releaseAt===null : !owner.fireRing));
+}
 const movePriority = { throw:1, punch:2, kick:3, skill:4, blast:4 };
 const edge = (pad, action) => pad.tap.has(action);
 const attackHeld = pad => pad.attackHeld ?? pad.held;
@@ -271,7 +284,7 @@ class Duel {
       data, i, x, y: 0, prevX:x, prevY:0, vy:0, vx:0, dir,
       hp: this.maxHp, maxHp: this.maxHp, rage: 0, guard: 0, guardAt: -500,
       block: false, crouch: false, dash: 0, action: null, reaction: null, enraged: false, invul: 0,
-      balance:false, spirits:null, powerAt:null, weakened:null, teleportedAt:-Infinity,
+      balance:false, spirits:null, fireRing:null, powerAt:null, weakened:null, teleportedAt:-Infinity,
       meow:ROSTER[data.id].meow ? {normal:0,extra:0} : null,
       anim: "idle", animTime: 0, landedAt: -Infinity, now: 0, combo: 0, comboDamage: 0, comboMoves: [],
       pending: blankPad(), chainDirections: [],
@@ -302,7 +315,11 @@ class Duel {
   addRage(f, amount) { f.rage = clamp(f.rage + amount, 0, RULES.rageMax); }
   spendRage(f, amount) {
     this.addRage(f,-amount);
-    if (f.rage === 0) f.enraged = false;
+    if (f.rage === 0) {
+      f.enraged = false;
+      if (f.fireRing?.releaseAt===null) f.fireRing = null;
+      if (f.meow) this.damageOverTime = this.damageOverTime.filter(status=>!status.meow || status.attacker!==f);
+    }
     if (f.balance && f.rage < ROSTER[f.data.id].balance.cost) f.balance = false;
   }
   gainFromDamage(attacker, defender, lost, enragedHit) {
@@ -321,6 +338,7 @@ class Duel {
       (!activation || status.meow===activation) && (!ordinary || !status.extra)).length;
   }
   addMeow(attacker, defender, direction, activation, scratch) {
+    if (!attacker.enraged || attacker.meow!==activation) return;
     const rule = ROSTER[attacker.data.id].meow;
     const extra = activation.normal >= rule.limit;
     if (extra && (!scratch || activation.extra >= rule.limit || this.meowCount(defender,activation,true) < rule.limit)) return;
@@ -340,6 +358,7 @@ class Duel {
     const art = copied ? this.fighters[1-f.i].data : f.data;
     const profile = ROSTER[art.id];
     const name = copied ? "blast" : input;
+    const fire = name==="skill" || name==="blast" ? profile.fire : null;
     const special = profile.specials?.[name];
     const teleport = input === "skill" ? actor.teleport : null;
     const boostedBlast = !copied && name === "blast" && actor.teleport && f.now - f.teleportedAt <= actor.teleport.comboWindow;
@@ -369,10 +388,11 @@ class Duel {
       landed:0,
     };
     let projectile = profile.projectiles?.[name];
-    if (f.enraged && name === "punch" && profile.punchPassive && (!chain || !chain.index && chain.command.token === "P")) {
+    if (profile.punchPassive && ((f.enraged && name==="punch" && (!chain || !chain.index && chain.command.token==="P")) ||
+        copied && hasPassiveBlast(profile))) {
       const passive = profile.punchPassive;
-      const base = Math.round(baseDamage(profile, name) * RULES.enragedDamage);
-      projectile = { ...passive, shots:[{damage:Number((base * (1 + passive.bonus)).toFixed(2))}], sound:"paddle-an" };
+      const base = Math.round(baseDamage(profile,"punch") * RULES.enragedDamage);
+      projectile = { ...passive, shots:[{damage:Number((base * (1 + passive.bonus)).toFixed(2))}], sound:passive.sound ?? "paddle-an" };
     }
     f.action = {
       name, pose, time: 0, fired: false,
@@ -381,9 +401,14 @@ class Duel {
       facing: f.dir, enraged: f.enraged, contactFrame:clip.frames[event?.position ?? 0],
       projectile, melee: special?.melee, sequence, comboDepth: 0, chain, lead, hold,
       art, damageScale:(copied ? PDP_DAMAGE : f.damageScale ?? 1) * (boostedBlast ? 1+actor.teleport.comboDamage : 1),
-      summon, spirits, balance, teleport, fixedCharge:special?.fixedCharge, meow:f.enraged ? f.meow : null,
+      summon, spirits, balance, teleport, fire, fixedCharge:special?.fixedCharge, meow:f.enraged ? f.meow : null,
     };
     this.play(f, lead ? this.formPose(f,style.lead) : pose, true);
+    if (fire && name==="blast") {
+      f.fireRing = {art,rule:fire,radius:fire.burst.radius,startedAt:f.now,checkedAt:f.now,
+        contact:f.fireRing?.contact ?? 0,releaseAt:f.now+fire.burst.delay,armor:!copied,damageScale:f.action.damageScale};
+      this.cue("rage",f);
+    }
     if (chain && (chain.index || style?.velocity !== undefined)) {
       f.vx = f.dir * (style?.velocity ?? COMBO_ADVANCE);
       if (style?.trail) this.dust(f,5);
@@ -392,7 +417,7 @@ class Duel {
     if (teleport) {
       f.vx = 0;
       this.teleportEffect(f,"teleport-out");
-      this.cue("skill-nam",f);
+      this.cue(teleport.retreatRange ? "dash" : "skill-nam",f);
     }
     if (sequence?.rush) {
       f.vx = 0;
@@ -425,11 +450,18 @@ class Duel {
       if (f.i === 0) this.notify(`${profile.skill} · NỘI TẠI`,f);
       return false;
     }
+    if (input==="blast" && hasPassiveBlast(profile)) {
+      if (f.i===0) this.notify(`${profile.blast} · NỘI TẠI`,f);
+      return false;
+    }
     const normal = normalFamily(input);
+    const water = normal==="punch" && f.enraged && hasPassiveBlast(profile);
+    if (water) chain = null;
     const ranged = normal === "punch" && f.enraged && profile.punchPassive && (!chain || !chain.index && chain.command.token === "P");
     const held = chain?.command.held ?? attackHeld(pad);
     const low = grounded && held.has("crouch");
-    const name = chain?.style?.pose ?? (normal && !ranged ? input + (low ? "-low" : held.has("high") ? "-high" : "") : input);
+    const name = water ? "punch" : chain?.style?.pose ??
+      (normal && !ranged ? input + (low ? "-low" : held.has("high") ? "-high" : "") : input);
     const cost = MOVES[name].cost ?? 0;
     if (cost && (!f.enraged || f.rage < cost)) {
       if (f.i === 0) this.notify(f.enraged ? "THIẾU NỘ KHÍ" : "CẦN BẬT NỘ KHÍ",f);
@@ -437,6 +469,12 @@ class Duel {
     }
     if (!grounded && (input === "throw" || cost)) return false;
     const opponent = this.fighters[1-f.i];
+    const copiesFire = input==="skill" && profile.copyBlast && ROSTER[opponent.data.id].fire;
+    if (profile.fire && input==="skill" && f.fireRing) return false;
+    if (((input==="blast" && profile.fire) || copiesFire) && !fireReleaseReady(f,copiesFire ? opponent : f)) {
+      if (f.i===0) this.notify(f.fireRing?.releaseAt != null ? "FLAME ON! ĐANG TỤ LỬA" : "CẦN LỬA ĐỊA NGỤC",f,"#fff0bb","ability");
+      return false;
+    }
     const rush = name === "blast" ? profile.specials?.blast?.rush : name === "skill" && profile.copyBlast ?
       ROSTER[opponent.data.id].specials?.blast?.rush : null;
     if (rush && Math.abs(opponent.x-f.x)>rush.range) {
@@ -487,6 +525,7 @@ class Duel {
     }
   }
   react(f, type, direction, push, rageArt = f.enraged) {
+    if (f.hp && f.fireRing?.armor && ["knockdown","air-fall","air-juggle"].includes(type)) type = "hurt-heavy";
     f.action = null;
     f.powerAt = null;
     f.chainDirections.length = 0;
@@ -500,6 +539,7 @@ class Duel {
     f.vx = direction * push;
     if (type === "air-fall" || type === "air-juggle") { f.y = Math.max(1, f.y); f.vy = Math.max(235, f.vy); }
     this.play(f, pose, true);
+    return type;
   }
   strike(attacker, defender, name, direction, zone="body", enragedHit=attacker.enraged, contact=null) {
     const shot = contact?.shot;
@@ -612,19 +652,19 @@ class Duel {
       m.reaction === "hurt-light" ? "hurt-light" : "hurt-heavy";
     if (defender.hp && style?.reaction) type = style.reaction;
     const push = style?.push ?? (continuing ? chainStep.index ? 32 : 62 : step?.push ?? special?.push ?? m.push);
-    this.react(defender, type, direction, push + (route === "push" || signature === "KKP" ? 108 : 0));
+    type = this.react(defender, type, direction, push + (route === "push" || signature === "KKP" ? 108 : 0));
     defender.reaction.source = attacker.i;
     if (family && attacker.y <= .1 && defender.y <= .1 && ["hurt-light","hurt-heavy"].includes(type)) {
       defender.reaction.left = defender.reaction.duration = NORMAL_LINK_STUN;
     }
     if (forcedStun && type === "stun") defender.reaction.left = defender.reaction.duration = forcedStun;
     if (style?.launch && ["air-juggle","air-fall"].includes(type)) defender.vy = style.launch;
-    if (continuing && name === "kick-low") defender.reaction.linkFall = true;
-    if (route === "slam") {
+    if (continuing && name === "kick-low" && !defender.fireRing?.armor) defender.reaction.linkFall = true;
+    if (route === "slam" && !defender.fireRing?.armor) {
       defender.vy = 415;
       defender.reaction.slam = true;
     }
-    if (route === "lift") defender.vy = Math.max(defender.vy, 315);
+    if (route === "lift" && !defender.fireRing?.armor) defender.vy = Math.max(defender.vy, 315);
     this.gainFromDamage(attacker, defender, lost, enragedHit);
     credit.combo++;
     credit.comboDamage += lost;
@@ -685,7 +725,9 @@ class Duel {
     const boost = rageBoost(f);
     const weakened = weakening(f);
     const teleport = ROSTER[f.data.id].teleport;
-    const teleportSpeed = teleport && f.now - f.teleportedAt < teleport.duration ? 1+teleport.boost : 1;
+    const boosted = teleport && f.teleportedAt!==-Infinity &&
+      (teleport.untilRage ? f.enraged : f.now-f.teleportedAt<teleport.duration);
+    const teleportSpeed = boosted ? 1+teleport.boost : 1;
     if (f.action) {
       const a = f.action;
       if (a.teleport) {
@@ -710,13 +752,14 @@ class Duel {
         if (a.name === "transform") {
           f.enraged = true;
           if (f.meow) f.meow = {normal:0,extra:0};
+          if (teleport?.untilRage) f.teleportedAt = -Infinity;
           this.notify("NỘ KHÍ", f, f.i ? "#8ee8da" : "#ffd790","ability");
           this.cue("rage", f);
         } else {
           this.emitMove(f, a);
         }
       }
-      if (!a.sequence && !a.summon && a.fired && a.name !== "transform" && (a.name !== "blast" || a.melee) && !a.projectile &&
+      if (!a.sequence && !a.summon && !a.fire && a.fired && a.name !== "transform" && (a.name !== "blast" || a.melee) && !a.projectile &&
           !a.connected && a.time <= a.activeUntil) intents.push({ f, other, a });
       if (a.time >= a.duration) f.action = null;
       return;
@@ -875,12 +918,21 @@ class Duel {
     this.effects.push({owner:f,effect,x:f.x,y:RULES.ground-f.y,dir:f.dir,elapsed:0,scale:1});
   }
   finishTeleport(f, other) {
-    const behind = -other.dir;
-    const distance = RULES.minimumGap + this.random()*52;
-    f.x = f.prevX = clamp(other.x+behind*distance,RULES.left,RULES.right);
-    // Open the minimum space behind a fighter pressed into the arena wall.
-    if ((f.x-other.x)*behind < RULES.minimumGap) other.x = other.prevX = f.x-behind*RULES.minimumGap;
-    f.dir = -behind;
+    const range = f.action.teleport.retreatRange;
+    if (range) {
+      const left = Math.max(RULES.left,other.x-range);
+      const right = Math.min(RULES.right,other.x+range);
+      const leftGap = other.x-left, rightGap = right-other.x;
+      f.x = f.prevX = leftGap===rightGap ? f.x<other.x ? left : right : leftGap>rightGap ? left : right;
+      f.dir = Math.sign(other.x-f.x);
+    } else {
+      const behind = -other.dir;
+      const distance = RULES.minimumGap + this.random()*52;
+      f.x = f.prevX = clamp(other.x+behind*distance,RULES.left,RULES.right);
+      // Open the minimum space behind a fighter pressed into the arena wall.
+      if ((f.x-other.x)*behind < RULES.minimumGap) other.x = other.prevX = f.x-behind*RULES.minimumGap;
+      f.dir = -behind;
+    }
     f.action = null;
     f.teleportedAt = f.now;
     this.play(f,this.formPose(f,"idle"),true);
@@ -889,6 +941,14 @@ class Duel {
   }
   emitMove(f, a) {
     const { name, facing, projectile } = a;
+    if (a.fire) {
+      if (name==="skill" && f.enraged) {
+        f.fireRing = {art:a.art,rule:a.fire,radius:a.fire.radius,startedAt:f.now,checkedAt:f.now,
+          contact:0,releaseAt:null,armor:true,damageScale:a.damageScale};
+        this.cue("rage",f);
+      }
+      return;
+    }
     if (a.summon) {
       this.summonAssist(f,a);
       return;
@@ -919,6 +979,7 @@ class Duel {
     const flight = { name, owner:f, action:a, x:f.x+facing*(x+dx), y:RULES.ground-f.y+y+dy,
                      dir:facing, left:projectile?.lifetime ?? 1400, elapsed:0, burst:false, enraged:a.enraged,
                      art:a.art, damageScale:a.damageScale, hitRadius:projectile?.hitRadius ?? special?.hitRadius,
+                     range:projectile?.range, rangeOrigin:f.x,
                      launchX:special?.sweepLaunch ? f.x : undefined };
     if (!projectile) {
       this.projectiles.push(flight);
@@ -1017,12 +1078,15 @@ class Duel {
       const prior = p.launchX ?? p.x;
       p.launchX = undefined;
       p.x += p.dir * (p.speed ?? 565) * travelTime / 1000;
+      const atLimit = p.range && (p.x-p.rangeOrigin)*p.dir >= p.range;
+      if (atLimit) p.x = p.rangeOrigin+p.dir*p.range;
       const left = Math.min(prior,p.x), right = Math.max(prior,p.x);
       const top = RULES.ground-other.y-hurtHeight(other), bottom = RULES.ground-other.y-7;
       const reachY = p.hitRadius ?? 16;
       const verticalGap = Math.max(0,top-p.y,p.y-bottom);
       const reachX = p.hitRadius ? Math.sqrt(Math.max(0,reachY**2-verticalGap**2)) : 12;
       if (right+reachX >= other.x-30 && left-reachX <= other.x+30 && p.y+reachY >= top && p.y-reachY <= bottom &&
+          (!p.range || Math.abs(other.x-p.rangeOrigin)<=p.range) &&
           other.invul <= 0 && !vanished(other) &&
           !["knockdown", "air-fall"].includes(other.reaction?.type) && p.left > 0) {
         p.x = clamp(other.x-p.dir*30,left,right);
@@ -1034,7 +1098,7 @@ class Duel {
         }
         this.hitstop = Math.max(this.hitstop,p.hitstop ?? (p.light ? 38 : 100));
       }
-      if (p.x < -150 || p.x > 1100) p.left = 0;
+      if ((atLimit && !p.burst) || p.x < -150 || p.x > 1100) p.left = 0;
     }
     this.projectiles = this.projectiles.filter(p => p.left > 0);
   }
@@ -1042,6 +1106,7 @@ class Duel {
     const meowDamage = new Map();
     this.damageOverTime = this.damageOverTime.filter(status => {
       const {attacker, defender, direction, enragedHit, spec, damageScale} = status;
+      if (status.meow && !attacker.enraged) return false;
       // Allow for rounding from fractional frame durations.
       const elapsed = defender.now + 1e-7;
       while (status.ticks > 0 && defender.hp > 0 && elapsed >= status.nextTick) {
@@ -1059,6 +1124,47 @@ class Duel {
     });
     for (const [defender, lost] of meowDamage) this.notify(`−${Number(lost.toFixed(2))}`, defender, "#c1f4a9");
   }
+  updateFireRings() {
+    const hits = [];
+    for (const owner of this.fighters) {
+      const ring = owner.fireRing;
+      if (!ring) continue;
+      if (!owner.hp || (!owner.enraged && ring.releaseAt===null)) {
+        owner.fireRing = null;
+        continue;
+      }
+      const target = this.fighters[1-owner.i];
+      const inside = target.hp>0 && !vanished(target) && Math.hypot(target.x-owner.x,target.y-owner.y)<=ring.radius;
+      const time = Math.min(owner.now,ring.releaseAt ?? Infinity);
+      ring.contact = inside ? ring.contact + time-ring.checkedAt : 0;
+      ring.checkedAt = time;
+      while (ring.contact+1e-7 >= ring.rule.interval) {
+        ring.contact = Math.max(0,ring.contact-ring.rule.interval);
+        hits.push({owner,target,ring,damage:ring.rule});
+      }
+      if (ring.releaseAt===null || owner.now+1e-7 < ring.releaseAt) continue;
+      owner.fireRing = null;
+      this.effects.push({owner,art:ring.art,effect:"fire-release",x:owner.x,y:RULES.ground-owner.y+3,
+        dir:1,elapsed:0,scale:ring.radius/ring.rule.radius});
+      this.shake = Math.max(this.shake,165);
+      this.cue("impact",owner);
+      if (inside) hits.push({owner,target,ring,damage:ring.rule.burst,burst:true});
+    }
+    for (const {owner,target,ring,damage,burst} of hits) {
+      if (!target.hp) continue;
+      const lost = Math.min(target.hp,(damage.damage+target.maxHp*damage.maxHpFraction)*ring.damageScale);
+      target.hp -= lost;
+      this.gainFromDamage(owner,target,lost,true);
+      this.notify(`−${Number(lost.toFixed(2))}`,target,burst ? "#ffbf70" : "#ff9d69",burst ? "fire-release" : "fire-tick");
+      if (!target.hp || burst && !["knockdown","air-fall"].includes(target.reaction?.type)) {
+        const type = !target.hp ? target.y>12 ? "air-fall" : "knockdown" : "hurt-heavy";
+        this.react(target,type,Math.sign(target.x-owner.x)||owner.dir,burst ? 155 : 0);
+      }
+      if (burst && this.training && !owner.i) {
+        Object.assign(this.practice,{hits:1,damage:lost,best:Math.max(1,this.practice.best),chain:""});
+      }
+    }
+  }
   endRound() {
     const [p, q] = this.fighters;
     this.phase = "roundEnd";
@@ -1071,7 +1177,10 @@ class Duel {
     this.projectiles = [];
     this.assists = [];
     this.damageOverTime = [];
-    for (const f of this.fighters) f.spirits = null;
+    for (const f of this.fighters) {
+      f.spirits = null;
+      f.fireRing = null;
+    }
     if (winner && !winner.reaction && winner.y < 1) {
       winner.action = null;
       winner.block = false;
@@ -1153,11 +1262,13 @@ class Duel {
     this.resolveIntents(intents);
     this.updateProjectiles(dt);
     this.updateDamageOverTime();
+    this.updateFireRings();
     if (this.roundMs) this.timer = Math.max(0, this.timer - dt);
     if (this.training) {
       for (const f of this.fighters) if (!f.hp) {
         f.hp = f.maxHp;
         f.weakened = null;
+        f.fireRing = null;
       }
       return;
     }
@@ -1169,6 +1280,8 @@ class Duel {
     const rangedPunch = profile.punchPassive;
     const blast = profile.specials?.blast;
     const copy = ROSTER[opponent.data.id].specials?.blast;
+    const fire = profile.fire;
+    const copyFire = profile.copyBlast && ROSTER[opponent.data.id].fire;
     const skillRange = profile.copyBlast ? copy?.rush?.range ?? copy?.hits?.[0].range ?? copy?.range ?? 420 :
       profile.specials?.skill?.hits?.[0].range ?? 166;
     const pad = blankPad();
@@ -1200,14 +1313,17 @@ class Duel {
       pad.tap.add("block");
     } else if (f.enraged && profile.balance && !f.balance && f.rage >= profile.balance.cost) {
       pad.tap.add("skill");
-    } else if (f.enraged && f.rage >= MOVES.blast.cost &&
-        (f.now-f.teleportedAt <= (profile.teleport?.comboWindow ?? 0) || (profile.spirits ? !f.spirits : profile.assists ? !this.assists[f.i] :
+    } else if (f.enraged && !hasPassiveBlast(profile) && f.rage >= MOVES.blast.cost &&
+        (f.now-f.teleportedAt <= (profile.teleport?.comboWindow ?? 0) || (fire ? fireReleaseReady(f) && gap<=fire.burst.radius :
+          profile.spirits ? !f.spirits : profile.assists ? !this.assists[f.i] :
           blast?.rush ? gap <= blast.rush.range : blast?.melee ? gap >= 74 && gap < (blast.hits?.[0].range ?? 230) : gap >= 155 && gap < 420))) {
       pad.tap.add("blast");
-    } else if (f.enraged && rangedPunch && gap >= 126 && gap < 435) {
+    } else if (f.enraged && profile.teleport?.retreatRange && f.teleportedAt===-Infinity && f.rage>=MOVES.skill.cost && gap<190) {
+      pad.tap.add("skill");
+    } else if (f.enraged && rangedPunch && gap >= 126 && gap <= (rangedPunch.range ?? 434)) {
       pad.tap.add("punch");
     } else if (f.enraged && !profile.balance && !hasRagePassive(profile) && f.rage >= MOVES.skill.cost &&
-        gap < skillRange) {
+        (fire ? !f.fireRing && gap<=fire.radius : copyFire ? fireReleaseReady(f,opponent) && gap<=copyFire.burst.radius : gap < skillRange)) {
       pad.tap.add("skill");
     } else if (f.rage >= RULES.rageMax && !f.enraged) pad.tap.add("power");
     else if (gap <= 89 && opponent.block && !opponent.crouch && this.random() < attack) pad.tap.add("throw");
