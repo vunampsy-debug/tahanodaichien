@@ -83,6 +83,10 @@ const ROSTER = {
       damage:8,maxHpFraction:.01,range:112,band:[21,205],push:i===9 ? 165 : 21,
       reaction:"hurt-heavy",sound:i===9 ? "swing-heavy" : "swing-light",hitstop:i===9 ? 68 : 28,
     }))}} },
+  huyentrang: { name:"Huyền Trang", speed:224, skill:"Chữa lành", blast:"Chú tâm",
+    hurtbox:{standing:196,crouch:113}, damage:{punch:13,kick:23},
+    recovery:{interval:10000,heal:10,missingHpFraction:.10},
+    healingZone:{radius:250,duration:10000,interval:1000,heal:2,maxHpFraction:.02,enemyDamageScale:.50} },
   go: { name:"Blackhole", system:"fantasy", speed:220, skill:"Màn Trọng Lực", blast:"Hố Đen Tím",
     hurtbox:{standing:212,crouch:123}, damage:{punch:14,kick:24},
     rageWard:{full:.10,empty:.90},
@@ -104,7 +108,7 @@ const CPU = { easy: [335, 245, .20, .35], normal: [190, 160, .43, .62],
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const hasPassiveBlast = profile => profile.punchPassive?.ability==="blast";
 const hasRagePassive = profile => Boolean(profile.punchPassive && !hasPassiveBlast(profile) || profile.rageNormalMultiplier ||
-  profile.rageBoost || profile.rageWard || profile.meow);
+  profile.rageBoost || profile.rageWard || profile.meow || profile.recovery);
 const rageBoost = fighter => fighter.enraged ? ROSTER[fighter.data.id].rageBoost : null;
 function rageWardSlow(fighter) {
   const ward = ROSTER[fighter.data.id].rageWard;
@@ -115,6 +119,11 @@ const weakening = fighter => fighter.weakened?.until > fighter.now ? fighter.wea
 const vanished = fighter => Boolean(fighter.action?.teleport && !fighter.action.fired);
 function fireReleaseReady(owner, source=owner) {
   return Boolean(source.fireRing && (source===owner ? source.fireRing.releaseAt===null : !owner.fireRing));
+}
+function inHealingZone(owner, fighter) {
+  const zone=owner.healingZone;
+  return Boolean(zone && owner.hp>0 && owner.enraged && owner.now+1e-7<zone.endsAt &&
+    Math.abs(fighter.x-zone.x)<=zone.rule.radius);
 }
 const movePriority = { throw:1, punch:2, kick:3, skill:4, blast:4 };
 const edge = (pad, action) => pad.tap.has(action);
@@ -280,12 +289,14 @@ class Duel {
     this.fighters = this.art.map((data, i) => this.createFighter(data,i,i ? 618 : 342,i ? -1 : 1));
   }
   createFighter(data, i, x, dir) {
+    const profile=ROSTER[data.id];
     return {
       data, i, x, y: 0, prevX:x, prevY:0, vy:0, vx:0, dir,
       hp: this.maxHp, maxHp: this.maxHp, rage: 0, guard: 0, guardAt: -500,
       block: false, crouch: false, dash: 0, action: null, reaction: null, enraged: false, invul: 0,
-      balance:false, spirits:null, fireRing:null, powerAt:null, weakened:null, teleportedAt:-Infinity,
-      meow:ROSTER[data.id].meow ? {normal:0,extra:0} : null,
+      balance:false, spirits:null, fireRing:null, healingZone:null, recoveryAt:profile.recovery?.interval,
+      powerAt:null, weakened:null, teleportedAt:-Infinity,
+      meow:profile.meow ? {normal:0,extra:0} : null,
       anim: "idle", animTime: 0, landedAt: -Infinity, now: 0, combo: 0, comboDamage: 0, comboMoves: [],
       pending: blankPad(), chainDirections: [],
     };
@@ -318,6 +329,7 @@ class Duel {
     if (f.rage === 0) {
       f.enraged = false;
       if (f.fireRing?.releaseAt===null) f.fireRing = null;
+      f.healingZone = null;
       if (f.meow) this.damageOverTime = this.damageOverTime.filter(status=>!status.meow || status.attacker!==f);
     }
     if (f.balance && f.rage < ROSTER[f.data.id].balance.cost) f.balance = false;
@@ -325,6 +337,22 @@ class Duel {
   gainFromDamage(attacker, defender, lost, enragedHit) {
     if (!attacker.assistOwner && !attacker.enraged && !enragedHit) this.addRage(attacker, lost * RULES.rageOnDamageDealt);
     if (!defender.enraged) this.addRage(defender, lost * RULES.rageOnDamageTaken);
+  }
+  zoneDamageScale(attacker) {
+    const opponent=this.fighters[1-attacker.i];
+    return inHealingZone(opponent,attacker) ? opponent.healingZone.rule.enemyDamageScale : 1;
+  }
+  loseHp(defender, damage, floor=0) {
+    if (this.fighters.some(owner=>inHealingZone(owner,defender))) floor=1;
+    const lost=Math.min(damage,Math.max(0,defender.hp-floor));
+    defender.hp-=lost;
+    return lost;
+  }
+  heal(fighter, amount) {
+    const restored=Math.min(amount,fighter.maxHp-fighter.hp);
+    if (restored<=0) return;
+    fighter.hp+=restored;
+    this.notify(`+${Number(restored.toFixed(2)).toLocaleString("vi-VN")} HP`,fighter,"#b7ffd7","heal");
   }
   updateRage(f, dt) {
     if (f.enraged) {
@@ -364,6 +392,7 @@ class Duel {
     const boostedBlast = !copied && name === "blast" && actor.teleport && f.now - f.teleportedAt <= actor.teleport.comboWindow;
     const summon = name==="blast" ? profile.assists : null;
     const spirits = name==="blast" ? profile.spirits : null;
+    const healingZone = name==="blast" ? profile.healingZone : null;
     const copyPose = "copy-" + art.id;
     const role = copied && !summon && !spirits ? special?.melee && f.data.clips[this.formPose(f,copyPose)] ? copyPose : "skill" : name;
     const balance = f.enraged && f.balance && f.rage>=actor.balance?.cost &&
@@ -402,7 +431,7 @@ class Duel {
       facing: f.dir, enraged: f.enraged, contactFrame:clip.frames[event?.position ?? 0],
       projectile, melee: special?.melee, sequence, comboDepth: 0, chain, lead, hold,
       art, damageScale:(copied ? PDP_DAMAGE : f.damageScale ?? 1) * (boostedBlast ? 1+actor.teleport.comboDamage : 1),
-      summon, spirits, balance, teleport, fire, fixedCharge:special?.fixedCharge, meow:f.enraged ? f.meow : null,
+      summon, spirits, healingZone, balance, teleport, fire, fixedCharge:special?.fixedCharge, meow:f.enraged ? f.meow : null,
     };
     this.play(f, lead ? this.formPose(f,style.lead) : pose, true);
     if (fire && name==="blast") {
@@ -555,7 +584,7 @@ class Duel {
     if (!defender.hp || defender.invul > 0 || vanished(defender) || ["knockdown", "air-fall"].includes(defender.reaction?.type)) return;
     const profile = ROSTER[contact?.art?.id ?? attacker.data.id];
     const damageScale = contact?.damageScale ?? attacker.damageScale ?? 1;
-    const outgoing = 1 - (weakening(attacker)?.damage ?? 0);
+    const outgoing = (1 - (weakening(attacker)?.damage ?? 0))*this.zoneDamageScale(attacker);
     const credit = attacker.assistOwner ?? attacker;
     const special = profile.specials?.[name];
     const bonus = step ?? shot ?? special;
@@ -589,8 +618,7 @@ class Duel {
       if (damageOnly || defender.guard < 100) {
         if (style?.safe && attacker.action === action) action.duration = Math.min(action.duration,action.time+style.safe);
         const chip = m.cost ? Math.round(directDamage * .15 * rageMultiplier) * damageScale * outgoing : 0;
-        const lost = Math.min(chip, Math.max(0, defender.hp - 1));
-        defender.hp -= lost;
+        const lost = this.loseHp(defender,chip,1);
         this.gainFromDamage(attacker, defender, lost, enragedHit);
         this.notify("ĐỠ", defender, "#a7e8ff");
         this.cue("guard", defender);
@@ -613,8 +641,7 @@ class Duel {
     const fruit = spirits ? (this.random()<.5 ? "strawberry" : "pineapple") : null;
     const fruitDamage = fruit==="pineapple" ? spirits.damage : 0;
     const damage = originalDamage * damageScale * (1 + (balance?.damage ?? 0)) * (1 + fruitDamage) * outgoing;
-    const lost = Math.min(defender.hp, damage);
-    defender.hp -= lost;
+    const lost = this.loseHp(defender,damage);
     if (action?.meow && defender.hp) this.addMeow(attacker,defender,direction,action.meow,Boolean(step && action.sequence?.rush));
     const leech = (balance?.leech ?? 0) + (fruit==="strawberry" ? spirits.leech : 0) + (rageBoost(attacker)?.leech ?? 0);
     if (leech && attacker.hp) attacker.hp = Math.min(attacker.maxHp,attacker.hp + lost*leech);
@@ -683,7 +710,7 @@ class Duel {
     }
     if (!damageOnly) this.shake = style?.shake ?? (type === "knockdown" ? 185 : type === "hurt-light" ? 65 : 120);
     this.cue(type==="hurt-light" ? "hit-light" : name==="blast" || shot ? "impact" : "hit-heavy", defender);
-    const damageLabel = damageOnly ? Number(lost.toFixed(2)).toLocaleString("vi-VN") :
+    const damageLabel = damageOnly || defender.hp===1 && lost<damage ? Number(lost.toFixed(2)).toLocaleString("vi-VN") :
       balance || fruit || outgoing !== 1 ? Number(damage.toFixed(2)).toLocaleString("vi-VN") : damage;
     this.notify(counter ? `PHẢN KÍCH · ${damageLabel}` : zone === "head" ? `ĐẦU · ${damageLabel}` : String(damageLabel), defender);
     if (credit.combo > 1) this.notify(chainStep?.finish ? `${credit.combo} HIT · ${chainStep.finish.name}` : `${credit.combo} HIT`, credit, "#ffe28c","combo");
@@ -948,6 +975,14 @@ class Duel {
   }
   emitMove(f, a) {
     const { name, facing, projectile } = a;
+    if (a.healingZone) {
+      if (f.enraged) {
+        f.healingZone = {art:a.art,rule:a.healingZone,x:f.x,startedAt:f.now,checkedAt:f.now,
+          endsAt:f.now+a.healingZone.duration,contact:0};
+        this.cue("rage",f);
+      }
+      return;
+    }
     if (a.fire) {
       if (name==="skill" && f.enraged) {
         f.fireRing = {art:a.art,rule:a.fire,radius:a.fire.radius,startedAt:f.now,checkedAt:f.now,
@@ -1117,9 +1152,8 @@ class Duel {
       // Allow for rounding from fractional frame durations.
       const elapsed = defender.now + 1e-7;
       while (status.ticks > 0 && defender.hp > 0 && elapsed >= status.nextTick) {
-        const modifier = status.meow ? 1 : 1 - (weakening(attacker)?.damage ?? 0);
-        const lost = Math.min(defender.hp, defender.maxHp * spec.fraction * damageScale * modifier);
-        defender.hp -= lost;
+        const modifier = (status.meow ? 1 : 1 - (weakening(attacker)?.damage ?? 0))*this.zoneDamageScale(attacker);
+        const lost = this.loseHp(defender,defender.maxHp * spec.fraction * damageScale * modifier);
         status.ticks--;
         status.nextTick += spec.interval;
         this.gainFromDamage(attacker, defender, lost, enragedHit);
@@ -1159,8 +1193,7 @@ class Duel {
     }
     for (const {owner,target,ring,damage,burst} of hits) {
       if (!target.hp) continue;
-      const lost = Math.min(target.hp,(damage.damage+target.maxHp*damage.maxHpFraction)*ring.damageScale);
-      target.hp -= lost;
+      const lost = this.loseHp(target,(damage.damage+target.maxHp*damage.maxHpFraction)*ring.damageScale*this.zoneDamageScale(owner));
       this.gainFromDamage(owner,target,lost,true);
       this.notify(`−${Number(lost.toFixed(2))}`,target,burst ? "#ffbf70" : "#ff9d69",burst ? "fire-release" : "fire-tick");
       if (!target.hp || burst && !["knockdown","air-fall"].includes(target.reaction?.type)) {
@@ -1170,6 +1203,33 @@ class Duel {
       if (burst && this.training && !owner.i) {
         Object.assign(this.practice,{hits:1,damage:lost,best:Math.max(1,this.practice.best),chain:""});
       }
+    }
+  }
+  updateHealing() {
+    for (const owner of this.fighters) {
+      if (!owner.hp) {
+        owner.healingZone = null;
+        continue;
+      }
+      const recovery=ROSTER[owner.data.id].recovery;
+      while (recovery && owner.now+1e-7>=owner.recoveryAt) {
+        this.heal(owner,recovery.heal+(owner.maxHp-owner.hp)*recovery.missingHpFraction);
+        owner.recoveryAt+=recovery.interval;
+      }
+      const zone=owner.healingZone;
+      if (!zone) continue;
+      if (!owner.enraged) {
+        owner.healingZone=null;
+        continue;
+      }
+      const time=Math.min(owner.now,zone.endsAt);
+      zone.contact=Math.abs(owner.x-zone.x)<=zone.rule.radius ? zone.contact+time-zone.checkedAt : 0;
+      zone.checkedAt=time;
+      while (zone.contact+1e-7>=zone.rule.interval) {
+        this.heal(owner,zone.rule.heal+owner.maxHp*zone.rule.maxHpFraction);
+        zone.contact=Math.max(0,zone.contact-zone.rule.interval);
+      }
+      if (owner.now+1e-7>=zone.endsAt) owner.healingZone=null;
     }
   }
   endRound() {
@@ -1187,6 +1247,7 @@ class Duel {
     for (const f of this.fighters) {
       f.spirits = null;
       f.fireRing = null;
+      f.healingZone = null;
     }
     if (winner && !winner.reaction && winner.y < 1) {
       winner.action = null;
@@ -1270,12 +1331,14 @@ class Duel {
     this.updateProjectiles(dt);
     this.updateDamageOverTime();
     this.updateFireRings();
+    this.updateHealing();
     if (this.roundMs) this.timer = Math.max(0, this.timer - dt);
     if (this.training) {
       for (const f of this.fighters) if (!f.hp) {
         f.hp = f.maxHp;
         f.weakened = null;
         f.fireRing = null;
+        f.healingZone = null;
       }
       return;
     }
@@ -1322,7 +1385,7 @@ class Duel {
       pad.tap.add("skill");
     } else if (f.enraged && !hasPassiveBlast(profile) && f.rage >= MOVES.blast.cost &&
         (f.now-f.teleportedAt <= (profile.teleport?.comboWindow ?? 0) || (fire ? fireReleaseReady(f) && gap<=fire.burst.radius :
-          profile.spirits ? !f.spirits : profile.assists ? !this.assists[f.i] :
+          profile.healingZone ? !f.healingZone && f.hp<f.maxHp*.80 : profile.spirits ? !f.spirits : profile.assists ? !this.assists[f.i] :
           blast?.rush ? gap <= blast.rush.range : blast?.melee ? gap >= 74 && gap < (blast.hits?.[0].range ?? 230) : gap >= 155 && gap < 420))) {
       pad.tap.add("blast");
     } else if (f.enraged && profile.teleport?.retreatRange && f.teleportedAt===-Infinity && f.rage>=MOVES.skill.cost && gap<190) {

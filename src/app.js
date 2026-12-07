@@ -163,6 +163,9 @@ function meowText({totalFraction,duration,limit}) {
 function waterPunchText({range,cost}) {
   return `Khi Nộ, đòn đấm chuyển thành chưởng nước tầm ${range} px. Mỗi chưởng tốn ${cost} Nộ, chỉ gây sát thương và có thể K.O. trực tiếp.`;
 }
+function recoveryText({interval,heal,missingHpFraction}) {
+  return `Cứ ${interval/1000} giây, hồi ${heal} HP + ${Math.round(missingHpFraction*100)}% máu đã mất ở cả hai dạng.`;
+}
 function showFighter(side) {
   const id=selectedFighter(side);
   const profile=ROSTER[id], art=ASSETS.fighters[id];
@@ -177,6 +180,10 @@ function showFighter(side) {
   const percent=(fraction,health="máu tối đa")=>`${(fraction*100).toLocaleString("vi-VN")}% ${health}`;
   const time=ms=>(ms/1000).toLocaleString("vi-VN");
   function special(action) {
+    if (profile.healingZone && action==="blast") {
+      const {radius,duration,heal,maxHpFraction,interval,enemyDamageScale}=profile.healingZone;
+      return `${profile.blast} · Vùng bán kính ${radius} px trong ${time(duration)} giây hoặc đến khi hết Nộ. Hồi cho người thi triển ${heal} HP + ${percent(maxHpFraction)} mỗi ${time(interval)} giây ở trong vùng. Cả hai giữ ít nhất 1 HP trong vùng và đối thủ gây ít hơn ${Math.round((1-enemyDamageScale)*100)}% sát thương khi ở trong vùng.`;
+    }
     if (profile.fire) {
       const {radius,damage,maxHpFraction,interval,burst}=profile.fire;
       return action==="skill" ?
@@ -252,7 +259,8 @@ function showFighter(side) {
   }
   for (const [label, value] of [
     ["Sát thương", `Đấm ${profile.damage.punch} · Đá ${profile.damage.kick}`],
-    profile.meow ? ["Nội tại", `${profile.skill} · ${meowText(profile.meow)}`] :
+    profile.recovery ? ["Nội tại", `${profile.skill} · ${recoveryText(profile.recovery)}`] :
+      profile.meow ? ["Nội tại", `${profile.skill} · ${meowText(profile.meow)}`] :
       profile.rageWard ? ["Nội tại", `${profile.skill} · ${rageWardText(profile.rageWard)}`] :
       profile.rageBoost ? ["Nội tại", `${profile.skill} · Khi Nộ Khí, ${rageBoostText(profile.rageBoost)}`] :
       profile.rageNormalMultiplier ? ["Nội tại", `${profile.skill} · Khi Nộ Khí, đấm, đá và vật gây gấp ${profile.rageNormalMultiplier} lần sát thương`] :
@@ -511,10 +519,11 @@ function start() {
   byId("guide-pickle").hidden=!player.punchPassive || passiveBlast;
   byId("guide-kim").hidden=!player.rageNormalMultiplier;
   const passiveGuide=byId("guide-rage-passive");
-  passiveGuide.hidden=!player.rageBoost && !player.rageWard && !player.meow && !passiveBlast;
+  passiveGuide.hidden=!player.rageBoost && !player.rageWard && !player.meow && !player.recovery && !passiveBlast;
   if (!passiveGuide.hidden) {
     passiveGuide.querySelector("dt").textContent=passiveBlast ? player.blast : player.skill;
-    passiveGuide.querySelector("dd").textContent=passiveBlast ? waterPunchText(player.punchPassive) : player.meow ? meowText(player.meow) :
+    passiveGuide.querySelector("dd").textContent=passiveBlast ? waterPunchText(player.punchPassive) :
+      player.recovery ? recoveryText(player.recovery) : player.meow ? meowText(player.meow) :
       player.rageWard ? rageWardText(player.rageWard) : `Khi Nộ Khí, ${rageBoostText(player.rageBoost)}`;
   }
   byId("key-skill").textContent=player.skill;
@@ -968,6 +977,10 @@ function draw(interpolation=1) {
   ctx.save();
   if (game.shake) ctx.translate(Math.sin(game.shake*.21)*game.shake*.017,0);
   drawEffects(true);
+  for (const f of game.fighters) {
+    const zone=f.healingZone;
+    if (zone) effect(zone.art,"healing-zone",f.now-zone.startedAt,zone.x,RULES.ground+3,zone.rule.radius/150,.87);
+  }
   for (const f of game.fighters) drawFireRing(f,interpolation,false);
   for (const f of game.assists) if (f) drawFighter(f,interpolation);
   for (const f of game.fighters) drawFighter(f,interpolation);
@@ -1029,7 +1042,9 @@ function updateHUD() {
     const weakened=Boolean(weakening(f));
     h.form.classList.toggle("weakened",weakened);
     const releaseAt=f.fireRing?.releaseAt;
-    h.form.textContent=releaseAt!=null ? `FLAME ON! ${Math.max(1,Math.ceil((releaseAt-f.now)/1000))}s` :
+    const zone=f.healingZone;
+    h.form.textContent=zone ? `CHÚ TÂM ${Math.max(1,Math.ceil((zone.endsAt-f.now)/1000))}s` :
+      releaseAt!=null ? `FLAME ON! ${Math.max(1,Math.ceil((releaseAt-f.now)/1000))}s` :
       f.fireRing ? "LỬA ĐỊA NGỤC" : weakened ? "SUY YẾU" : f.balance ? "CÂN BẰNG" :
       f.enraged ? "ĐANG NỘ" : f.rage>=RULES.rageMax ? "NỘ KHÍ ĐẦY" : "NỘ KHÍ";
   }
