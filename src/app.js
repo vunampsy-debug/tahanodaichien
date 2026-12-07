@@ -828,6 +828,17 @@ function effect(asset, id, time, x, y, scale, opacity=1) {
   const {frame,index} = frameAt(asset.effects[id],time);
   tile(asset.fx,frame,x,y,scale,opacity,asset.registration.origins[id]?.[index]);
 }
+function drawEffects(behindFighters) {
+  for (const fx of game.effects) {
+    const art=fx.art ?? fx.owner.data;
+    if (Boolean(art.effects[fx.effect].behindFighters)!==behindFighters) continue;
+    ctx.save();
+    ctx.translate(fx.x,fx.y);
+    ctx.scale(fx.dir,1);
+    effect(art,fx.effect,fx.elapsed,0,0,fx.scale);
+    ctx.restore();
+  }
+}
 function drawFireRing(fighter, interpolation, foreground) {
   const ring=fighter.fireRing;
   if (!ring) return;
@@ -956,17 +967,12 @@ function draw(interpolation=1) {
   ctx.fillStyle=tone;ctx.fillRect(0,0,960,119);
   ctx.save();
   if (game.shake) ctx.translate(Math.sin(game.shake*.21)*game.shake*.017,0);
+  drawEffects(true);
   for (const f of game.fighters) drawFireRing(f,interpolation,false);
   for (const f of game.assists) if (f) drawFighter(f,interpolation);
   for (const f of game.fighters) drawFighter(f,interpolation);
   for (const f of game.fighters) drawFireRing(f,interpolation,true);
-  for (const fx of game.effects) {
-    ctx.save();
-    ctx.translate(fx.x,fx.y);
-    ctx.scale(fx.dir,1);
-    effect(fx.art ?? fx.owner.data,fx.effect,fx.elapsed,0,0,fx.scale);
-    ctx.restore();
-  }
+  drawEffects(false);
   for(const p of game.projectiles) {
     if (p.delay>0) continue;
     const a=p.art;
