@@ -472,10 +472,10 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
   transform: translateX(-50%);
   width: max-content;
   max-width: 96%;
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, max-content));
   align-items: baseline;
   justify-content: center;
-  flex-wrap: wrap;
   gap: 0 8px;
   padding: 2px 6px;
   border: 1px solid var(--line);
@@ -484,6 +484,7 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
 }
 .practice-results output { color: var(--gold); font-size: clamp(10px,2.7cqi,16px); }
 .practice-results span { color: var(--soft); font-size: clamp(9px,2.1cqi,13px); }
+.practice-results .practice-chain { grid-column: 1 / -1; text-align: center; color: var(--gold); }
 .practice-options { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .practice-options label { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; color: var(--soft); }
 .practice-options select { padding-inline: 7px; font-size: .85rem; }
@@ -647,6 +648,11 @@ dialog::backdrop { background: #050b19d9; }
   outline-offset: -2px;
 }
 .guide-panels h3 { color: var(--gold); margin-bottom: 8px; font-size: 1rem; }
+.guide-chains { grid-column: 1 / -1; }
+.guide-chains p { margin-bottom: 8px; color: var(--soft); }
+.guide-chains details { margin-bottom: 6px; }
+.guide-chains summary { padding: 6px 8px; cursor: pointer; color: var(--cyan); background: var(--well); }
+.guide-chains .keys { margin-top: 4px; }
 .guide-control-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
 .guide-control-choice select { flex: 1; min-width: 118px; font-size: 16px; }
 .control-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; padding: 0; margin: 0 0 8px; list-style: none; }

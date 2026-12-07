@@ -135,6 +135,7 @@
       </div>
       <div class="match-call" id="banner" role="status" aria-live="polite" hidden><b id="banner-title"></b><span id="banner-detail"></span></div>
       <div class="practice-results" id="practice-results" hidden>
+        <span class="practice-chain" id="practice-chain" role="status" hidden></span>
         <output id="practice-result" aria-live="polite">0 đòn · 0 sát thương</output>
         <span id="practice-best">Dài nhất 0 đòn</span>
       </div>
@@ -234,7 +235,7 @@
         <div><dt>Vật</dt><dd>Giữ Đỡ rồi bấm Đấm ở gần đối thủ.</dd></div>
         <div><dt>Nộ Khí</dt><dd>Bấm nút Nộ Khí khi thanh Nộ đầy.</dd></div>
         <div><dt>Kỹ năng</dt><dd>Khi đang Nộ, giữ <kbd>↑</kbd> để dùng Chiêu 1 hoặc <kbd>↓</kbd> để dùng Chiêu 2, rồi chạm Nộ Khí. Với joystick, gạt cần theo hướng tương ứng. Chiêu nội tại tự kích hoạt.</dd></div>
-        <div><dt>Nối đòn</dt><dd>Đấm → Đá → Đấm hoặc Đá → Đấm → Đá. Bấm đòn sau ngay khi đòn trước trúng.</dd></div>
+        <div><dt>Nối đòn</dt><dd>Bấm đòn tiếp theo ngay khi đòn trước trúng. Xem các chuỗi bên dưới.</dd></div>
       </dl>
     </section>
     <section aria-labelledby="guide-keyboard-title">
@@ -257,6 +258,11 @@
         <div><dt>Combo</dt><dd><kbd data-key="punch">Q</kbd> → <kbd data-key="kick">W</kbd> → <kbd data-key="punch">Q</kbd> đẩy ngã. <kbd data-key="kick">W</kbd> → <kbd data-key="punch">Q</kbd> → <kbd data-key="kick">W</kbd> hất tung. Giữ <kbd>↓</kbd> với <kbd data-key="punch">Q</kbd> → <kbd data-key="kick">W</kbd> để quét ngã.</dd></div>
         <div><dt>Tạm dừng</dt><dd><kbd>Esc</kbd> hoặc <kbd>P</kbd></dd></div>
       </dl>
+    </section>
+    <section class="guide-chains" id="chain-guide" aria-labelledby="guide-chains-title">
+      <h3 id="guide-chains-title">Combo chuỗi</h3>
+      <p>Tiến là hướng về đối thủ, Lùi là hướng ngược lại. Dấu + nghĩa là giữ hướng và bấm đòn. Dấu → nghĩa là bấm nối tiếp.</p>
+      <p>Trong Phòng tập, tên combo hiện khi đòn cuối trúng.</p>
     </section>
   </div>
 </dialog>

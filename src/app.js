@@ -324,10 +324,12 @@ function clearPad() {
   heldInputs.clear();
   pad.held.clear();
   pad.tap.clear();
+  pad.chainInputs.length = 0;
   pad.dash = 0;
   if (game) {
     game.fighters[0].pending = blankPad();
     game.fighters[0].powerAt = null;
+    game.fighters[0].chainDirections.length = 0;
   }
   directions.clear();
   resetStick();
@@ -340,6 +342,8 @@ function press(action) {
   if (pad.held.has(action)) return;
   pad.held.add(action);
   pad.tap.add(action);
+  if (action === "punch" || action === "kick") pad.chainInputs.push({action,held:new Set(pad.held)});
+  else if (isChainDirection(action)) pad.chainInputs.push({action});
   if (action === "power" || action === "high" || action === "crouch") {
     // Capture overlapping presses before either input can be released between ticks.
     const special = rageChord(pad);
@@ -350,6 +354,31 @@ function press(action) {
   if (now - (directions.get(action) ?? -999) <= 255) pad.dash = action === "left" ? -1 : 1;
   directions.set(action, now);
 }
+function fillChainGuide() {
+  const labels={F:"Tiến",B:"Lùi",U:"Lên",D:"Xuống",P:"Đấm",K:"Đá"};
+  const showStep = step => [...step.token].map(key=>labels[key]).join(" + ");
+  const guide = byId("chain-guide");
+  for (const [level,label] of ["Cơ bản","Trung cấp","Nâng cao"].entries()) {
+    const details=document.createElement("details");
+    details.open=level===0;
+    const title=document.createElement("summary");
+    title.textContent=label;
+    const entries=document.createElement("dl");
+    entries.className="keys";
+    for (const route of CHAIN_RECIPES.filter(item=>item.level===level)) {
+      const entry=document.createElement("div");
+      const name=document.createElement("dt");
+      const buttons=document.createElement("dd");
+      name.textContent=route.name;
+      buttons.textContent=route.steps.flatMap(step=>step.motion ? [labels[step.motion],showStep(step)] : [showStep(step)]).join(" → ");
+      entry.append(name,buttons);
+      entries.append(entry);
+    }
+    details.append(title,entries);
+    guide.append(details);
+  }
+}
+fillChainGuide();
 function updateTouchButtons() {
   for (const button of touchButtons) button.classList.toggle("held",pad.held.has(button.dataset.action));
 }
@@ -753,7 +782,7 @@ function bodyPose(f) {
       const landing=jump.events.find(e=>e.name==="impact")?.at_ms ?? 0;
       const idle=jump.milliseconds-jump.durations.at(-1);
       time=landing+Math.max(0,idle-landing-1)*age/116;
-    } else if (["hurt-light","hurt-heavy"].includes(f.reaction?.type)) {
+    } else if (["hurt-light","hurt-heavy","air-juggle"].includes(f.reaction?.type)) {
       time*=f.data.clips[name].milliseconds/f.reaction.duration;
     }
   }
@@ -961,10 +990,13 @@ function updateHUD() {
   byId("timer").textContent=game.roundMs?String(Math.ceil(game.timer/1000)):"∞";
   byId("round").textContent=game.training ? "Tập" : "Hiệp "+game.round;
   if (game.training) {
-    const {hits,damage,best}=game.practice;
+    const {hits,damage,best,chain}=game.practice;
     const result=byId("practice-result");
     const current=`${hits} đòn · ${practiceNumber.format(damage)} sát thương`;
     if (result.textContent!==current) result.textContent=current;
+    const name=byId("practice-chain");
+    if (name.textContent!==chain) name.textContent=chain;
+    name.hidden=!chain;
     byId("practice-best").textContent=`Dài nhất ${best} đòn`;
   }
   const result=game.roundWinner===0?"Bạn thắng":game.roundWinner===1?"Máy thắng":"Hòa";
@@ -999,7 +1031,7 @@ function frame(now) {
           syncMusic();
           byId("rematch").focus({preventScroll:true});
         }
-        pad.tap.clear();pad.dash=0;dtCarry-=step;
+        pad.tap.clear();pad.chainInputs.length=0;pad.dash=0;dtCarry-=step;
       }
     }
     draw(clamp(dtCarry/(1000/60),0,1));

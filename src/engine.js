@@ -83,7 +83,7 @@ const ROSTER = {
       {damage:10,missingHpFraction:.50},
     ]}} },
 };
-const REACTION_TIME = { "hurt-light": 200, "hurt-heavy": 250, stun: 900, knockdown: 1000, "air-fall": 2000, getup: 450, parry: 230 };
+const REACTION_TIME = { "hurt-light": 200, "hurt-heavy": 250, stun: 900, "air-juggle": 420, knockdown: 1000, "air-fall": 2000, getup: 450, parry: 230 };
 const CPU = { easy: [335, 245, .20, .35], normal: [190, 160, .43, .62],
   hard: [124, 108, .65, .82], nightmare: [84, 79, .75, .95] };
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
@@ -103,9 +103,87 @@ const pressed = (pad, action) => edge(pad, action) || attackHeld(pad).has(action
 const hasAttackInput = pad => edge(pad,"punch") || edge(pad,"kick") || edge(pad,"power") ||
   edge(pad,"high") || edge(pad,"crouch");
 const normalFamily = name => name?.startsWith("punch") ? "punch" : name?.startsWith("kick") ? "kick" : "";
-const hitReaction = reaction => ["hurt-light","hurt-heavy","stun"].includes(reaction?.type);
+const hitReaction = reaction => ["hurt-light","hurt-heavy","stun","air-juggle"].includes(reaction?.type);
 const LINK_WINDOW = 100;
 const CHORD_WINDOW = 100;
+const CHAIN_WINDOW = 175;
+const MOTION_WINDOW = 340;
+const CHAIN_STYLES = {
+  advance: {velocity:315, trail:true}, retreat: {velocity:-205, range:155, push:35},
+  approach: {lead:"run", velocity:560, range:121, trail:true},
+  slide: {lead:"run", velocity:525, pose:"kick-low", push:45, trail:true},
+  overhead: {lead:"jump", hop:185, pose:"punch-high", level:"high", band:[78,190], velocity:325},
+  antiair: {band:[105,245]}, launch: {launch:410, band:[74,229], push:40},
+  pop: {launch:305, band:[70,221], push:36}, airLink: {lead:"jump", hop:170, band:[64,232]},
+  dizzy: {startup:1.18, stun:400, hitstop:105, velocity:380, push:44, hold:42},
+  press: {push:145, hitstop:80, safe:122, velocity:260},
+  sweep: {reaction:"knockdown", push:215, hitstop:93},
+  drive: {push:485, hold:45, hitstop:98, velocity:325, shake:132},
+  retreatKick: {push:145, velocity:-290, range:167, hitstop:78},
+  airFinish: {reaction:"air-fall", launch:375, push:180, band:[53,246], hitstop:95},
+  airDrive: {reaction:"air-fall", launch:255, push:490, hold:45, band:[45,242], hitstop:100, shake:135},
+};
+function chainRecipe(level, name, pattern, styles={}) {
+  return {level,name,steps:pattern.split(" ").map((part,index)=>{
+    const [motion, token] = part.includes("/") ? part.split("/") : [null,part];
+    return {motion,token,style:styles[index]};
+  })};
+}
+const CHAIN_RECIPES = [
+  chainRecipe(0,"Tam liên áp sát","P P FP",{2:"press"}),
+  chainRecipe(0,"Quét ngã nhanh","DP P DK",{2:"sweep"}),
+  chainRecipe(0,"Liên hoàn đẩy xa","P K FK",{2:"drive"}),
+  chainRecipe(0,"Đánh rút giữ tầm","P BP BK",{2:"retreatKick"}),
+  chainRecipe(1,"Đổi tầng ép góc","DP DK FP FK",{3:"drive"}),
+  chainRecipe(1,"Lao kích đột ngột","F/FP P FK",{2:"drive"}),
+  chainRecipe(1,"Thoát góc phản công","BP BK FP DK",{3:"sweep"}),
+  chainRecipe(1,"Chặn trên quét dưới","UP P K DK",{3:"sweep"}),
+  chainRecipe(1,"Bổ đầu phá ngồi thủ","DP F/DP K FK",{3:"drive"}),
+  chainRecipe(2,"Hất tung dứt điểm","P P UK FP",{3:"airFinish"}),
+  chainRecipe(2,"Đá móc nối không","DP UK UP FK",{2:"airLink",3:"airDrive"}),
+  chainRecipe(2,"Lướt thấp đảo tầng","D/FK UP P FK",{1:"pop",3:"airDrive"}),
+  chainRecipe(2,"Đá xoay gây choáng","BP P B/FK DK",{2:"dizzy",3:"sweep"}),
+  chainRecipe(2,"Liên hoàn toàn diện","F/FP DP UK P FK",{4:"airDrive"}),
+];
+const CHAIN_VARIANTS = {"F/FP":"approach", "D/FK":"slide", "F/DP":"overhead", FP:"advance", BP:"retreat", BK:"retreat", UP:"antiair", UK:"launch"};
+const chainDirection = (direction, facing) => direction === "crouch" ? "D" :
+  direction === (facing > 0 ? "right" : "left") ? "F" : "B";
+const isChainDirection = action => action === "left" || action === "right" || action === "crouch";
+function chainCommand(f, other, pad) {
+  const facing = vanished(other) || f.x === other.x ? f.dir : f.x < other.x ? 1 : -1;
+  const move = edge(pad,"kick") ? "kick" : edge(pad,"punch") ? "punch" : null;
+  const inputs = pad.chainInputs?.length ? pad.chainInputs : [...pad.tap].map(action=>({action}));
+  const directions = f.chainDirections.filter(input=>f.now-input.at<=MOTION_WINDOW);
+  const motions = new Set(directions.filter(input=>input.at<f.now).map(input=>input.direction));
+  let held = attackHeld(pad);
+  for (const input of inputs) {
+    if (isChainDirection(input.action)) directions.push({direction:chainDirection(input.action,facing),at:f.now,bufferFrame:input.bufferFrame});
+    if (move && input.action === move) {
+      if (input.held) held = input.held;
+      for (const direction of directions) {
+        if (direction.bufferFrame !== undefined && direction.bufferFrame !== input.bufferFrame) motions.add(direction.direction);
+      }
+    }
+  }
+  f.chainDirections = move ? [] : directions.slice(-8);
+  if (!move) return null;
+  const horizontal = held.has("left") !== held.has("right") ? chainDirection(held.has("left") ? "left" : "right",facing) : "";
+  const modifier = held.has("crouch") ? "D" : held.has("high") ? "U" : horizontal;
+  return {move, token:modifier+(move === "punch" ? "P" : "K"), facing, motions, held};
+}
+function matchChain(command, previous) {
+  if (!command) return null;
+  const index = previous ? previous.index+1 : 0;
+  const routes = (previous?.routes ?? CHAIN_RECIPES).filter(route=>{
+    const step = route.steps[index];
+    return step?.token === command.token && (!step.motion || command.motions.has(step.motion));
+  });
+  if (!routes.length) return null;
+  const step = routes[0].steps[index];
+  const finish = routes.find(route=>route.steps.length === index+1);
+  const style = CHAIN_STYLES[step.style ?? CHAIN_VARIANTS[step.motion ? `${step.motion}/${step.token}` : step.token]];
+  return {routes,index,finish,style,command};
+}
 function rageChord(pad, bufferedPower = false) {
   if (edge(pad,"rage-blast")) return "blast";
   if (edge(pad,"rage-skill")) return "skill";
@@ -122,7 +200,7 @@ function rageChord(pad, bufferedPower = false) {
 const NORMAL_LINK_STUN = 333;
 const MAX_NORMAL_CANCELS = 2;
 const COMBO_ADVANCE = 305;
-const blankPad = () => ({ held: new Set(), tap: new Set(), dash: 0 });
+const blankPad = () => ({ held: new Set(), tap: new Set(), dash: 0, chainInputs: [] });
 const hurtHeight = f => {
   const box = ROSTER[f.data.id].hurtbox;
   return f.crouch ? box?.crouch ?? 107 : box?.standing ?? 195;
@@ -158,7 +236,7 @@ class Duel {
     this.cpuTimer = 0;
     this.cpuGuard = 0;
     if (training) {
-      this.practice = {mode:"idle", defend:false, hits:0, damage:0, best:0};
+      this.practice = {mode:"idle", defend:false, hits:0, damage:0, best:0, chain:""};
       this.resetPractice();
     } else this.nextRound();
   }
@@ -188,7 +266,7 @@ class Duel {
       block: false, crouch: false, dash: 0, action: null, reaction: null, enraged: false, invul: 0,
       balance:false, spirits:null, powerAt:null, weakened:null, teleportedAt:-Infinity,
       anim: "idle", animTime: 0, landedAt: -Infinity, now: 0, combo: 0, comboDamage: 0, comboMoves: [],
-      pending: blankPad(),
+      pending: blankPad(), chainDirections: [],
     };
   }
   resetPractice() {
@@ -197,7 +275,7 @@ class Duel {
     this.phase = "fight";
     Object.assign(this.fighters[0],{x:441,prevX:441,rage:RULES.rageMax});
     Object.assign(this.fighters[1],{x:519,prevX:519});
-    Object.assign(this.practice,{defend:false,hits:0,damage:0});
+    Object.assign(this.practice,{defend:false,hits:0,damage:0,chain:""});
   }
   setPracticeMode(mode) {
     this.practice.mode = mode;
@@ -231,8 +309,9 @@ class Duel {
     }
   }
   formPose(f, name, en = f.enraged) { return en ? f.data.forms[name] ?? name : name; }
-  start(f, input) {
+  start(f, input, chain = null) {
     f.powerAt = null;
+    f.chainDirections.length = 0;
     const actor = ROSTER[f.data.id];
     const copied = input==="skill" && actor.copyBlast;
     const art = copied ? this.fighters[1-f.i].data : f.data;
@@ -251,7 +330,11 @@ class Duel {
     const move = MOVES[name];
     const event = clip.events.find(e => ["hit", "custom:slash", "custom:projectile", f.data.formEvent].includes(e.name));
     const animationAt = move?.at ?? event?.at_ms ?? 0;
-    const at = teleport?.vanish ?? special?.charge ?? animationAt;
+    const style = chain?.style;
+    const lead = style?.lead ? 50 : 0;
+    const hold = style?.hold ?? 0;
+    const startup = style?.startup ?? (chain ? chain.index ? .76 : .94 : 1);
+    const at = teleport?.vanish ?? special?.charge ?? animationAt * startup + lead;
     const visibleFrames = clip.durations[event?.position ?? 0];
     const sequence = special?.hits && {
       hits:clip.events.filter(e=>e.name==="hit").map((e,index)=>({...special.hits[index], at:e.at_ms})),
@@ -260,7 +343,7 @@ class Duel {
       landed:0,
     };
     let projectile = profile.projectiles?.[name];
-    if (f.enraged && name === "punch" && profile.punchPassive) {
+    if (f.enraged && name === "punch" && profile.punchPassive && (!chain || !chain.index && chain.command.token === "P")) {
       const passive = profile.punchPassive;
       const base = Math.round(baseDamage(profile, name) * RULES.enragedDamage);
       projectile = { ...passive, shots:[{damage:Number((base * (1 + passive.bonus)).toFixed(2))}], sound:"paddle-an" };
@@ -268,13 +351,18 @@ class Duel {
     f.action = {
       name, pose, time: 0, fired: false,
       at, animationAt, activeUntil: (clip.events.find(e=>e.name==="active_end")?.at_ms ?? animationAt + visibleFrames) + at - animationAt,
-      duration: (move?.duration ?? clip.milliseconds) + at - animationAt,
+      duration: (move?.duration ?? clip.milliseconds) + at - animationAt + hold,
       facing: f.dir, enraged: f.enraged, contactFrame:clip.frames[event?.position ?? 0],
-      projectile, melee: special?.melee, sequence, comboDepth: 0,
+      projectile, melee: special?.melee, sequence, comboDepth: 0, chain, lead, hold,
       art, damageScale:(copied ? PDP_DAMAGE : f.damageScale ?? 1) * (boostedBlast ? 1+actor.teleport.comboDamage : 1),
       summon, spirits, balance, teleport, fixedCharge:special?.fixedCharge,
     };
-    this.play(f, pose, true);
+    this.play(f, lead ? this.formPose(f,style.lead) : pose, true);
+    if (chain && (chain.index || style?.velocity !== undefined)) {
+      f.vx = f.dir * (style?.velocity ?? COMBO_ADVANCE);
+      if (style?.trail) this.dust(f,5);
+      if (style?.hop) { f.y = Math.max(f.y,.2); f.vy = style.hop; }
+    }
     if (teleport) {
       f.vx = 0;
       this.teleportEffect(f,"teleport-out");
@@ -289,7 +377,7 @@ class Duel {
     if (move?.cost) this.notify(copied ? `${actor.skill} · ${profile.blast}` : boostedBlast ? `${actor.blast} ×1,5` : actor[input],
       f, f.data.id === "nam" ? "#ffdbac" : "#ffb5cb","ability");
   }
-  beginAttack(f, input, pad, grounded) {
+  beginAttack(f, input, pad, grounded, chain = null) {
     const profile = ROSTER[f.data.id];
     if (input === "skill" && profile.balance) {
       if (!grounded) return false;
@@ -307,43 +395,46 @@ class Duel {
       return false;
     }
     const normal = normalFamily(input);
-    const ranged = normal === "punch" && f.enraged && profile.punchPassive;
-    const held = attackHeld(pad);
+    const ranged = normal === "punch" && f.enraged && profile.punchPassive && (!chain || !chain.index && chain.command.token === "P");
+    const held = chain?.command.held ?? attackHeld(pad);
     const low = grounded && held.has("crouch");
-    const name = normal && !ranged ? input + (low ? "-low" : held.has("high") ? "-high" : "") : input;
+    const name = chain?.style?.pose ?? (normal && !ranged ? input + (low ? "-low" : held.has("high") ? "-high" : "") : input);
     const cost = MOVES[name].cost ?? 0;
     if (cost && (!f.enraged || f.rage < cost)) {
       if (f.i === 0) this.notify(f.enraged ? "THIẾU NỘ KHÍ" : "CẦN BẬT NỘ KHÍ",f);
       return false;
     }
     if (!grounded && (input === "throw" || cost)) return false;
-    f.crouch = low && !ranged && !cost;
-    this.start(f,name);
+    f.crouch = chain ? name.endsWith("-low") : low && !ranged && !cost;
+    if (chain) f.dir = chain.command.facing;
+    this.start(f,name,chain);
     if (cost) this.spendRage(f,cost);
     return true;
   }
-  linkAttack(f, other, pad) {
+  linkAttack(f, other, pad, command) {
     const a = f.action;
     const family = normalFamily(a.name);
-    if (!family || f.y > .1) return false;
+    if (!family || f.y > .1 && !a.chain?.style?.hop) return false;
     const special = rageChord(pad);
     if (special && !a.fired && !a.comboDepth && a.time <= CHORD_WINDOW) {
       return this.beginAttack(f,special,pad,true) && f.action !== a;
     }
     const next = family === "punch" ? "kick" : "punch";
-    if (a.time >= a.at - LINK_WINDOW && (special || edge(pad,next))) {
-      a.link = {move:special ?? next, at:a.time, held:new Set(attackHeld(pad))};
+    const chain = !special && a.chain && !a.chain.finish ? matchChain(command,a.chain) : null;
+    const window = chain ? CHAIN_WINDOW : LINK_WINDOW;
+    if (a.time >= a.at - window && (special || chain || edge(pad,next))) {
+      a.link = {move:special ?? chain?.command.move ?? next, at:a.time, held:new Set(command?.held ?? attackHeld(pad)), chain, window};
     }
     const link = a.link;
-    if (!link || a.hitAt === undefined || a.time - link.at > LINK_WINDOW ||
-        a.time - a.hitAt > LINK_WINDOW || !hitReaction(other.reaction) || other.reaction.source !== f.i) return false;
+    if (!link || a.hitAt === undefined || a.time - link.at > link.window ||
+        a.time - a.hitAt > link.window || !hitReaction(other.reaction) || other.reaction.source !== f.i) return false;
     a.link = null;
     const normal = normalFamily(link.move);
-    if (normal && (a.projectile || a.comboDepth >= MAX_NORMAL_CANCELS)) return false;
-    if (!this.beginAttack(f,link.move,{held:link.held},true)) return false;
+    if (normal && !link.chain && (a.projectile || a.comboDepth >= MAX_NORMAL_CANCELS)) return false;
+    if (!this.beginAttack(f,link.move,{held:link.held},f.y<=.1,link.chain)) return false;
     if (f.action === a) return false;
     f.action.comboDepth = a.comboDepth + 1;
-    if (normal) f.vx = f.action.facing * COMBO_ADVANCE;
+    if (normal && !link.chain) f.vx = f.action.facing * COMBO_ADVANCE;
     return true;
   }
   play(f, anim, reset = false) {
@@ -360,15 +451,16 @@ class Duel {
   react(f, type, direction, push, rageArt = f.enraged) {
     f.action = null;
     f.powerAt = null;
+    f.chainDirections.length = 0;
     f.block = false;
     f.crouch = false;
     f.dash = 0;
     f.dir = -direction;
-    const pose = this.formPose(f, type, rageArt);
+    const pose = this.formPose(f, type === "air-juggle" ? "hurt-heavy" : type, rageArt);
     const duration = REACTION_TIME[type];
     f.reaction = { type, pose, left:duration, duration, rageArt };
     f.vx = direction * push;
-    if (type === "air-fall") { f.y = Math.max(1, f.y); f.vy = Math.max(235, f.vy); }
+    if (type === "air-fall" || type === "air-juggle") { f.y = Math.max(1, f.y); f.vy = Math.max(235, f.vy); }
     this.play(f, pose, true);
   }
   strike(attacker, defender, name, direction, zone="body", enragedHit=attacker.enraged, contact=null) {
@@ -376,6 +468,9 @@ class Duel {
     const step = contact?.step;
     const lightShot = contact?.light;
     const m = lightShot ? NOTE_IMPACT : MOVES[name];
+    const action = contact?.a ?? contact?.action;
+    const chainStep = action?.chain;
+    const style = chainStep?.style;
     if (!defender.hp || defender.invul > 0 || vanished(defender) || ["knockdown", "air-fall"].includes(defender.reaction?.type)) return;
     const profile = ROSTER[contact?.art?.id ?? attacker.data.id];
     const damageScale = contact?.damageScale ?? attacker.damageScale ?? 1;
@@ -389,7 +484,8 @@ class Duel {
     const fixed = bonus || profile.fixedSpecialDamage && m.cost > 0;
     const rageMultiplier = enragedHit && !fixed ? profile.rageNormalMultiplier ?? RULES.enragedDamage : 1;
     const frontal = defender.dir === -direction;
-    const matchingGuard = m.level === "low" ? defender.crouch : m.level === "high" ? !defender.crouch : true;
+    const level = style?.level ?? m.level;
+    const matchingGuard = level === "low" ? defender.crouch : level === "high" ? !defender.crouch : true;
     if (name !== "throw" && frontal && defender.block && matchingGuard) {
       this.resetCombo(credit);
       const timing = defender.now - defender.guardAt;
@@ -410,6 +506,7 @@ class Duel {
       defender.guard = clamp(defender.guard + m.guard, 0, 100);
       defender.vx = direction * 70;
       if (defender.guard < 100) {
+        if (style?.safe && attacker.action === action) action.duration = Math.min(action.duration,action.time+style.safe);
         const chip = m.cost ? Math.round(directDamage * .15 * rageMultiplier) * damageScale * outgoing : 0;
         const lost = Math.min(chip, Math.max(0, defender.hp - 1));
         defender.hp -= lost;
@@ -461,21 +558,29 @@ class Duel {
       if (chain) credit.comboMoves.push(chain);
       else credit.comboMoves.length = 0;
     }
-    const signature = attacker === credit ? credit.comboMoves.slice(-3).join("") : "";
+    const signature = attacker === credit && !chainStep ? credit.comboMoves.slice(-3).join("") : "";
     const route = ["PPP","PKP"].includes(signature) ? "push" :
       ["KKK","KKP","KPK"].includes(signature) ? "lift" : signature === "PPK" ? "slam" : "";
-    const forcedStun = bonus?.stun;
+    const forcedStun = style?.stun ?? bonus?.stun;
     const launched = ((!lightShot && !forcedStun) || !defender.hp) &&
       (name === "throw" || m.reaction === "air-fall" || defender.y > 12 || route === "lift" || route === "slam");
     const stuns = forcedStun || (!lightShot && (credit.combo+1)%5 === 0);
-    const type = launched ? "air-fall" : !defender.hp || route === "push" ? "knockdown" :
+    const continuing = chainStep?.routes.length && !chainStep.finish;
+    const staysAirborne = style?.launch || defender.y > 12;
+    let type = launched ? "air-fall" : !defender.hp || route === "push" ? "knockdown" :
       step?.reaction ?? special?.reaction ?? (stuns ? "stun" : m.reaction);
-    this.react(defender, type, direction, (step?.push ?? special?.push ?? m.push) + (route === "push" || signature === "KKP" ? 108 : 0));
+    if (defender.hp && continuing) type = forcedStun ? "stun" : staysAirborne ? "air-juggle" :
+      m.reaction === "hurt-light" ? "hurt-light" : "hurt-heavy";
+    if (defender.hp && style?.reaction) type = style.reaction;
+    const push = style?.push ?? (continuing ? chainStep.index ? 32 : 62 : step?.push ?? special?.push ?? m.push);
+    this.react(defender, type, direction, push + (route === "push" || signature === "KKP" ? 108 : 0));
     defender.reaction.source = attacker.i;
     if (family && attacker.y <= .1 && defender.y <= .1 && ["hurt-light","hurt-heavy"].includes(type)) {
       defender.reaction.left = defender.reaction.duration = NORMAL_LINK_STUN;
     }
     if (forcedStun && type === "stun") defender.reaction.left = defender.reaction.duration = forcedStun;
+    if (style?.launch && ["air-juggle","air-fall"].includes(type)) defender.vy = style.launch;
+    if (continuing && name === "kick-low") defender.reaction.linkFall = true;
     if (route === "slam") {
       defender.vy = 415;
       defender.reaction.slam = true;
@@ -489,12 +594,13 @@ class Duel {
       this.practice.hits = credit.combo;
       this.practice.damage = credit.comboDamage;
       this.practice.best = Math.max(this.practice.best,credit.combo);
+      this.practice.chain = chainStep?.finish?.name ?? "";
     }
-    this.shake = type === "knockdown" ? 185 : type === "hurt-light" ? 65 : 120;
+    this.shake = style?.shake ?? (type === "knockdown" ? 185 : type === "hurt-light" ? 65 : 120);
     this.cue(type==="hurt-light" ? "hit-light" : name==="blast" || shot ? "impact" : "hit-heavy", defender);
     const damageLabel = balance || fruit || outgoing !== 1 ? Number(damage.toFixed(2)).toLocaleString("vi-VN") : damage;
     this.notify(counter ? `PHẢN KÍCH · ${damageLabel}` : zone === "head" ? `ĐẦU · ${damageLabel}` : String(damageLabel), defender);
-    if (credit.combo > 1) this.notify(`${credit.combo} HIT`, credit, "#ffe28c","combo");
+    if (credit.combo > 1) this.notify(chainStep?.finish ? `${credit.combo} HIT · ${chainStep.finish.name}` : `${credit.combo} HIT`, credit, "#ffe28c","combo");
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
       this.particles.push({
@@ -517,6 +623,10 @@ class Duel {
     if (f.reaction) {
       f.reaction.left -= dt;
       if (f.reaction.type !== "air-fall" && f.reaction.left <= 0 && f.hp > 0) {
+        if (f.reaction.linkFall || f.reaction.type === "air-juggle") {
+          this.react(f,f.y>0 ? "air-fall" : "knockdown",-f.dir,55,f.reaction.rageArt);
+          return;
+        }
         if (f.reaction.type === "knockdown") {
           this.react(f, "getup", -f.dir, 0, f.reaction.rageArt);
           f.reaction.left = f.data.clips[f.anim].milliseconds;
@@ -532,6 +642,7 @@ class Duel {
       }
     }
     if (!f.hp) return;
+    const command = chainCommand(f,other,pad);
     const boost = rageBoost(f);
     const weakened = weakening(f);
     const teleport = ROSTER[f.data.id].teleport;
@@ -547,8 +658,11 @@ class Duel {
       const rate = fixedTiming ? 1 : (1 + (a.balance?.speed ?? 0) + (boost?.attack ?? 0)) *
         teleportSpeed * (1 - (weakened?.attack ?? 0)) * (1 - rageWardSlow(other));
       a.time += dt * rate;
-      f.animTime = a.time < a.at ? a.time * a.animationAt / a.at : a.animationAt + a.time - a.at;
-      if (this.linkAttack(f,other,pad)) return;
+      if (a.time >= a.lead) {
+        this.play(f,a.pose);
+        f.animTime = a.time < a.at ? (a.time-a.lead)*a.animationAt/(a.at-a.lead) : a.animationAt+Math.max(0,a.time-a.at-a.hold);
+      }
+      if (this.linkAttack(f,other,pad,command)) return;
       f.vx *= Math.exp(-dt / (a.melee ? 290 : 70));
       if (a.sequence) {
         this.advanceSequence(f, other, a, intents);
@@ -579,6 +693,7 @@ class Duel {
       return;
     }
     if (f.block) {
+      f.chainDirections.length = 0;
       f.vx *= Math.exp(-dt / 75);
       this.play(f, this.formPose(f, f.crouch ? "block-low" : "block-high"));
       return;
@@ -601,7 +716,14 @@ class Duel {
     }
     for (const input of ["throw", "blast", "skill", "kick", "punch"]) {
       if (!edge(pad, input)) continue;
-      if (this.beginAttack(f,input,pad,grounded)) return;
+      const normal = command?.move === input ? command : null;
+      let chain = null;
+      if (grounded && !f.assistOwner && normal) {
+        chain = normal.token === "DP" && normal.motions.has("F") ?
+          {routes:[],index:0,command:normal,style:CHAIN_STYLES.overhead} : matchChain(normal);
+      }
+      const inputPad = normal ? {held:normal.held, tap:pad.tap} : pad;
+      if (this.beginAttack(f,input,inputPad,grounded,chain)) return;
     }
     if (edge(pad, "jump") && grounded && !f.crouch) {
       f.landedAt = -Infinity;
@@ -796,13 +918,14 @@ class Duel {
     const {name, facing} = a;
     const m = MOVES[name];
     const special = ROSTER[a.art.id].specials?.[name];
+    const style = a.chain?.style;
     if (!other.hp || other.invul > 0 || vanished(other) || ["knockdown","air-fall"].includes(other.reaction?.type)) return null;
     const along = (other.x-f.x)*facing;
-    if (along < 0 || along > (step?.range ?? special?.range ?? m.range)) return null;
+    if (along < 0 || along > (style?.range ?? step?.range ?? special?.range ?? m.range)) return null;
     if (name === "throw" && (other.y > 12 || f.y > 12 || other.crouch || other.reaction)) return null;
     const top = hurtHeight(other);
     const handHeight = !step && name === "skill" ? -f.data.registration.skill.hand[1] : null;
-    const [lo,hi] = handHeight ? [handHeight-38, handHeight+24] : step?.band ?? special?.band ?? m.band ?? [62,154];
+    const [lo,hi] = handHeight ? [handHeight-38, handHeight+24] : style?.band ?? step?.band ?? special?.band ?? m.band ?? [62,154];
     const bottom = Math.max(f.y+lo,other.y+7);
     const ceiling = Math.min(f.y+hi,other.y+top);
     if (bottom > ceiling) return null;
@@ -825,7 +948,9 @@ class Duel {
           if (hit.step.advance !== undefined && f.action === a) f.vx = a.facing*hit.step.advance;
         }
       }
-      this.hitstop = Math.max(this.hitstop, hit.step ? 58 : a.name === "skill" ? 116 : a.name.startsWith("kick") ? 83 : 66);
+      const stop = a.chain?.style?.hitstop ?? (a.chain && !a.chain.finish ? 48 :
+        hit.step ? 58 : a.name === "skill" ? 116 : a.name.startsWith("kick") ? 83 : 66);
+      this.hitstop = Math.max(this.hitstop,stop);
     }
   }
   updateProjectiles(dt) {
@@ -935,6 +1060,7 @@ class Duel {
       this.fighters.forEach((f,i) => {
         for (const action of pads[i].tap) f.pending.tap.add(action);
         if (hasAttackInput(pads[i])) f.pending.attackHeld = new Set(pads[i].held);
+        if (pads[i].chainInputs?.length) f.pending.chainInputs.push(...pads[i].chainInputs.map(input=>({...input,bufferFrame:this.hitstop})));
         f.pending.dash ||= pads[i].dash;
       });
       return;
@@ -956,7 +1082,8 @@ class Duel {
     const intents = [];
     this.updateAssists(dt,intents);
     this.fighters.forEach((f,i) => {
-      const input = {held:pads[i].held, tap:new Set([...f.pending.tap,...pads[i].tap]), dash:pads[i].dash||f.pending.dash};
+      const input = {held:pads[i].held, tap:new Set([...f.pending.tap,...pads[i].tap]), dash:pads[i].dash||f.pending.dash,
+        chainInputs:[...f.pending.chainInputs,...(pads[i].chainInputs ?? [])]};
       if (!hasAttackInput(pads[i])) input.attackHeld = f.pending.attackHeld;
       f.pending = blankPad();
       this.controls(f,this.fighters[1-i],input,dt,intents);
