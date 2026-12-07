@@ -501,9 +501,8 @@ kbd {
   white-space: nowrap;
 }
 .touch {
-  --touch-key: 44px;
-  --touch-pad-size: calc(3 * var(--touch-key));
-  --touch-pair-size: calc(2 * var(--touch-key));
+  --touch-pad-size: calc(3 * var(--touch-key) + 2 * var(--key-gap));
+  --touch-pair-size: calc(2 * var(--touch-key) + var(--key-gap));
   display: none;
   grid-template-columns: var(--touch-pad-size) var(--touch-pair-size);
   justify-content: space-between;
@@ -517,7 +516,7 @@ kbd {
 }
 .touch-movement { display: grid; }
 .touch-dpad, .touch-stick-slot, .touch-actions { touch-action: none; }
-.touch-dpad, .touch-actions { display: grid; }
+.touch-dpad, .touch-actions { display: grid; gap: var(--key-gap); }
 .touch-dpad {
   grid-template-areas: ". up ." "left down right";
   grid-template-columns: repeat(3, var(--touch-key));
@@ -527,18 +526,22 @@ kbd {
 .touch button[data-action] {
   display: grid;
   place-items: center;
+  width: 100%;
+  height: 100%;
   padding: 0;
+  border-radius: 0;
   touch-action: none;
 }
+.touch button[data-action] .icon { width: 24px; height: 24px; }
 .touch-dpad button[data-action] {
-  --touch-bg: #142e45;
+  --touch-bg: #142e45ed;
   --touch-border: #6190a9;
   --touch-radius: 2px;
 }
 .touch-dpad button::before {
   content: "";
-  width: 8px;
-  height: 8px;
+  width: 11px;
+  height: 11px;
   border: solid currentColor;
   border-width: 2px 2px 0 0;
   transform: rotate(var(--arrow-angle));
@@ -590,7 +593,7 @@ kbd {
 .touch-actions [data-action="block"] { grid-area: block; }
 .touch-actions [data-action="punch"] { grid-area: punch; }
 .touch-actions [data-action="kick"] { grid-area: kick; }
-.touch-actions [data-action="power"] { grid-area: power; justify-self: center; width: var(--touch-key); }
+.touch-actions button[data-action="power"] { grid-area: power; justify-self: center; width: var(--touch-key); }
 .touch-actions :is([data-action="punch"], [data-action="kick"]) { --touch-bg: #233e58; }
 .touch-actions [data-action="power"] { --touch-bg: #302b45; }
 .touch button.charged { --touch-border: var(--gold); color: var(--gold); }
@@ -624,6 +627,7 @@ kbd {
   pointer-events: none;
   content: "";
 }
+.touch button[data-action]::after { inset: 1px; }
 :is(.topbar,.battle-tools) .icon-button:is(:hover,:active)::before, .touch-switch:active::before { background: #2c6683; }
 :is(.topbar,.battle-tools) .icon-button[aria-current="page"], #battle-home { color: var(--cyan); }
 :is(.topbar,.battle-tools) button.icon-button:focus-visible, .touch button[data-action]:focus-visible,
@@ -656,6 +660,10 @@ dialog::backdrop { background: #050b19d9; }
 
 @media (any-pointer: coarse) {
   #battle { grid-template-rows: auto minmax(0, 1fr); }
+  .arena-slot {
+    --key-gap: 4px;
+    --touch-key: clamp(46px, calc((100cqw - 24px) / 5), 62px);
+  }
   .touch { display: grid; }
   #arena-name, .battle-footer, .hud .cpu-label { display: none; }
   #battle-practice { display: inline-grid; }
@@ -669,6 +677,7 @@ dialog::backdrop { background: #050b19d9; }
   .battle-tools:has(#battle-practice:not([hidden])) #battle-sound { display: none; }
 }
 @media (orientation: landscape) and (any-pointer: coarse) {
+  .arena-slot { --touch-key: clamp(44px, min(9.8cqw, 24cqh), 62px); }
   .arena {
     --arena-gutter: clamp(56px, 11.5vw, 96px);
     grid-area: 1 / 1;
@@ -677,28 +686,28 @@ dialog::backdrop { background: #050b19d9; }
   .touch {
     grid-area: 1 / 1;
     margin: 0;
-    padding: 0;
-    align-items: center;
+    padding: 0 0 clamp(4px, 3cqh, 14px);
+    align-items: end;
     pointer-events: none;
     z-index: 1;
   }
-  .touch-movement, .touch-actions { pointer-events: auto; }
+  .touch :is(button[data-action], .touch-stick) { pointer-events: auto; }
   .touch-switch { display: none; }
 }
 @media (max-width: 620px) and (orientation: landscape) and (any-pointer: coarse) {
-  .touch { align-items: end; padding-bottom: clamp(6px, 5dvh, 16px); }
-  .touch-movement { margin-bottom: calc(var(--touch-key) / 2); }
+  .touch { padding-bottom: 3px; }
 }
 @media (orientation: portrait) and (any-pointer: coarse) {
   .arena-slot {
-    --touch-gap: clamp(12px, 3.3dvh, 30px);
+    --arena-control-gap: clamp(10px, 2.2dvh, 20px);
+    --controls-height: calc(3 * var(--touch-key) + 2 * var(--key-gap));
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: var(--touch-gap);
+    gap: var(--arena-control-gap);
   }
-  .arena { width: min(100%, calc(max(0px, 100cqh - 132px - var(--touch-gap)) * 16 / 9)); }
-  .touch { flex: none; margin: 0; padding: 0; }
+  .arena { width: min(100%, calc(max(0px, 100cqh - var(--controls-height) - var(--arena-control-gap)) * 16 / 9)); }
+  .touch { flex: none; align-items: center; margin: 0; padding: 0; }
 }
 @media (max-width: 580px) {
   #arena-name { display: none; }
