@@ -273,6 +273,13 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
   box-shadow: var(--rim);
   cursor: pointer;
 }
+@media (hover: hover) and (pointer: fine) {
+  .face-options { max-inline-size: calc(8 * 74px + 7 * 5px); }
+  .face-options label {
+    --columns: min(8, var(--fighter-count));
+    width: clamp(58px, calc((100% - (var(--columns) - 1) * 5px) / var(--columns)), 74px);
+  }
+}
 .face-options label:has(input:checked) {
   border-color: var(--gold);
   background: radial-gradient(ellipse at 50% 67%, #8b7347, #362a20 84%);

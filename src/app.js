@@ -157,6 +157,9 @@ function rageBoostText({movement,attack,leech}) {
 function rageWardText({full,empty}) {
   return `Làm chậm đòn đánh của đối thủ từ ${Math.round(full*100)}% khi thanh Nộ đầy đến ${Math.round(empty*100)}% ngay trước khi hết Nộ.`;
 }
+function meowText({totalFraction,duration,limit}) {
+  return `Khi Nộ, mỗi đòn trúng gây thêm ${totalFraction*100}% máu tối đa trong ${duration/1000} giây. Tối đa ${limit} vết mỗi lần Nộ.`;
+}
 function showFighter(side) {
   const id=selectedFighter(side);
   const profile=ROSTER[id], art=ASSETS.fighters[id];
@@ -193,6 +196,10 @@ function showFighter(side) {
     const shots=profile.projectiles?.[action]?.shots;
     const name=profile[action];
     const move=profile.specials?.[action];
+    if (move?.rush && profile.meow) {
+      const [hit]=move.hits;
+      return `${name} · Lao tới trong ${move.rush.range} px, cào ${move.hits.length} lần. Mỗi cú gây ${hit.damage} + ${percent(hit.maxHpFraction)}. Khi đủ ${profile.meow.limit} vết Meow cơ bản, các cú cào còn lại có thể tạo tối đa ${profile.meow.limit} vết bổ sung.`;
+    }
     if (move?.hits) {
       const damage=move.hits.map(hit=>hit.damage).join("/");
       const bonuses=move.hits.flatMap((hit,index)=>hit.maxHpFraction ?
@@ -233,7 +240,8 @@ function showFighter(side) {
   }
   for (const [label, value] of [
     ["Sát thương", `Đấm ${profile.damage.punch} · Đá ${profile.damage.kick}`],
-    profile.rageWard ? ["Nội tại", `${profile.skill} · ${rageWardText(profile.rageWard)}`] :
+    profile.meow ? ["Nội tại", `${profile.skill} · ${meowText(profile.meow)}`] :
+      profile.rageWard ? ["Nội tại", `${profile.skill} · ${rageWardText(profile.rageWard)}`] :
       profile.rageBoost ? ["Nội tại", `${profile.skill} · Khi Nộ Khí, ${rageBoostText(profile.rageBoost)}`] :
       profile.rageNormalMultiplier ? ["Nội tại", `${profile.skill} · Khi Nộ Khí, đấm, đá và vật gây gấp ${profile.rageNormalMultiplier} lần sát thương`] :
       profile.punchPassive ? ["Nội tại", `${profile.skill} · Khi Nộ Khí, đấm chuyển thành đánh bóng tầm xa và tăng ${profile.punchPassive.bonus*100}% sát thương`] :
@@ -487,10 +495,11 @@ function start() {
   byId("guide-pickle").hidden=!player.punchPassive;
   byId("guide-kim").hidden=!player.rageNormalMultiplier;
   const passiveGuide=byId("guide-rage-passive");
-  passiveGuide.hidden=!player.rageBoost && !player.rageWard;
+  passiveGuide.hidden=!player.rageBoost && !player.rageWard && !player.meow;
   if (!passiveGuide.hidden) {
     passiveGuide.querySelector("dt").textContent=player.skill;
-    passiveGuide.querySelector("dd").textContent=player.rageWard ? rageWardText(player.rageWard) : `Khi Nộ Khí, ${rageBoostText(player.rageBoost)}`;
+    passiveGuide.querySelector("dd").textContent=player.meow ? meowText(player.meow) :
+      player.rageWard ? rageWardText(player.rageWard) : `Khi Nộ Khí, ${rageBoostText(player.rageBoost)}`;
   }
   byId("key-skill").textContent=player.skill;
   byId("key-skill").parentElement.hidden=hasPassive;
@@ -921,7 +930,7 @@ function draw(interpolation=1) {
     ctx.save();
     ctx.translate(fx.x,fx.y);
     ctx.scale(fx.dir,1);
-    effect(fx.owner.data,fx.effect,fx.elapsed,0,0,fx.scale);
+    effect(fx.art ?? fx.owner.data,fx.effect,fx.elapsed,0,0,fx.scale);
     ctx.restore();
   }
   for(const p of game.projectiles) {
@@ -974,7 +983,8 @@ function updateHUD() {
     meter.classList.toggle("active",f.enraged);
     if (meter.getAttribute("aria-valuenow")!==String(amount)) meter.setAttribute("aria-valuenow",String(amount));
     h.guard.style.width=f.guard+"%";
-    h.vital.textContent=`${Math.ceil(f.hp)} HP`;
+    const scratches=game.meowCount(f);
+    h.vital.textContent=`${Math.ceil(f.hp)} HP${scratches ? ` · Meow ${scratches}` : ""}`;
     h.score.textContent="●".repeat(game.scores[f.i])+"○".repeat(game.wins-game.scores[f.i]);
     const weakened=Boolean(weakening(f));
     h.form.classList.toggle("weakened",weakened);
