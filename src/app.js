@@ -355,6 +355,7 @@ function show(name) {
   }
 }
 function clearPad() {
+  suppressGamepadInput();
   const captured = [...touchPointers.keys()];
   touchPointers.clear();
   heldInputs.clear();
@@ -740,6 +741,9 @@ byId("help").onclick = byId("battle-help").onclick = byId("home-guide").onclick 
   if (game && !paused) setPause(true);
   if (!game) event.currentTarget.focus({preventScroll:true});
   guide.showModal();
+  if (document.documentElement.classList.contains("gamepad-focus")) {
+    byId("guide-gamepad-title").scrollIntoView({block:"start"});
+  }
 };
 const fullscreenButton = byId("fullscreen");
 const battleFullscreen = byId("battle-fullscreen");
@@ -827,11 +831,11 @@ window.addEventListener("keydown", event => {
   if (!event.repeat) setInput(event.code,[action]);
 });
 window.addEventListener("keyup", event => setInput(event.code));
-function canUseTouch() {
+function canControlFight() {
   return game && !paused && !guide.open && !practiceDialog.open && game.phase !== "matchEnd";
 }
 touch.addEventListener("pointerdown", event => {
-  if (!canUseTouch() || event.button !== 0) return;
+  if (!canControlFight() || event.button !== 0) return;
   const button = event.target.closest("button[data-action]");
   const joystick = stick.contains(event.target);
   if (!button && !joystick) return;
@@ -868,7 +872,7 @@ touch.addEventListener("contextmenu", event => {
 });
 touch.addEventListener("click", event => {
   const button = event.target.closest("button[data-action]");
-  if (!button || event.detail !== 0 || !canUseTouch()) return;
+  if (!button || event.detail !== 0 || !canControlFight()) return;
   const source = Symbol();
   setInput(source,[button.dataset.action]);
   requestAnimationFrame(() => requestAnimationFrame(() => setInput(source)));
@@ -1284,6 +1288,7 @@ function updateHUD() {
 function frame(now) {
   const dt=Math.min(Math.max(0,now-last),67);
   last=now;
+  pollGamepad();
   if(game) {
     if(!paused&&!guide.open&&!practiceDialog.open) {
       dtCarry+=dt; shout=Math.max(0,shout-dt);

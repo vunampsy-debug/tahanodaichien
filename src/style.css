@@ -694,7 +694,13 @@ dialog::backdrop { background: #050b19d9; }
   outline-offset: -2px;
 }
 .guide-panels h3 { color: var(--gold); margin-bottom: 8px; font-size: 1rem; }
-.guide-chains { grid-column: 1 / -1; }
+.guide-chains, .guide-gamepad { grid-column: 1 / -1; }
+#gamepad-status { margin-bottom: 8px; color: var(--soft); }
+.guide-gamepad .keys { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.gamepad-focus :is(button:focus, select:focus, summary:focus, label:has(input:focus)) {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
 .guide-chains p { margin-bottom: 8px; color: var(--soft); }
 .guide-chains details { margin-bottom: 6px; }
 .guide-chains summary { padding: 6px 8px; cursor: pointer; color: var(--cyan); background: var(--well); }
@@ -763,7 +769,7 @@ dialog::backdrop { background: #050b19d9; }
 }
 @media (max-width: 580px) {
   #arena-name { display: none; }
-  .guide-panels { grid-template-columns: 1fr; }
+  .guide-panels, .guide-gamepad .keys { grid-template-columns: 1fr; }
 }
 @media (max-width: 700px) {
   .topbar .brand { gap: 5px; line-height: 1.2; }

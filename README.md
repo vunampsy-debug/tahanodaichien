@@ -10,6 +10,8 @@ Mỗi tầng có một trận 90 giây. Thắng hồi 35% máu tối đa. Mỗi 
 
 Chọn **Phòng tập** để luyện combo. Đối luyện có ba chế độ đứng yên, luôn đỡ và đỡ sau đòn đầu. Dùng **R** để bật Nộ Khí khi thanh đầy, **↑ + R** cho Chiêu 1 và **↓ + R** cho Chiêu 2. Giữ **E** rồi bấm **Q** để vật gần. Với cụm **AWSD**, dùng **D** để bật Nộ Khí, **↑ + D** cho Chiêu 1 và **↓ + D** cho Chiêu 2. Trên điện thoại, giữ **Lên**, **Xuống** hoặc gạt joystick theo hướng tương ứng rồi chạm nút **Nộ Khí**.
 
+Kết nối tay cầm theo bố cục chuẩn Xbox hoặc PlayStation, mở game rồi bấm một nút. Dùng D-pad hoặc cần trái để di chuyển. Với Xbox, **A** nhảy, **X** đấm, **B** đá, **LB** đỡ và **RB** bật Nộ. Các nút PlayStation tương ứng là **✕**, **□**, **○**, **L1** và **R1**. Giữ **Lên** hoặc **Xuống** cùng nút Nộ để dùng Chiêu 1 hoặc 2. Mở **Điều khiển** để xem trạng thái kết nối và các nút trong menu.
+
 ## Chạy trên máy
 
 Cần Node.js. Chạy `node tools/build.cjs` để dựng thư mục `dist`. Phục vụ thư mục đó qua HTTP, chẳng hạn `python -m http.server 8000 --directory dist`, rồi mở `http://localhost:8000`.
