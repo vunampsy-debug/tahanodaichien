@@ -12,6 +12,8 @@ Chọn **Phòng tập** để luyện combo. Đối luyện có ba chế độ �
 
 Kết nối tay cầm theo bố cục chuẩn Xbox hoặc PlayStation, mở game rồi bấm một nút. Dùng D-pad hoặc cần trái để di chuyển. Với Xbox, **A** nhảy, **X** đấm, **B** đá, **LB** đỡ và **RB** bật Nộ. Các nút PlayStation tương ứng là **✕**, **□**, **○**, **L1** và **R1**. Giữ **Lên** hoặc **Xuống** cùng nút Nộ để dùng Chiêu 1 hoặc 2. Mở **Điều khiển** để xem trạng thái kết nối và các nút trong menu.
 
+**Đối Kháng Offline** cho hai người chơi trên cùng máy. Thiết bị xác nhận trước nhận Người 1. Bấm **A / ✕** trên từng tay cầm, hoặc **Enter** trên bàn phím trong chế độ bàn phím và tay cầm. Với **2 bàn phím**, cắm bàn phím ngoài rồi dùng **Space** để đăng ký cụm **WASD** và **Enter** để đăng ký cụm **phím hướng**. Trình duyệt phân lượt theo cụm phím đã chọn. Dùng **Ghép lại thiết bị** để đổi thứ tự trước khi vào trận.
+
 ## Chạy trên máy
 
 Cần Node.js. Chạy `node tools/build.cjs` để dựng thư mục `dist`. Phục vụ thư mục đó qua HTTP, chẳng hạn `python -m http.server 8000 --directory dist`, rồi mở `http://localhost:8000`.

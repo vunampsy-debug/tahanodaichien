@@ -59,6 +59,10 @@
         <span class="icon-button hero-mode-face" aria-hidden="true"><svg class="icon"><use href="#icon-power"/></svg></span>
         <span>Cuồng Nộ</span>
       </button>
+      <button id="choose-offline" class="hero-mode hero-mode-button" type="button">
+        <span class="icon-button hero-mode-face" aria-hidden="true"><svg class="icon"><use href="#icon-battle"/></svg></span>
+        <span>Đối Kháng Offline</span>
+      </button>
       <button id="choose-practice" class="hero-mode hero-mode-button" type="button">
         <span class="icon-button hero-mode-face" aria-hidden="true"><svg class="icon"><use href="#icon-target"/></svg></span>
         <span>Phòng tập</span>
@@ -74,9 +78,29 @@
 <section id="setup" class="screen panel" hidden aria-labelledby="setup-title">
   <div class="section-head"><div><p class="eyebrow" id="setup-mode">Đấu với máy</p><h2 id="setup-title">Chuẩn bị trận đấu</h2></div><button id="setup-back" class="icon-button" type="button" aria-label="Quay lại" title="Quay lại"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg></button></div>
   <div class="setup-grid" role="region" aria-label="Nhân vật, sân đấu và luật trận" tabindex="0">
+    <fieldset class="offline-settings" id="offline-settings" hidden aria-describedby="offline-device-status">
+      <legend>Thiết bị điều khiển</legend>
+      <div class="offline-options">
+        <label><input type="radio" name="offline-controls" value="mixed" checked>1 bàn phím + 1 tay cầm</label>
+        <label><input type="radio" name="offline-controls" value="controllers">2 tay cầm</label>
+        <label><input type="radio" name="offline-controls" value="keyboards">2 bàn phím</label>
+      </div>
+      <p id="offline-device-status" aria-live="polite"></p>
+      <div class="offline-players">
+        <p><strong>Người 1</strong><span id="offline-player0" aria-live="polite">Chờ xác nhận</span></p>
+        <p><strong>Người 2</strong><span id="offline-player1" aria-live="polite">Chờ xác nhận</span></p>
+        <button id="offline-reset-players" type="button" disabled>Ghép lại thiết bị</button>
+      </div>
+      <div class="offline-keyboard-map" id="offline-keyboard-map" hidden>
+        <p><strong>Cụm WASD</strong> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> hướng · <kbd>Space</kbd> nhảy · <kbd>F</kbd> đấm · <kbd>G</kbd> đá · <kbd>H</kbd> đỡ · <kbd>R</kbd> Nộ</p>
+        <p><strong>Cụm phím hướng</strong> <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> hướng · <kbd>Enter</kbd> nhảy · <kbd>J</kbd> đấm · <kbd>K</kbd> đá · <kbd>L</kbd> đỡ · <kbd>I</kbd> Nộ</p>
+        <p>Cụm phím hướng cũng dùng được <kbd>0</kbd> để nhảy và <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd>/<kbd>5</kbd> cho đấm, đá, đỡ và Nộ trên bàn phím số.</p>
+        <p>Giữ hướng lên hoặc xuống và bấm Nộ để dùng Chiêu 1 hoặc 2.</p>
+      </div>
+    </fieldset>
     <section class="lineup" aria-label="Chọn nhân vật">
       <fieldset class="roster" id="roster0">
-        <legend>Người chơi</legend>
+        <legend id="player-label">Người chơi</legend>
         <div class="roster-systems" id="systems0" role="group" aria-label="Hệ nhân vật của người chơi"></div>
         <div id="faces0"></div>
         <div class="fighter-card" id="fighter-card0"></div>
@@ -133,7 +157,7 @@
         <div class="fighter-hud player" id="hud0">
           <b class="fighter-name" id="name0"></b>
           <div class="meter hp"><span id="hp0"></span><i></i></div>
-          <div class="fighter-details"><span id="vital0"></span><span class="score" id="score0"></span></div>
+          <div class="fighter-details"><span id="vital0"></span><span class="cpu-label" id="local-player-label" hidden>Người 1</span><span class="score" id="score0"></span></div>
           <div class="fighter-rage">
             <span id="form0"></span>
             <div class="meter rage-meter" id="rage-meter0" role="meter" aria-label="Nộ Khí người chơi" aria-valuemin="0" aria-valuemax="100"><span id="rage0"></span></div>
@@ -215,12 +239,13 @@
         <button id="practice-reset" class="icon-button" type="button" aria-label="Đặt lại" title="Đặt lại"><svg class="icon" aria-hidden="true"><use href="#icon-reset"/></svg></button>
       </div>
     </section>
-    <p class="quick-keys">
+    <p class="quick-keys" id="solo-shortcuts">
       <kbd>←</kbd> <kbd>→</kbd> Di chuyển · <kbd data-key="punch">Q</kbd> <span id="key-punch">Đấm</span> · <kbd data-key="kick">W</kbd> Đá · <kbd data-key="block">E</kbd> Đỡ · <kbd data-key="power">R</kbd> Nộ Khí
       <span class="quick-action">· <kbd data-key="block">E</kbd>+<kbd data-key="punch">Q</kbd> Vật</span>
       <span class="quick-action">· <kbd>↑</kbd>+<kbd data-key="power">R</kbd> <span id="key-skill">Chiêu 1</span></span>
       <span class="quick-action">· <kbd>↓</kbd>+<kbd data-key="power">R</kbd> <span id="key-blast">Chiêu 2</span></span>
     </p>
+    <p class="quick-keys" id="offline-shortcuts" hidden></p>
   </div>
 </section>
 <dialog id="practice-dialog" aria-labelledby="practice-title">

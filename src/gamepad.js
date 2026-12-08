@@ -3,11 +3,13 @@ const gamepadStatus = document.getElementById("gamepad-status");
 const gamepadDirections = ["left","right","high","crouch"];
 const gamepadButtons = [[4,"block"],[2,"punch"],[1,"kick"],[0,"jump"],[5,"power"],[9,"pause"]];
 let activeGamepad = null;
-let gamepadHeld = [];
-const suppressedGamepadActions = new Set();
+const gamepadStates = new Map();
+const gamepadBindings = [null,null];
 
 function suppressGamepadInput() {
-  for (const action of gamepadHeld) suppressedGamepadActions.add(action);
+  for (const state of gamepadStates.values()) {
+    for (const action of state.held) state.suppressed.add(action);
+  }
 }
 
 function readGamepadActions(controller, previous) {
@@ -94,44 +96,85 @@ function pollGamepad() {
   let devices;
   try { devices=navigator.getGamepads?.() ?? []; }
   catch { devices=[]; }
-  let controller, connected=false;
+  let connected=false, changed=false;
+  const detected=new Set();
   for (const device of devices) {
     if (!device?.connected) continue;
     connected=true;
     if (device.mapping!=="standard") continue;
-    if (device.index===activeGamepad) {
-      controller=device;
-      break;
+    detected.add(device.index);
+    let state=gamepadStates.get(device.index);
+    if (!state) {
+      changed=true;
+      state={held:[],fresh:[],suppressed:new Set()};
+      gamepadStates.set(device.index,state);
     }
-    controller ??= device;
+    const actions=readGamepadActions(device,state.held);
+    state.fresh=actions.filter(action=>!state.held.includes(action));
+    state.held=actions;
+    for (const action of state.suppressed) {
+      if (!actions.includes(action)) state.suppressed.delete(action);
+    }
   }
-  const status=controller ? "Đã nhận tay cầm." : connected ? "Trình duyệt đang nhận tay cầm ở chế độ gán nút riêng." :
+  for (const index of gamepadStates.keys()) {
+    if (detected.has(index)) continue;
+    gamepadStates.delete(index);
+    changed=true;
+  }
+  if (!gamepadStates.has(activeGamepad)) activeGamepad=gamepadStates.keys().next().value ?? null;
+  const count=gamepadStates.size;
+  const status=count>1 ? `Đã nhận ${count} tay cầm.` : count ? "Đã nhận tay cầm." :
+    connected ? "Trình duyệt đang nhận tay cầm ở chế độ gán nút riêng." :
     "Kết nối tay cầm rồi bấm một nút để bắt đầu.";
   if (gamepadStatus.textContent!==status) gamepadStatus.textContent=status;
-  const index=controller?.index ?? null;
-  if (index!==activeGamepad) {
-    setInput(GAMEPAD_SOURCE);
-    activeGamepad=index;
-    gamepadHeld=[];
-    suppressedGamepadActions.clear();
-    if (!controller) document.documentElement.classList.remove("gamepad-focus");
+  if (changed) {
+    if (!count) clearGamepadFocus();
+    if (screen==="setup" && mode==="offline") updateOfflineSetup();
+    if (offlineMatch) updateOfflineShortcuts();
   }
-  if (!controller) return;
-  const actions=readGamepadActions(controller,gamepadHeld);
-  const fresh=actions.filter(action=>!gamepadHeld.includes(action));
-  gamepadHeld=actions;
-  for (const action of suppressedGamepadActions) {
-    if (!actions.includes(action)) suppressedGamepadActions.delete(action);
-  }
-  if (fresh.length) document.documentElement.classList.add("gamepad-focus");
   if (canControlFight()) {
-    if (fresh.includes("pause")) setPause(true);
-    else setInput(GAMEPAD_SOURCE,actions.filter(action=>action!=="pause" && !suppressedGamepadActions.has(action)));
+    const seats=offlineMatch ? offlinePlayers : [activeGamepad,null];
+    const drivers=seats.map(index=>gamepadStates.get(index));
+    if (drivers.some(state=>state?.fresh.length)) document.documentElement.classList.add("gamepad-focus");
+    if (waitingForOfflineGamepads() || drivers.some(state=>state?.fresh.includes("pause"))) {
+      setPause(true);
+      return;
+    }
+    for (const [side,state] of drivers.entries()) {
+      const index=state ? seats[side] : null;
+      if (gamepadBindings[side]!==index) setInput(GAMEPAD_SOURCE,[],side);
+      gamepadBindings[side]=index;
+      setInput(GAMEPAD_SOURCE,state?.held.filter(action=>action!=="pause" && !state.suppressed.has(action)),side);
+    }
     return;
   }
   setInput(GAMEPAD_SOURCE);
-  const menuAction=fresh.find(action=>gamepadDirections.includes(action) || ["jump","kick","pause"].includes(action));
-  if (menuAction) handleGamepadMenu(menuAction);
+  setInput(GAMEPAD_SOURCE,[],1);
+  const localSetup=screen==="setup" && mode==="offline";
+  const joining=localSetup && !document.activeElement?.matches('input[name="offline-controls"]:not(:checked)') ||
+    waitingForOfflineGamepads();
+  if (joining && !guide.open && !practiceDialog.open) {
+    let joined=false;
+    for (const [index,state] of gamepadStates) {
+      if (state.fresh.includes("jump") && joinOfflinePlayer(index)) joined=true;
+    }
+    if (joined) {
+      document.documentElement.classList.add("gamepad-focus");
+      return;
+    }
+  }
+  if (offlineMatch && paused && !guide.open && !practiceDialog.open &&
+      offlinePlayers.some(index=>gamepadStates.get(index)?.fresh.includes("pause"))) {
+    setPause(false);
+    return;
+  }
+  const menuIndex=offlineMatch || localSetup ? offlinePlayers.find(index=>gamepadStates.has(index)) ?? activeGamepad : activeGamepad;
+  const menuAction=gamepadStates.get(menuIndex)?.fresh.find(action=>
+    gamepadDirections.includes(action) || ["jump","kick","pause"].includes(action));
+  if (menuAction) {
+    document.documentElement.classList.add("gamepad-focus");
+    handleGamepadMenu(menuAction);
+  }
 }
 
 function clearGamepadFocus() {

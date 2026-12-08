@@ -247,6 +247,42 @@ button:focus-visible, select:focus-visible, canvas:focus-visible, label:has(inpu
   padding-top: 8px;
   border-top: 1px solid var(--line);
 }
+.offline-settings {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px 10px;
+  border: 2px solid var(--line);
+  background: #0e2034;
+  box-shadow: var(--rim);
+}
+.offline-settings legend { padding: 0 6px; }
+.offline-options { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,170px),1fr)); gap: 6px; }
+.offline-options label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  background: var(--well);
+  cursor: pointer;
+}
+.offline-options input { margin: 0; accent-color: var(--gold); }
+.offline-options label:has(input:checked) { border-color: var(--gold); color: var(--gold); }
+.offline-settings p { margin: 0; line-height: 1.5; }
+#offline-device-status, .offline-keyboard-map { color: var(--soft); font-size: .88rem; }
+.offline-players { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; }
+.offline-players p { display: flex; flex: 1 0 145px; flex-wrap: wrap; gap: 5px 9px; padding: 5px 8px; background: var(--well); }
+.offline-players strong, .offline-keyboard-map strong { color: var(--cyan); }
+.offline-players button { min-height: 34px; }
+.offline-keyboard-map { display: grid; gap: 4px; }
+.offline-setup :is(.lineup, #match-settings) { grid-column: 1 / -1; }
+@media (min-width: 840px) {
+  .offline-setup .lineup { grid-template-columns: repeat(2,minmax(0,1fr)); gap: clamp(12px,2.2vw,30px); }
+  .offline-setup #match-settings { display: grid; grid-template-columns: 2fr 1fr; gap: clamp(12px,2.2vw,30px); }
+}
 .lineup { display: grid; align-content: start; gap: 14px; }
 fieldset { min-width: 0; margin: 0 0 15px; padding: 0; border: 0; }
 legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
@@ -766,6 +802,10 @@ dialog::backdrop { background: #050b19d9; }
   }
   .arena { width: min(100%, calc(max(0px, 100cqh - var(--controls-height) - var(--arena-control-gap)) * 16 / 9)); }
   .touch { flex: none; align-items: center; margin: 0; padding: 0; }
+  .offline-battle .arena-slot { --controls-height: 0px; --arena-control-gap: 0px; }
+}
+@media (orientation: landscape) and (any-pointer: coarse) {
+  .offline-battle .arena { --arena-gutter: 0px; }
 }
 @media (max-width: 580px) {
   #arena-name { display: none; }
@@ -809,7 +849,6 @@ dialog::backdrop { background: #050b19d9; }
 @media (max-width: 430px) and (orientation: portrait) {
   .hero-actions { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); max-width: 320px; }
   .hero-actions .hero-mode { min-width: 0; }
-  .hero-actions .hero-mode:first-child { grid-column: 1 / -1; }
   .hero-actions .primary { width: 100%; min-width: 0; }
 }
 @media (min-width: 1050px) and (min-height: 700px) {
