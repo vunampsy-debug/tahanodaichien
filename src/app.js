@@ -15,6 +15,9 @@ const touchSwitch = byId("touch-switch");
 const keyboardLayout = byId("keyboard-layout");
 const keyHints = document.querySelectorAll("kbd[data-key]");
 const pageHome = byId("page-home");
+const towerNext = byId("tower-next");
+const towerRestart = byId("tower-restart");
+const towerReturn = byId("tower-return");
 const touchButtons = [...touch.querySelectorAll("button[data-action]")];
 const powerButton = touch.querySelector('[data-action="power"]');
 const heldInputs = new Map();
@@ -40,7 +43,9 @@ const hud = [0, 1].map(i => Object.fromEntries(
 let screen = "home";
 let game = null;
 let paused = false;
-let practiceMatch = false;
+let mode = "duel";
+let towerProgress = readTowerProgress();
+let towerFight = null;
 let resumePracticeOnClose = false;
 const practiceNumber = new Intl.NumberFormat("vi-VN",{maximumFractionDigits:2});
 let stickBounds;
@@ -337,7 +342,9 @@ function show(name) {
   else pageHome.removeAttribute("aria-current");
   if (name !== "battle") {
     game = null;
+    towerFight = null;
     clearPad();
+    if (name==="setup" && mode==="tower") renderTowerSetup();
   }
   syncMusic();
   if (from !== name) {
@@ -491,21 +498,99 @@ function syncPracticeFighters() {
   practiceFighters.forEach((select,side)=>{select.value=game.fighters[side].data.id;});
   updatePracticeSwitch();
 }
+function renderTowerSetup() {
+  const {best,checkpoint}=towerProgress;
+  const count=TOWER_FLOORS.length;
+  const current=checkpoint?.floor ?? 0;
+  byId("tower-record").textContent=`Kỷ lục ${best}/${count}`;
+  byId("tower-rules").textContent=`Mỗi tầng ${TOWER_RULES.seconds} giây. Qua tầng hồi ${TOWER_RULES.recovery*100}% máu tối đa và mang Nộ còn lại lên tầng sau. Thua hoặc hòa kết thúc lượt.`;
+  const note=byId("tower-checkpoint");
+  note.hidden=!checkpoint;
+  note.textContent=checkpoint ?
+    `${ROSTER[checkpoint.fighter].name} · ${towerFloorLabel(current)} · ${Math.ceil(checkpoint.hp)} HP · ${Math.round(checkpoint.rage)} Nộ` : "";
+  const continueButton=byId("tower-continue");
+  continueButton.hidden=!checkpoint;
+  continueButton.querySelector("span").textContent=`Tiếp tục tầng ${current+1}`;
+  const startButton=byId("start");
+  startButton.querySelector("span").textContent=checkpoint ? "Lượt mới" : "Bắt đầu leo";
+  startButton.classList.toggle("primary",!checkpoint);
+  labelButton(startButton,checkpoint ? "Bắt đầu lượt leo tháp mới" : "Bắt đầu leo tháp");
+  const difficulties={easy:"Dễ",normal:"Trung bình",hard:"Khó",nightmare:"Siêu khó"};
+  byId("tower-floors").replaceChildren(...TOWER_FLOORS.map((floor,index)=>{
+    const item=document.createElement("li");
+    if (index===current) item.setAttribute("aria-current","step");
+    const number=document.createElement("span");
+    number.className="tower-floor-number";
+    number.textContent=String(index+1).padStart(2,"0");
+    const portrait=document.createElement("img");
+    portrait.src=ASSETS.fighters[floor.fighter].face;
+    portrait.alt="";
+    portrait.width=36;
+    portrait.height=36;
+    const info=document.createElement("div");
+    const name=document.createElement("b");
+    const status=document.createElement("small");
+    name.textContent=ROSTER[floor.fighter].name;
+    status.textContent=index<current ? "Đã qua" : index===count-1 ? "Trùm · Siêu khó" : difficulties[floor.difficulty];
+    info.append(name,status);
+    item.append(number,portrait,info);
+    return item;
+  }));
+}
+function startTower(checkpoint) {
+  if (!artwork || !checkpoint) return;
+  const floor=TOWER_FLOORS[checkpoint.floor];
+  if (selectedFighter(0)!==checkpoint.fighter) {
+    byId("faces0").querySelector(`input[value="${checkpoint.fighter}"]`).checked=true;
+    showFighterSystem(0);
+  }
+  towerProgress.checkpoint=checkpoint;
+  saveTowerProgress(towerProgress);
+  const cast=[checkpoint.fighter,floor.fighter].map(id=>ASSETS.fighters[id]);
+  const stage=ASSETS.stages.find(stage=>stage.id===floor.stage);
+  startDuel(cast,{...TOWER_RULES,difficulty:floor.difficulty},stage,checkpoint);
+}
+function settleTowerFloor() {
+  const result=towerOutcome(towerFight.checkpoint,game.fighters[0],game.roundWinner===0);
+  towerFight.result=result;
+  towerProgress.best=Math.max(towerProgress.best,result.cleared);
+  towerProgress.checkpoint=result.next;
+  saveTowerProgress(towerProgress);
+}
 function start() {
   if (!artwork) return;
-  arena = ASSETS.stages.find(stage => stage.id === document.querySelector("input[name=stage]:checked")?.value) ?? ASSETS.stages[0];
+  if (mode==="tower") {
+    startTower(towerOpening(selectedFighter(0)));
+    return;
+  }
+  const stage = ASSETS.stages.find(stage => stage.id === document.querySelector("input[name=stage]:checked")?.value) ?? ASSETS.stages[0];
+  const practiceMatch=mode==="practice";
   const settings = {
     seconds:Number(byId("seconds").value), bars:practiceMatch ? 3 : Number(byId("bars").value),
     bestOf:Number(byId("best").value), difficulty:byId("difficulty").value,
     training:practiceMatch,
   };
   const cast=[0,1].map(side=>ASSETS.fighters[selectedFighter(side)]);
+  startDuel(cast,settings,stage);
+}
+function startDuel(cast,settings,stage,checkpoint=null) {
+  arena=stage;
+  towerFight=checkpoint ? {checkpoint,result:null} : null;
+  const practiceMatch=Boolean(settings.training);
   game = new Duel(cast, settings);
+  if (checkpoint) {
+    const [fighter,opponent]=game.fighters;
+    Object.assign(fighter,{hp:checkpoint.hp,rage:checkpoint.rage,enraged:checkpoint.enraged});
+    game.play(fighter,game.formPose(fighter,"idle"),true);
+    opponent.rage=TOWER_FLOORS[checkpoint.floor].rage ?? 0;
+  }
   if (practiceMatch) syncPracticeFighters();
   const names=cast.map(f=>ROSTER[f.id].name);
   hud[0].name.textContent=names[0];
   hud[1].name.textContent=names[1];
   canvas.setAttribute("aria-label",names[0]+" đấu "+names[1]);
+  if (checkpoint) byId("round").setAttribute("aria-label",towerFloorLabel(checkpoint.floor));
+  else byId("round").removeAttribute("aria-label");
   const player=ROSTER[cast[0].id];
   const hasPassive=hasRagePassive(player);
   const passiveBlast=hasPassiveBlast(player);
@@ -543,7 +628,8 @@ function start() {
   dtCarry = 0;
   shout = 0;
   clearPad();
-  byId("arena-name").textContent = `${arena.name} · ${practiceMatch ? "Phòng tập" : "BO"+settings.bestOf}`;
+  byId("arena-name").textContent = checkpoint ? `${towerFloorLabel(checkpoint.floor)} · ${arena.name}` :
+    `${arena.name} · ${practiceMatch ? "Phòng tập" : "BO"+settings.bestOf}`;
   updatePauseButton(false);
   for (let i=0;i<2;i++) byId("hud"+i).style.setProperty("--bars",settings.bars);
   show("battle");
@@ -551,26 +637,43 @@ function start() {
   updateHUD();
 }
 
-function chooseMode(training) {
-  practiceMatch=training;
-  byId("setup-mode").textContent=training ? "Phòng tập" : "Đấu với máy";
-  byId("setup-title").textContent=training ? "Chuẩn bị luyện tập" : "Chuẩn bị trận đấu";
+function chooseMode(selectedMode) {
+  mode=selectedMode;
+  const training=mode==="practice", tower=mode==="tower";
+  byId("setup-mode").textContent=tower ? "Leo Tháp" : training ? "Phòng tập" : "Đấu với máy";
+  byId("setup-title").textContent=tower ? "Chọn võ sĩ leo tháp" : training ? "Chuẩn bị luyện tập" : "Chuẩn bị trận đấu";
   byId("opponent-label").textContent=training ? "Đối luyện" : "Đối thủ máy";
-  byId("match-rules").hidden=training;
+  byId("roster1").hidden=tower;
+  byId("stage-options").hidden=tower;
+  byId("match-rules").hidden=training || tower;
+  byId("tower-plan").hidden=!tower;
+  document.querySelector(".setup-grid").setAttribute("aria-label",tower ? "Võ sĩ và lộ trình leo tháp" : "Nhân vật, sân đấu và luật trận");
+  byId("tower-continue").hidden=true;
+  byId("start").querySelector("span").textContent="Bắt đầu";
+  byId("start").classList.add("primary");
   labelButton(byId("start"),training ? "Bắt đầu luyện tập" : "Bắt đầu đấu với máy");
-  labelButton(byId("back-setup"),training ? "Chọn lại" : "Chọn lại luật");
+  labelButton(byId("back-setup"),tower ? "Về tháp" : training ? "Chọn lại" : "Chọn lại luật");
   playSound("menu");
   show("setup");
 }
 pageHome.onclick = byId("battle-home").onclick = () => show("home");
-byId("choose").onclick = () => chooseMode(false);
-byId("choose-practice").onclick = () => chooseMode(true);
+byId("choose").onclick = () => chooseMode("duel");
+byId("choose-practice").onclick = () => chooseMode("practice");
+byId("choose-tower").onclick = () => chooseMode("tower");
 byId("setup-back").onclick = () => show("home");
 byId("back-setup").onclick = () => show("setup");
 byId("match-settings").onsubmit = event => { event.preventDefault(); start(); };
 byId("pause").onclick = () => setPause(!paused);
 byId("resume").onclick = () => setPause(false);
 byId("rematch").onclick = start;
+byId("tower-continue").onclick = () => startTower(towerProgress.checkpoint);
+towerNext.onclick = () => {
+  if (game?.phase==="matchEnd") startTower(towerFight?.result?.next);
+};
+towerRestart.onclick = () => {
+  if (game?.phase==="matchEnd" && towerFight) startTower(towerOpening(towerFight.checkpoint.fighter));
+};
+towerReturn.onclick = () => show("setup");
 byId("battle-practice").onclick = () => {
   if (!game?.training || practiceDialog.open) return;
   syncPracticeFighters();
@@ -1061,7 +1164,8 @@ function updateHUD() {
   const available=pad.held.has("crouch") ? blastReady : skillReady || (!pad.held.has("high") && blastReady);
   powerButton.classList.toggle("charged",player.enraged ? available : player.rage >= RULES.rageMax);
   byId("timer").textContent=game.roundMs?String(Math.ceil(game.timer/1000)):"∞";
-  byId("round").textContent=game.training ? "Tập" : "Hiệp "+game.round;
+  const floor=towerFight?.checkpoint.floor;
+  byId("round").textContent=floor!==undefined ? `${floor+1}/${TOWER_FLOORS.length}` : game.training ? "Tập" : "Hiệp "+game.round;
   if (game.training) {
     const {hits,damage,best,chain}=game.practice;
     const result=byId("practice-result");
@@ -1073,15 +1177,29 @@ function updateHUD() {
     byId("practice-best").textContent=`Dài nhất ${best} đòn`;
   }
   const result=game.roundWinner===0?"Bạn thắng":game.roundWinner===1?"Máy thắng":"Hòa";
-  const title=game.phase==="ready"?"Hiệp "+game.round:game.phase==="roundEnd"?game.decidedBy:shout>0?"Đấu!":"";
+  const roundTitle=floor!==undefined ? `Tầng ${floor+1}` : "Hiệp "+game.round;
+  const title=game.phase==="ready"?roundTitle:game.phase==="roundEnd"?game.decidedBy:shout>0?"Đấu!":"";
   byId("banner").hidden=!title || paused || game.phase==="matchEnd";
   byId("banner-title").textContent=title;
   byId("banner-detail").textContent=game.phase==="roundEnd"?result:"";
   const over=game.phase==="matchEnd";
+  const towerResult=over ? towerFight?.result : null;
   byId("fight-overlay").hidden=!(paused||over);
-  byId("overlay-title").textContent=over?result+" trận":"Tạm dừng";
-  byId("overlay-detail").textContent=over?`Tỷ số ${game.scores.join(" – ")}`:"";
+  if (towerResult) {
+    const {complete,cleared,next}=towerResult;
+    byId("overlay-title").textContent=complete ? "Chinh phục tháp" : next ? `Qua tầng ${cleared}` : `Dừng ở tầng ${floor+1}`;
+    byId("overlay-detail").textContent=next ?
+      `Tầng ${next.floor+1} gặp ${ROSTER[TOWER_FLOORS[next.floor].fighter].name} · ${Math.ceil(next.hp)} HP` :
+      `${complete ? "Đã qua" : result+" · Đã qua"} ${cleared}/${TOWER_FLOORS.length} tầng`;
+  } else {
+    byId("overlay-title").textContent=over?result+" trận":"Tạm dừng";
+    byId("overlay-detail").textContent=over?`Tỷ số ${game.scores.join(" – ")}`:"";
+  }
   byId("resume").hidden=over;
+  byId("rematch").hidden=Boolean(towerFight);
+  towerNext.hidden=!towerResult?.next;
+  towerRestart.hidden=!towerResult || Boolean(towerResult.next);
+  towerReturn.hidden=!towerResult;
   byId("pause").disabled=over;
 }
 function frame(now) {
@@ -1099,10 +1217,15 @@ function frame(now) {
           game.soundEvents.length=0;
         }
         if(prior==="ready"&&game.phase==="fight") { shout=450; playSound("fight"); }
-        if(prior==="fight"&&game.phase==="roundEnd"&&game.decidedBy==="K.O.") playSound("ko");
+        if(prior==="fight"&&game.phase==="roundEnd") {
+          if(game.decidedBy==="K.O.") playSound("ko");
+          if(towerFight) settleTowerFloor();
+        }
         if(prior!=="matchEnd"&&game.phase==="matchEnd") {
           syncMusic();
-          byId("rematch").focus({preventScroll:true});
+          updateHUD();
+          const nextButton=towerFight ? towerFight.result?.next ? towerNext : towerRestart : byId("rematch");
+          nextButton.focus({preventScroll:true});
         }
         pad.tap.clear();pad.chainInputs.length=0;pad.dash=0;dtCarry-=step;
       }
@@ -1120,6 +1243,7 @@ async function loadArtwork() {
   }));
   artwork=true;
   byId("start").disabled=false;
+  byId("tower-continue").disabled=false;
   byId("loading").textContent="";
 }
 loadArtwork().catch(()=>{byId("loading").textContent="Ảnh chưa tải được. Hãy mở lại index.html trong trình duyệt."});

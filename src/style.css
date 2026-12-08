@@ -304,6 +304,39 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
 .fighter-card dt { color: var(--soft); }
 .fighter-card dd { margin: 0; }
 
+.tower-plan {
+  display: grid;
+  gap: 9px;
+  padding: clamp(9px, 1.5vw, 16px);
+  border: 2px solid var(--line);
+  background: #0e2034;
+  box-shadow: var(--rim);
+}
+.tower-plan-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 5px 12px; }
+.tower-plan-head h3 { margin: 0; color: var(--gold); font-size: 1.16rem; }
+#tower-record { color: var(--cyan); font-size: .86rem; }
+.tower-rules, .tower-checkpoint { font-size: .88rem; line-height: 1.55; }
+.tower-rules { color: var(--soft); }
+.tower-checkpoint { padding: 6px 8px; border-left: 2px solid var(--gold); background: var(--well); }
+.tower-floors { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.tower-floors li {
+  display: grid;
+  grid-template-columns: 2ch 36px minmax(0,1fr);
+  align-items: center;
+  gap: 7px;
+  padding: 5px 6px;
+  border: 1px solid var(--line);
+  background: var(--well);
+  line-height: 1.32;
+}
+.tower-floors [aria-current="step"] { border-color: var(--gold); }
+.tower-floors img { display: block; border: 1px solid var(--line); background: #233e55; }
+.tower-floor-number { color: var(--cyan); font-size: .82rem; }
+.tower-floors [aria-current="step"] .tower-floor-number { color: var(--gold); }
+.tower-floors b, .tower-floors small { display: block; overflow-wrap: anywhere; }
+.tower-floors b { font-size: .88rem; }
+.tower-floors small { color: var(--soft); font-size: .78rem; }
+
 #stage-picks, .rules { display: grid; gap: 10px; }
 #stage-picks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .rules { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -446,6 +479,10 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
 .fight-overlay p { margin-bottom: 10px; color: var(--soft); }
 .fight-overlay p:empty { display: none; }
 .overlay-actions { display: flex; justify-content: center; gap: 4px; }
+.fight-overlay:has(.tower-action:not([hidden])) { grid-template-columns: minmax(0,1fr); }
+.fight-overlay:has(.tower-action:not([hidden])) > div { width: min(95%,430px); }
+.overlay-actions:has(.tower-action:not([hidden])) { gap: 8px; flex-wrap: wrap; }
+.tower-action { min-height: 44px; padding: 5px 9px; font-size: clamp(.72rem, 2.2cqi, .94rem); }
 
 .battle-footer {
   display: flex;
@@ -759,12 +796,12 @@ dialog::backdrop { background: #050b19d9; }
   .practice-options select { flex: 1; min-width: 0; }
   .rules { gap: 8px; }
   .rules select { font-size: .84rem; padding-inline: 5px; }
+  .tower-floors { grid-template-columns: 1fr; }
 }
 @media (max-width: 430px) and (orientation: portrait) {
-  .hero-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 110px)); }
+  .hero-actions { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); max-width: 320px; }
   .hero-actions .hero-mode { min-width: 0; }
-  .hero-actions .hero-mode:first-child { grid-column: 1 / -1; }
-  .hero-actions .primary { width: 100%; }
+  .hero-actions .primary { width: 100%; min-width: 0; }
 }
 @media (min-width: 1050px) and (min-height: 700px) {
   .fighter-card img { height: clamp(120px, calc((100dvh - 440px) / 2), 215px); }

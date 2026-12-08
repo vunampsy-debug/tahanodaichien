@@ -252,12 +252,13 @@ function baseDamage(profile, name) {
 }
 
 class Duel {
-  constructor(fighters, {seconds=99, bars=5, bestOf=3, difficulty="normal", training=false} = {}, random=Math.random) {
+  constructor(fighters, {seconds=99, bars=5, bestOf=3, difficulty="normal", training=false, endOnDraw=false} = {}, random=Math.random) {
     this.art = fighters;
     this.maxHp = bars * 100;
     this.training = training;
     this.roundMs = training ? 0 : seconds * 1000;
     this.wins = (bestOf + 1) / 2;
+    this.endOnDraw = endOnDraw;
     this.difficulty = difficulty;
     this.random = random;
     this.scores = [0, 0];
@@ -1306,7 +1307,7 @@ class Duel {
         this.move(f, dt);
       }
       if ((this.wait -= dt) <= 0) {
-        if (this.scores.includes(this.wins)) this.phase = "matchEnd";
+        if (this.scores.includes(this.wins) || this.endOnDraw && this.roundWinner===null) this.phase = "matchEnd";
         else this.nextRound();
       }
       return;
