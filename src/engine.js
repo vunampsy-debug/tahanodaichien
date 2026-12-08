@@ -713,6 +713,12 @@ class Duel {
         defender.reaction.slam = true;
       }
       if (route === "lift" && !defender.fireRing?.armor) defender.vy = Math.max(defender.vy, 315);
+    } else if (!defender.hp) {
+      const falling=defender.y>12;
+      const vy=defender.vy;
+      type=this.react(defender,falling ? "air-fall" : "knockdown",direction,0);
+      if (falling) defender.vy=vy;
+      defender.reaction.source=attacker.i;
     }
     this.gainFromDamage(attacker, defender, lost, enragedHit);
     credit.combo++;

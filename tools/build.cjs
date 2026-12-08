@@ -47,7 +47,7 @@ function versionedFile(name, contents, extension) {
 
 const icon = asset(/^brand-icon\.[a-f0-9]+\.png$/);
 const banner = asset(/^brand-banner\.[a-f0-9]+\.webp$/);
-const healthPickup = asset(/^health-pickup\.[a-f0-9]+\.webp$/);
+const healthPickup = asset(/^health-pickup-jade\.[a-f0-9]+\.webp$/);
 const font = asset(/^minecraft-f2d\.[a-f0-9]+\.woff$/).replace("./media/", "./");
 const css = versionedFile("theme", readSource("style.css").replace("/* FONT */", font), "css");
 const scripts = [["assets", "assets.js"], ["fight", "engine.js"], ["tower", "tower.js"], ["app", "app.js"]]

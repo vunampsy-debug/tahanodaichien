@@ -167,7 +167,7 @@ function meowText({totalFraction,duration,limit}) {
   return `Khi Nộ, mỗi đòn trúng gây thêm ${totalFraction*100}% máu tối đa trong tối đa ${duration/1000} giây. Tối đa ${limit} vết mỗi lần Nộ. Vết cào biến mất khi hết Nộ.`;
 }
 function waterPunchText({range,cost}) {
-  return `Khi Nộ, đòn đấm chuyển thành chưởng nước tầm ${range} px. Mỗi chưởng tốn ${cost} Nộ, chỉ gây sát thương và có thể K.O. trực tiếp.`;
+  return `Khi Nộ, đòn đấm chuyển thành chưởng nước tầm ${range} px. Mỗi chưởng tốn ${cost} Nộ. Chưởng trừ máu và đánh ngã đối thủ khi kết liễu.`;
 }
 function recoveryText({interval,heal,missingHpFraction}) {
   return `Cứ ${interval/1000} giây, hồi ${heal} HP + ${Math.round(missingHpFraction*100)}% máu đã mất ở cả hai dạng.`;
@@ -507,7 +507,7 @@ function renderTowerSetup() {
   const current=checkpoint?.floor ?? 0;
   byId("tower-record").textContent=`Kỷ lục ${best}/${count}`;
   byId("tower-rules").textContent=`${rules.bars} thanh máu · ${rules.seconds} giây mỗi tầng. ` +
-    (rules.permanentRage ? "Nộ giữ đầy sau khi kích hoạt và duy trì qua các tầng. " : "Mang Nộ còn lại lên tầng sau. ") +
+    (rules.permanentRage ? "Nộ giữ đầy sau khi kích hoạt và duy trì qua các tầng. " : "Đầu mỗi tầng, võ sĩ vào trận ở dạng thường với 0 Nộ. ") +
     `Qua tầng hồi ${rules.recovery*100}% máu tối đa. Mỗi trận có ${rules.pickupChance*100}% cơ hội xuất hiện một dấu cộng hồi ${rules.pickupHeal*100}% máu tối đa. Thua hoặc hòa kết thúc lượt.`;
   const note=byId("tower-checkpoint");
   note.hidden=!checkpoint;
@@ -982,22 +982,35 @@ function drawArenaRings(interpolation, foreground) {
     drawGroundRing(ring.art,"fire-ring",f.now-ring.startedAt,x,y,ring.radius/ring.rule.radius,foreground);
   }
 }
-const healthPickupHeight = time => RULES.ground-31-6*Math.sin(time/190);
+const HEALTH_PICKUP_SIZE = 52;
+const healthPickupHeight = time => RULES.ground-36-6*Math.sin(time/190);
 function drawHealthRays(x,y,time,radius,opacity) {
   ctx.save();
   ctx.translate(x,y);
+  const glowRadius=radius+15;
+  const glow=ctx.createRadialGradient(0,0,0,0,0,glowRadius);
+  glow.addColorStop(0,"#a1ff9a80");
+  glow.addColorStop(.55,"#53f78c38");
+  glow.addColorStop(1,"#53f78c00");
+  ctx.globalAlpha=opacity;
+  ctx.fillStyle=glow;
+  ctx.fillRect(-glowRadius,-glowRadius,glowRadius*2,glowRadius*2);
   ctx.rotate(time/730);
   ctx.lineCap="round";
-  ctx.strokeStyle="#b1ffb9";
   for (let ray=0;ray<8;ray++) {
     const phase=ray*Math.PI/4;
     const twinkle=.5+.5*Math.sin(time/120+phase*3);
-    const from=radius-1+3*twinkle, to=from+5+6*twinkle;
-    ctx.globalAlpha=opacity*(.4+.6*twinkle);
-    ctx.lineWidth=1.5+twinkle;
+    const from=radius-2+3*twinkle, to=from+4+8*twinkle;
     ctx.beginPath();
     ctx.moveTo(Math.cos(phase)*from,Math.sin(phase)*from);
     ctx.lineTo(Math.cos(phase)*to,Math.sin(phase)*to);
+    ctx.globalAlpha=opacity*(.25+.38*twinkle);
+    ctx.lineWidth=4;
+    ctx.strokeStyle="#25854f";
+    ctx.stroke();
+    ctx.globalAlpha=opacity*(.48+.52*twinkle);
+    ctx.lineWidth=1.4+twinkle;
+    ctx.strokeStyle="#e5ffd3";
     ctx.stroke();
   }
   ctx.restore();
@@ -1018,10 +1031,10 @@ function drawHealthPickup(interpolation) {
     const time=player.now, y=healthPickupHeight(time);
     ctx.fillStyle="#13271866";
     ctx.beginPath();
-    ctx.ellipse(item.x,RULES.ground+1,18,4,0,0,Math.PI*2);
+    ctx.ellipse(item.x,RULES.ground+1,21,4,0,0,Math.PI*2);
     ctx.fill();
-    drawHealthRays(item.x,y,time,22,.88);
-    drawHealthSprite(item.x,y,43+2*Math.sin(time/250),.08*Math.sin(time/240),1);
+    drawHealthRays(item.x,y,time,29,.95);
+    drawHealthSprite(item.x,y,HEALTH_PICKUP_SIZE+2*Math.sin(time/250),.08*Math.sin(time/240),1);
   }
   if (absorption) {
     const progress=clamp(absorption.elapsed/HEALTH_ABSORPTION_MS,0,1);
@@ -1031,8 +1044,8 @@ function drawHealthPickup(interpolation) {
     const sourceY=healthPickupHeight(absorption.claimedAt);
     const x=absorption.x+(targetX-absorption.x)*flight;
     const y=sourceY+(targetY-sourceY)*flight;
-    drawHealthRays(x,y,absorption.elapsed,18+13*flight,1-progress);
-    if (flight<1) drawHealthSprite(x,y,43-24*flight,.24*flight,1-.4*flight);
+    drawHealthRays(x,y,absorption.claimedAt+absorption.elapsed,29+8*flight,1-progress);
+    if (flight<1) drawHealthSprite(x,y,HEALTH_PICKUP_SIZE*(1-.7*flight),.24*flight,1-.4*flight);
   }
 }
 function drawSpirits(spirits, x, y, direction) {

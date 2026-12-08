@@ -28,7 +28,7 @@ function verify(assert) {
   const player={hp:200,maxHp:500,rage:37,enraged:true};
   const won=towerOutcome(tower,first,player,true,noDrop);
   assert.deepEqual(won,{won:true,cleared:1,complete:false,
-    next:{fighter:"an",floor:1,hp:375,rage:37,enraged:true,pickupX:null}});
+    next:{fighter:"an",floor:1,hp:375,rage:0,enraged:false,pickupX:null}});
   assert.equal(towerOutcome(tower,first,{...player,hp:490},true).next.hp,500);
   assert.deepEqual(towerOutcome(tower,won.next,player,false),{won:false,cleared:1,complete:false,next:null});
   assert.deepEqual(towerOutcome(tower,{...first,floor:9},player,true),{won:true,cleared:10,complete:true,next:null});
@@ -42,7 +42,7 @@ function verify(assert) {
   assert.deepEqual(readTowerProgress(tower,drop),{best:3,checkpoint:won.next});
   assert.deepEqual(readTowerProgress(frenzy,noDrop),{best:1,checkpoint:frenzyNext});
   localStorage.setItem(tower.saveKey,'{"best":7,"checkpoint":{"fighter":"an","floor":3,"hp":212,"rage":44,"enraged":true}}');
-  assert.deepEqual(readTowerProgress(tower,drop),{best:7,checkpoint:{fighter:"an",floor:3,hp:212,rage:44,enraged:true,pickupX:448}});
+  assert.deepEqual(readTowerProgress(tower,drop),{best:7,checkpoint:{fighter:"an",floor:3,hp:212,rage:0,enraged:false,pickupX:448}});
   localStorage.setItem(tower.saveKey,'{"best":7,"checkpoint":{"fighter":"toString","floor":99}}');
   assert.deepEqual(readTowerProgress(tower),{best:7,checkpoint:null});
   localStorage.setItem(tower.saveKey,'{"checkpoint":{"fighter":{"toString":0},"floor":1}}');
@@ -119,6 +119,36 @@ function verify(assert) {
   }
   assert.equal(aqua.rage,100,"Aquamarine water attacks are free in frenzy");
   assert.equal(nam.rage,100,"CPU skills are free in frenzy");
+  for (const direction of [-1,1]) {
+    const waterFight=new Duel([ASSETS.fighters.aquamarine,ASSETS.fighters.an],tower.rules);
+    const [attacker,target]=waterFight.fighters;
+    const hit={shot:{damage:20,damageOnly:true}};
+    const targetX=target.x;
+    Object.assign(target,{hp:21,vx:-36});
+    assert(waterFight.strike(attacker,target,"punch",direction,"body",true,hit));
+    assert.equal(target.hp,1);
+    assert.equal(target.reaction,null);
+    assert.equal(target.vx,-36);
+    assert(waterFight.strike(attacker,target,"punch",direction,"body",true,hit));
+    assert.equal(target.hp,0);
+    assert.equal(target.reaction.type,"knockdown");
+    assert.equal(target.anim,waterFight.formPose(target,"knockdown"));
+    assert.equal(target.x,targetX);
+    assert.equal(Math.abs(target.vx),0);
+    waterFight.endRound();
+    assert.equal(waterFight.decidedBy,"K.O.");
+    assert.equal(waterFight.roundWinner,0);
+    assert.equal(target.reaction.type,"knockdown");
+  }
+  const airFight=new Duel([ASSETS.fighters.aquamarine,ASSETS.fighters.an],tower.rules);
+  const [water,airborne]=airFight.fighters;
+  Object.assign(airborne,{hp:20,y:64,vy:-200});
+  assert(airFight.strike(water,airborne,"punch",1,"body",true,{shot:{damage:20,damageOnly:true}}));
+  assert.equal(airborne.reaction.type,"air-fall");
+  assert.equal(airborne.vy,-200);
+  for (let frame=0;frame<30;frame++) airFight.move(airborne,1000/60);
+  assert.equal(airborne.y,0);
+  assert.equal(airborne.reaction.type,"knockdown");
   const towerFight=new Duel([ASSETS.fighters.nam,ASSETS.fighters.aquamarine],tower.rules);
   const normal=towerFight.fighters[0];
   Object.assign(normal,{enraged:true,rage:100});
@@ -133,4 +163,4 @@ const source = ["assets.js","engine.js","tower.js"]
 const storage=new Map();
 const localStorage={getItem:key=>storage.get(key) ?? null,setItem:(key,value)=>storage.set(key,value)};
 vm.runInNewContext(`${source}\n(${verify})(assert);`,{assert,localStorage});
-console.log("Tower and Frenzy routes, saves, round rules, Rage and player-only health pickups pass.");
+console.log("Tower and Frenzy routes, saves, Rage, health pickups and Aquamarine K.O. reactions pass.");

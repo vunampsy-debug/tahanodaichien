@@ -45,12 +45,18 @@ function towerOpening(campaign,fighter,random=Math.random) {
   return {fighter,floor:0,hp:campaign.rules.bars*100,rage:0,enraged:false,pickupX:towerPickupX(campaign,random)};
 }
 
+function towerStartingRage(campaign,{rage,enraged}) {
+  if (!campaign.rules.permanentRage) return {rage:0,enraged:false};
+  const active=enraged===true && rage>0;
+  return {rage:active ? RULES.rageMax : rage,enraged:active};
+}
+
 function towerOutcome(campaign,checkpoint,player,won,random=Math.random) {
   const cleared=checkpoint.floor+Number(won);
   const complete=cleared===campaign.floors.length;
   if (!won || complete) return {won,cleared,complete,next:null};
   const hp=Math.min(player.maxHp,Math.max(0,player.hp)+campaign.rules.recovery*player.maxHp);
-  const next={fighter:checkpoint.fighter,floor:cleared,hp,rage:player.rage,enraged:player.enraged,pickupX:towerPickupX(campaign,random)};
+  const next={fighter:checkpoint.fighter,floor:cleared,hp,...towerStartingRage(campaign,player),pickupX:towerPickupX(campaign,random)};
   return {won,cleared,complete,next};
 }
 
@@ -65,10 +71,9 @@ function readTowerProgress(campaign,random=Math.random) {
     Number.isFinite(candidate.rage) && candidate.rage>=0 && candidate.rage<=RULES.rageMax;
   let checkpoint=null;
   if (usable) {
-    const {fighter,floor,hp,rage,pickupX}=candidate;
-    const enraged=candidate.enraged===true && rage>0;
+    const {fighter,floor,hp,pickupX}=candidate;
     const pickupSaved=pickupX===null || Number.isInteger(pickupX) && pickupX>=PICKUP_LEFT && pickupX<=PICKUP_RIGHT;
-    checkpoint={fighter,floor,hp,rage:enraged && campaign.rules.permanentRage ? RULES.rageMax : rage,enraged,
+    checkpoint={fighter,floor,hp,...towerStartingRage(campaign,candidate),
       pickupX:pickupSaved ? pickupX : towerPickupX(campaign,random)};
   }
   const best=Number.isInteger(saved?.best) ? clamp(saved.best,0,count) : 0;
