@@ -1,4 +1,4 @@
-const TOWER_RULES = {seconds:90,bars:5,bestOf:1,endOnDraw:true,recovery:.25};
+const TOWER_RULES = {seconds:90,bars:5,bestOf:1,endOnDraw:true,recovery:.35,pickupChance:.30,pickupHeal:.35};
 const TOWER_FLOORS = [
   {fighter:"duong",stage:"campus",difficulty:"easy"},
   {fighter:"kim",stage:"park",difficulty:"easy"},
@@ -9,41 +9,72 @@ const TOWER_FLOORS = [
   {fighter:"vananh",stage:"park",difficulty:"hard"},
   {fighter:"hoavien",stage:"stadium",difficulty:"hard"},
   {fighter:"aquamarine",stage:"coast",difficulty:"nightmare"},
-  {fighter:"go",stage:"stadium",difficulty:"nightmare",rage:50},
+  {fighter:"go",stage:"stadium",difficulty:"nightmare",rage:50,boss:true},
 ];
-const TOWER_SAVE_KEY = "tahano.tower.v1";
-const towerMaxHp = TOWER_RULES.bars*100;
-const towerFloorLabel = floor => `Tầng ${floor+1}/${TOWER_FLOORS.length}`;
+const FRENZY_FLOORS = [
+  TOWER_FLOORS[0],
+  TOWER_FLOORS[1],
+  TOWER_FLOORS[2],
+  {fighter:"huyentrang",stage:"hospital",difficulty:"normal"},
+  TOWER_FLOORS[3],
+  TOWER_FLOORS[4],
+  {fighter:"dat",stage:"campus",difficulty:"hard"},
+  TOWER_FLOORS[5],
+  TOWER_FLOORS[6],
+  {fighter:"khiem",stage:"park",difficulty:"hard"},
+  {fighter:"an",stage:"campus",difficulty:"nightmare"},
+  {fighter:"nam",stage:"stadium",difficulty:"nightmare"},
+  {...TOWER_FLOORS[7],difficulty:"nightmare",rage:50,boss:true},
+  {...TOWER_FLOORS[8],rage:75,boss:true},
+  {...TOWER_FLOORS[9],rage:RULES.rageMax},
+];
+const TOWER_CAMPAIGNS = {
+  tower:{name:"Leo Tháp",saveKey:"tahano.tower.v1",rules:TOWER_RULES,floors:TOWER_FLOORS},
+  frenzy:{name:"Cuồng Nộ",saveKey:"tahano.frenzy.v1",rules:{...TOWER_RULES,bars:10,permanentRage:true},floors:FRENZY_FLOORS},
+};
+const PICKUP_LEFT = 400;
+const PICKUP_RIGHT = 560;
+const towerFloorLabel = (campaign,floor) => `Tầng ${floor+1}/${campaign.floors.length}`;
 
-function towerOpening(fighter) {
-  return {fighter,floor:0,hp:towerMaxHp,rage:0,enraged:false};
+function towerPickupX(campaign,random) {
+  if (random()>=campaign.rules.pickupChance) return null;
+  return Math.round(PICKUP_LEFT+random()*(PICKUP_RIGHT-PICKUP_LEFT));
 }
 
-function towerOutcome(checkpoint, player, won) {
+function towerOpening(campaign,fighter,random=Math.random) {
+  return {fighter,floor:0,hp:campaign.rules.bars*100,rage:0,enraged:false,pickupX:towerPickupX(campaign,random)};
+}
+
+function towerOutcome(campaign,checkpoint,player,won,random=Math.random) {
   const cleared=checkpoint.floor+Number(won);
-  const complete=cleared===TOWER_FLOORS.length;
+  const complete=cleared===campaign.floors.length;
   if (!won || complete) return {won,cleared,complete,next:null};
-  const hp=Math.min(player.maxHp,Math.max(0,player.hp)+TOWER_RULES.recovery*player.maxHp);
-  const next={fighter:checkpoint.fighter,floor:cleared,hp,rage:player.rage,enraged:player.enraged};
+  const hp=Math.min(player.maxHp,Math.max(0,player.hp)+campaign.rules.recovery*player.maxHp);
+  const next={fighter:checkpoint.fighter,floor:cleared,hp,rage:player.rage,enraged:player.enraged,pickupX:towerPickupX(campaign,random)};
   return {won,cleared,complete,next};
 }
 
-function readTowerProgress() {
+function readTowerProgress(campaign,random=Math.random) {
   let saved;
-  try { saved=JSON.parse(localStorage.getItem(TOWER_SAVE_KEY)); } catch {}
+  try { saved=JSON.parse(localStorage.getItem(campaign.saveKey)); } catch {}
   const candidate=saved?.checkpoint;
+  const count=campaign.floors.length;
   const usable=typeof candidate?.fighter==="string" && Object.hasOwn(ROSTER,candidate.fighter) &&
-    Number.isInteger(candidate.floor) && candidate.floor>=0 && candidate.floor<TOWER_FLOORS.length &&
-    Number.isFinite(candidate.hp) && candidate.hp>0 && candidate.hp<=towerMaxHp &&
+    Number.isInteger(candidate.floor) && candidate.floor>=0 && candidate.floor<count &&
+    Number.isFinite(candidate.hp) && candidate.hp>0 && candidate.hp<=campaign.rules.bars*100 &&
     Number.isFinite(candidate.rage) && candidate.rage>=0 && candidate.rage<=RULES.rageMax;
-  const checkpoint=usable ? {
-    fighter:candidate.fighter,floor:candidate.floor,hp:candidate.hp,rage:candidate.rage,
-    enraged:candidate.enraged===true && candidate.rage>0,
-  } : null;
-  const best=Number.isInteger(saved?.best) ? clamp(saved.best,0,TOWER_FLOORS.length) : 0;
+  let checkpoint=null;
+  if (usable) {
+    const {fighter,floor,hp,rage,pickupX}=candidate;
+    const enraged=candidate.enraged===true && rage>0;
+    const pickupSaved=pickupX===null || Number.isInteger(pickupX) && pickupX>=PICKUP_LEFT && pickupX<=PICKUP_RIGHT;
+    checkpoint={fighter,floor,hp,rage:enraged && campaign.rules.permanentRage ? RULES.rageMax : rage,enraged,
+      pickupX:pickupSaved ? pickupX : towerPickupX(campaign,random)};
+  }
+  const best=Number.isInteger(saved?.best) ? clamp(saved.best,0,count) : 0;
   return {best:Math.max(best,checkpoint?.floor ?? 0),checkpoint};
 }
 
-function saveTowerProgress(progress) {
-  try { localStorage.setItem(TOWER_SAVE_KEY,JSON.stringify(progress)); } catch {}
+function saveTowerProgress(campaign,progress) {
+  try { localStorage.setItem(campaign.saveKey,JSON.stringify(progress)); } catch {}
 }

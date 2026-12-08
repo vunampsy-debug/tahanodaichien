@@ -166,6 +166,7 @@ button:focus-visible, select:focus-visible, canvas:focus-visible, label:has(inpu
 .hero-mode .icon-button { width: 58px; height: 54px; }
 .hero-mode-face { border: 2px solid var(--line); background: linear-gradient(#1b374f, #11263c); box-shadow: var(--rim); }
 .hero-mode-button:is(:hover,:focus-visible) .hero-mode-face { border-color: #7babc2; background: #24455f; }
+#choose-frenzy .hero-mode-face { color: #ffbd83; }
 .hero-mode .primary {
   display: inline-flex;
   justify-content: center;
@@ -333,6 +334,7 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
 .tower-floors img { display: block; border: 1px solid var(--line); background: #233e55; }
 .tower-floor-number { color: var(--cyan); font-size: .82rem; }
 .tower-floors [aria-current="step"] .tower-floor-number { color: var(--gold); }
+.tower-floors .tower-boss small { color: #ffbd83; }
 .tower-floors b, .tower-floors small { display: block; overflow-wrap: anywhere; }
 .tower-floors b { font-size: .88rem; }
 .tower-floors small { color: var(--soft); font-size: .78rem; }
@@ -801,6 +803,7 @@ dialog::backdrop { background: #050b19d9; }
 @media (max-width: 430px) and (orientation: portrait) {
   .hero-actions { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); max-width: 320px; }
   .hero-actions .hero-mode { min-width: 0; }
+  .hero-actions .hero-mode:first-child { grid-column: 1 / -1; }
   .hero-actions .primary { width: 100%; min-width: 0; }
 }
 @media (min-width: 1050px) and (min-height: 700px) {

@@ -55,6 +55,10 @@
         <span class="icon-button hero-mode-face" aria-hidden="true"><svg class="icon"><use href="#icon-tower"/></svg></span>
         <span>Leo Tháp</span>
       </button>
+      <button id="choose-frenzy" class="hero-mode hero-mode-button" type="button">
+        <span class="icon-button hero-mode-face" aria-hidden="true"><svg class="icon"><use href="#icon-power"/></svg></span>
+        <span>Cuồng Nộ</span>
+      </button>
       <button id="choose-practice" class="hero-mode hero-mode-button" type="button">
         <span class="icon-button hero-mode-face" aria-hidden="true"><svg class="icon"><use href="#icon-target"/></svg></span>
         <span>Phòng tập</span>
@@ -124,7 +128,7 @@
   </div>
   <div class="arena-slot">
     <div class="arena">
-      <canvas id="arena" width="960" height="540" tabindex="0" aria-label="Sàn đấu"></canvas>
+      <canvas id="arena" width="960" height="540" tabindex="0" aria-label="Sàn đấu" data-health-pickup="/* HEALTH PICKUP */"></canvas>
       <div class="hud" aria-label="Trạng thái trận">
         <div class="fighter-hud player" id="hud0">
           <b class="fighter-name" id="name0"></b>

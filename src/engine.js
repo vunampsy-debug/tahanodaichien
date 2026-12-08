@@ -18,6 +18,7 @@ const MOVES = {
 const NOTE_IMPACT = { ...MOVES.blast, guard: 9, reaction: "hurt-light", push: 34 };
 const PDP_LIFETIME = 5000;
 const PDP_DAMAGE = .5;
+const HEALTH_ABSORPTION_MS = 420;
 const ROSTER = {
   nam: { name: "Lương Vũ Nam", speed: 216, skill: "Dịch chuyển tức thời", blast: "Kamehahaha",
     damage: {punch:14, kick:24, blast:50},
@@ -252,13 +253,16 @@ function baseDamage(profile, name) {
 }
 
 class Duel {
-  constructor(fighters, {seconds=99, bars=5, bestOf=3, difficulty="normal", training=false, endOnDraw=false} = {}, random=Math.random) {
+  constructor(fighters, {seconds=99, bars=5, bestOf=3, difficulty="normal", training=false, endOnDraw=false,
+    permanentRage=false, pickup=null} = {}, random=Math.random) {
     this.art = fighters;
     this.maxHp = bars * 100;
     this.training = training;
     this.roundMs = training ? 0 : seconds * 1000;
     this.wins = (bestOf + 1) / 2;
     this.endOnDraw = endOnDraw;
+    this.permanentRage = permanentRage;
+    this.pickup = pickup;
     this.difficulty = difficulty;
     this.random = random;
     this.scores = [0, 0];
@@ -287,6 +291,8 @@ class Duel {
     this.hitstop = 0;
     this.text = [];
     this.shake = 0;
+    this.healthPickup = this.pickup;
+    this.healthAbsorption = null;
     this.fighters = this.art.map((data, i) => this.createFighter(data,i,i ? 618 : 342,i ? -1 : 1));
   }
   createFighter(data, i, x, dir) {
@@ -326,6 +332,7 @@ class Duel {
   cue(name, fighter) { this.soundEvents.push([name, fighter.x]); }
   addRage(f, amount) { f.rage = clamp(f.rage + amount, 0, RULES.rageMax); }
   spendRage(f, amount) {
+    if (this.permanentRage && f.enraged) return;
     this.addRage(f,-amount);
     if (f.rage === 0) {
       f.enraged = false;
@@ -354,6 +361,14 @@ class Duel {
     if (restored<=0) return;
     fighter.hp+=restored;
     this.notify(`+${Number(restored.toFixed(2)).toLocaleString("vi-VN")} HP`,fighter,"#b7ffd7","heal");
+  }
+  updateHealthPickup(player) {
+    const pickup=this.healthPickup;
+    if (!pickup || !player.hp || player.hp>=player.maxHp || vanished(player) ||
+        Math.abs(player.x-pickup.x)>29 || player.y>43) return;
+    this.healthPickup=null;
+    this.healthAbsorption={x:pickup.x,claimedAt:player.now,elapsed:0};
+    this.heal(player,player.maxHp*pickup.fraction);
   }
   updateRage(f, dt) {
     if (f.enraged) {
@@ -978,7 +993,7 @@ class Duel {
     const { name, facing, projectile } = a;
     if (a.healingZone) {
       if (f.enraged) {
-        f.healingZone = {art:a.art,rule:a.healingZone,x:f.x,startedAt:f.now,checkedAt:f.now,
+        f.healingZone = {art:a.art,rule:a.healingZone,x:f.x,y:RULES.ground,startedAt:f.now,checkedAt:f.now,
           endsAt:f.now+a.healingZone.duration,contact:0};
         this.cue("rage",f);
       }
@@ -1245,6 +1260,7 @@ class Duel {
     this.projectiles = [];
     this.assists = [];
     this.damageOverTime = [];
+    this.healthPickup = null;
     for (const f of this.fighters) {
       f.spirits = null;
       f.fireRing = null;
@@ -1259,6 +1275,7 @@ class Duel {
   }
   step(dt, pads) {
     this.shake = Math.max(0, this.shake - dt);
+    if (this.healthAbsorption && (this.healthAbsorption.elapsed+=dt)>=HEALTH_ABSORPTION_MS) this.healthAbsorption=null;
     for (const list of [this.particles, this.text]) for (const a of list) a.left -= dt;
     this.particles = this.particles.filter(a => a.left > 0);
     this.text = this.text.filter(a => a.left > 0);
@@ -1333,6 +1350,7 @@ class Duel {
     this.updateDamageOverTime();
     this.updateFireRings();
     this.updateHealing();
+    this.updateHealthPickup(p);
     if (this.roundMs) this.timer = Math.max(0, this.timer - dt);
     if (this.training) {
       for (const f of this.fighters) if (!f.hp) {

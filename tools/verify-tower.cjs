@@ -4,33 +4,51 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 function verify(assert) {
-  assert.equal(TOWER_FLOORS.length,10);
-  assert.equal(new Set(TOWER_FLOORS.map(floor=>floor.fighter)).size,10);
+  const {tower,frenzy}=TOWER_CAMPAIGNS;
+  assert.equal(tower.floors.length,10);
+  assert.equal(frenzy.floors.length,Object.keys(ROSTER).length);
+  assert.deepEqual(frenzy.floors.slice(-3).map(floor=>floor.fighter),["hoavien","aquamarine","go"]);
+  assert.deepEqual(frenzy.floors.filter(floor=>floor.boss).map(floor=>floor.fighter),["hoavien","aquamarine","go"]);
   const ranks=["easy","normal","hard","nightmare"];
-  for (const [i,floor] of TOWER_FLOORS.entries()) {
-    assert(ASSETS.fighters[floor.fighter]);
-    assert(ASSETS.stages.some(stage=>stage.id===floor.stage));
-    assert(ranks.includes(floor.difficulty));
-    if (i) assert(ranks.indexOf(floor.difficulty)>=ranks.indexOf(TOWER_FLOORS[i-1].difficulty));
+  for (const campaign of [tower,frenzy]) {
+    const {floors}=campaign;
+    assert.equal(new Set(floors.map(floor=>floor.fighter)).size,floors.length);
+    for (const [i,floor] of floors.entries()) {
+      assert(ASSETS.fighters[floor.fighter]);
+      assert(ASSETS.stages.some(stage=>stage.id===floor.stage));
+      assert(ranks.includes(floor.difficulty));
+      if (i) assert(ranks.indexOf(floor.difficulty)>=ranks.indexOf(floors[i-1].difficulty));
+    }
   }
 
-  const first=towerOpening("an");
+  const noDrop=()=>.30, drop=()=>.299;
+  assert.equal(towerPickupX(tower,noDrop),null);
+  assert.equal(towerPickupX(frenzy,drop),448);
+  const first=towerOpening(tower,"an",noDrop);
   const player={hp:200,maxHp:500,rage:37,enraged:true};
-  const won=towerOutcome(first,player,true);
+  const won=towerOutcome(tower,first,player,true,noDrop);
   assert.deepEqual(won,{won:true,cleared:1,complete:false,
-    next:{fighter:"an",floor:1,hp:325,rage:37,enraged:true}});
-  assert.equal(towerOutcome(first,{...player,hp:490},true).next.hp,500);
-  assert.deepEqual(towerOutcome(won.next,player,false),{won:false,cleared:1,complete:false,next:null});
-  assert.deepEqual(towerOutcome({...first,floor:9},player,true),{won:true,cleared:10,complete:true,next:null});
+    next:{fighter:"an",floor:1,hp:375,rage:37,enraged:true,pickupX:null}});
+  assert.equal(towerOutcome(tower,first,{...player,hp:490},true).next.hp,500);
+  assert.deepEqual(towerOutcome(tower,won.next,player,false),{won:false,cleared:1,complete:false,next:null});
+  assert.deepEqual(towerOutcome(tower,{...first,floor:9},player,true),{won:true,cleared:10,complete:true,next:null});
+  const frenzyFirst=towerOpening(frenzy,"an",drop);
+  assert.equal(frenzyFirst.hp,1000);
+  const frenzyNext=towerOutcome(frenzy,frenzyFirst,{hp:200,maxHp:1000,rage:100,enraged:true},true,drop).next;
+  assert.deepEqual(frenzyNext,{fighter:"an",floor:1,hp:550,rage:100,enraged:true,pickupX:448});
 
-  saveTowerProgress({best:3,checkpoint:won.next});
-  assert.deepEqual(readTowerProgress(),{best:3,checkpoint:won.next});
-  localStorage.setItem(TOWER_SAVE_KEY,'{"best":7,"checkpoint":{"fighter":"toString","floor":99}}');
-  assert.deepEqual(readTowerProgress(),{best:7,checkpoint:null});
-  localStorage.setItem(TOWER_SAVE_KEY,'{"checkpoint":{"fighter":{"toString":0},"floor":1}}');
-  assert.deepEqual(readTowerProgress(),{best:0,checkpoint:null});
-  localStorage.setItem(TOWER_SAVE_KEY,"{invalid");
-  assert.deepEqual(readTowerProgress(),{best:0,checkpoint:null});
+  saveTowerProgress(tower,{best:3,checkpoint:won.next});
+  saveTowerProgress(frenzy,{best:1,checkpoint:frenzyNext});
+  assert.deepEqual(readTowerProgress(tower,drop),{best:3,checkpoint:won.next});
+  assert.deepEqual(readTowerProgress(frenzy,noDrop),{best:1,checkpoint:frenzyNext});
+  localStorage.setItem(tower.saveKey,'{"best":7,"checkpoint":{"fighter":"an","floor":3,"hp":212,"rage":44,"enraged":true}}');
+  assert.deepEqual(readTowerProgress(tower,drop),{best:7,checkpoint:{fighter:"an",floor:3,hp:212,rage:44,enraged:true,pickupX:448}});
+  localStorage.setItem(tower.saveKey,'{"best":7,"checkpoint":{"fighter":"toString","floor":99}}');
+  assert.deepEqual(readTowerProgress(tower),{best:7,checkpoint:null});
+  localStorage.setItem(tower.saveKey,'{"checkpoint":{"fighter":{"toString":0},"floor":1}}');
+  assert.deepEqual(readTowerProgress(tower),{best:0,checkpoint:null});
+  localStorage.setItem(tower.saveKey,"{invalid");
+  assert.deepEqual(readTowerProgress(tower),{best:0,checkpoint:null});
 
   const cast=[ASSETS.fighters.an,ASSETS.fighters.duong];
   const idle=[blankPad(),blankPad()];
@@ -45,9 +63,69 @@ function verify(assert) {
     duel.step(1000/60,idle);
     return duel;
   }
-  assert.equal(timeout(TOWER_RULES,500).phase,"matchEnd","a draw closes a tower run");
+  assert.equal(timeout(tower.rules,500).phase,"matchEnd","a draw closes a tower run");
+  assert.equal(timeout(frenzy.rules,1000).phase,"matchEnd","a draw closes a frenzy run");
   assert.equal(timeout({bestOf:1},500).phase,"ready","an ordinary draw starts another round");
-  assert.equal(timeout(TOWER_RULES,100).roundWinner,1);
+  assert.equal(timeout(tower.rules,100).roundWinner,1);
+
+  for (const campaign of [tower,frenzy]) {
+    const duel=new Duel(cast,{...campaign.rules,pickup:{x:480,fraction:campaign.rules.pickupHeal}});
+    const [p,cpu]=duel.fighters;
+    duel.phase="fight";
+    cpu.x=480;
+    p.hp=100;
+    duel.step(16,idle);
+    assert(duel.healthPickup,"a CPU crossing must leave the pickup");
+    assert.equal(cpu.hp,cpu.maxHp);
+    cpu.x=670;
+    p.x=480;
+    p.hp=p.maxHp;
+    duel.step(16,idle);
+    assert(duel.healthPickup,"a player at full HP must leave the pickup");
+    p.hp=100;
+    p.y=100;
+    duel.step(16,idle);
+    assert(duel.healthPickup,"a player above the item cannot collect it");
+    p.y=0;
+    duel.step(16,idle);
+    assert.equal(p.hp,100+campaign.rules.pickupHeal*p.maxHp);
+    assert.equal(duel.healthPickup,null);
+    assert.equal(duel.healthAbsorption.x,480);
+    duel.step(HEALTH_ABSORPTION_MS,idle);
+    assert.equal(duel.healthAbsorption,null);
+    assert.equal(p.hp,100+campaign.rules.pickupHeal*p.maxHp);
+    duel.healthPickup={x:p.x,fraction:.35};
+    p.hp=p.maxHp-3;
+    duel.step(16,idle);
+    assert.equal(p.hp,p.maxHp);
+    duel.healthPickup={x:p.x,fraction:.35};
+    p.hp=0;
+    duel.step(16,idle);
+    assert.equal(p.hp,0,"a pickup cannot revive a defeated fighter");
+  }
+
+  const frenzyFight=new Duel([ASSETS.fighters.aquamarine,ASSETS.fighters.nam],frenzy.rules);
+  const [aqua,nam]=frenzyFight.fighters;
+  aqua.rage=75;
+  frenzyFight.updateRage(aqua,1000);
+  assert.equal(aqua.rage,77,"rage still builds in the normal form");
+  for (const f of [aqua,nam]) Object.assign(f,{enraged:true,rage:RULES.rageMax});
+  frenzyFight.updateRage(aqua,18000);
+  frenzyFight.updateRage(nam,18000);
+  for (let n=0;n<4;n++) {
+    assert(frenzyFight.beginAttack(aqua,"punch",blankPad(),true));
+    assert(frenzyFight.beginAttack(nam,"blast",blankPad(),true));
+    aqua.action=nam.action=null;
+  }
+  assert.equal(aqua.rage,100,"Aquamarine water attacks are free in frenzy");
+  assert.equal(nam.rage,100,"CPU skills are free in frenzy");
+  const towerFight=new Duel([ASSETS.fighters.nam,ASSETS.fighters.aquamarine],tower.rules);
+  const normal=towerFight.fighters[0];
+  Object.assign(normal,{enraged:true,rage:100});
+  assert(towerFight.beginAttack(normal,"blast",blankPad(),true));
+  assert.equal(normal.rage,60);
+  towerFight.updateRage(normal,12000);
+  assert(!normal.enraged);
 }
 
 const source = ["assets.js","engine.js","tower.js"]
@@ -55,4 +133,4 @@ const source = ["assets.js","engine.js","tower.js"]
 const storage=new Map();
 const localStorage={getItem:key=>storage.get(key) ?? null,setItem:(key,value)=>storage.set(key,value)};
 vm.runInNewContext(`${source}\n(${verify})(assert);`,{assert,localStorage});
-console.log("Tower route, HP and Rage carryover, checkpoint validation and draw rules pass.");
+console.log("Tower and Frenzy routes, saves, round rules, Rage and player-only health pickups pass.");

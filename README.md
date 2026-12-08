@@ -4,7 +4,9 @@ Game đối kháng 2D trên trình duyệt. Chọn võ sĩ và sân để đấu
 
 Người chơi và đối thủ có thể chọn từ hai hệ **Nhân Vật Đời Thật** và **Nhân Vật Kỳ Ảo**. Hệ Kỳ Ảo gồm **Blackhole**, **Hỏa Viên** và **Aquamarine**.
 
-Trong **Leo Tháp**, chọn một võ sĩ để vượt 10 tầng, mỗi tầng một trận 90 giây. Sau khi thắng, hồi 25% máu tối đa và mang Nộ còn lại sang tầng kế tiếp. Thua hoặc hòa kết thúc lượt. Trình duyệt lưu đầu tầng và kỷ lục số tầng đã vượt.
+Trong **Leo Tháp**, chọn một võ sĩ để vượt 10 tầng với 5 thanh máu. **Cuồng Nộ** có 10 thanh máu và 15 tầng, gặp toàn bộ dàn võ sĩ. Hỏa Viên, Aquamarine và Blackhole là ba trùm cuối. Trong Cuồng Nộ, thanh Nộ giữ đầy sau khi kích hoạt và duy trì qua các tầng.
+
+Mỗi tầng có một trận 90 giây. Thắng hồi 35% máu tối đa và mang Nộ sang tầng kế. Mỗi trận có 30% cơ hội xuất hiện một dấu cộng xanh. Người chơi chạm vào khi đang thiếu máu để hồi 35% máu tối đa. Thua hoặc hòa kết thúc lượt. Tiến độ đầu tầng và kỷ lục được lưu riêng cho từng chế độ trong trình duyệt.
 
 Chọn **Phòng tập** để luyện combo. Đối luyện có ba chế độ đứng yên, luôn đỡ và đỡ sau đòn đầu. Dùng **R** để bật Nộ Khí khi thanh đầy, **↑ + R** cho Chiêu 1 và **↓ + R** cho Chiêu 2. Giữ **E** rồi bấm **Q** để vật gần. Với cụm **AWSD**, dùng **D** để bật Nộ Khí, **↑ + D** cho Chiêu 1 và **↓ + D** cho Chiêu 2. Trên điện thoại, giữ **Lên**, **Xuống** hoặc gạt joystick theo hướng tương ứng rồi chạm nút **Nộ Khí**.
 

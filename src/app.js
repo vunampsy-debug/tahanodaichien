@@ -1,6 +1,7 @@
 const byId = id => document.getElementById(id);
 const canvas = byId("arena");
 const ctx = canvas.getContext("2d");
+const healthPickupArt = {uri:canvas.dataset.healthPickup};
 const guide = byId("guide");
 const practiceDialog = byId("practice-dialog");
 const practiceTools = byId("practice-tools");
@@ -44,7 +45,7 @@ let screen = "home";
 let game = null;
 let paused = false;
 let mode = "duel";
-let towerProgress = readTowerProgress();
+const towerProgress = Object.fromEntries(Object.entries(TOWER_CAMPAIGNS).map(([key,campaign])=>[key,readTowerProgress(campaign)]));
 let towerFight = null;
 let resumePracticeOnClose = false;
 const practiceNumber = new Intl.NumberFormat("vi-VN",{maximumFractionDigits:2});
@@ -344,7 +345,7 @@ function show(name) {
     game = null;
     towerFight = null;
     clearPad();
-    if (name==="setup" && mode==="tower") renderTowerSetup();
+    if (name==="setup" && TOWER_CAMPAIGNS[mode]) renderTowerSetup();
   }
   syncMusic();
   if (from !== name) {
@@ -499,26 +500,31 @@ function syncPracticeFighters() {
   updatePracticeSwitch();
 }
 function renderTowerSetup() {
-  const {best,checkpoint}=towerProgress;
-  const count=TOWER_FLOORS.length;
+  const campaign=TOWER_CAMPAIGNS[mode];
+  const {floors,rules,name:modeName}=campaign;
+  const {best,checkpoint}=towerProgress[mode];
+  const count=floors.length;
   const current=checkpoint?.floor ?? 0;
   byId("tower-record").textContent=`Kỷ lục ${best}/${count}`;
-  byId("tower-rules").textContent=`Mỗi tầng ${TOWER_RULES.seconds} giây. Qua tầng hồi ${TOWER_RULES.recovery*100}% máu tối đa và mang Nộ còn lại lên tầng sau. Thua hoặc hòa kết thúc lượt.`;
+  byId("tower-rules").textContent=`${rules.bars} thanh máu · ${rules.seconds} giây mỗi tầng. ` +
+    (rules.permanentRage ? "Nộ giữ đầy sau khi kích hoạt và duy trì qua các tầng. " : "Mang Nộ còn lại lên tầng sau. ") +
+    `Qua tầng hồi ${rules.recovery*100}% máu tối đa. Mỗi trận có ${rules.pickupChance*100}% cơ hội xuất hiện một dấu cộng hồi ${rules.pickupHeal*100}% máu tối đa. Thua hoặc hòa kết thúc lượt.`;
   const note=byId("tower-checkpoint");
   note.hidden=!checkpoint;
   note.textContent=checkpoint ?
-    `${ROSTER[checkpoint.fighter].name} · ${towerFloorLabel(current)} · ${Math.ceil(checkpoint.hp)} HP · ${Math.round(checkpoint.rage)} Nộ` : "";
+    `${ROSTER[checkpoint.fighter].name} · ${towerFloorLabel(campaign,current)} · ${Math.ceil(checkpoint.hp)} HP · ${Math.round(checkpoint.rage)} Nộ` : "";
   const continueButton=byId("tower-continue");
   continueButton.hidden=!checkpoint;
   continueButton.querySelector("span").textContent=`Tiếp tục tầng ${current+1}`;
   const startButton=byId("start");
   startButton.querySelector("span").textContent=checkpoint ? "Lượt mới" : "Bắt đầu leo";
   startButton.classList.toggle("primary",!checkpoint);
-  labelButton(startButton,checkpoint ? "Bắt đầu lượt leo tháp mới" : "Bắt đầu leo tháp");
+  labelButton(startButton,checkpoint ? `Bắt đầu lượt ${modeName} mới` : `Bắt đầu ${modeName}`);
   const difficulties={easy:"Dễ",normal:"Trung bình",hard:"Khó",nightmare:"Siêu khó"};
-  byId("tower-floors").replaceChildren(...TOWER_FLOORS.map((floor,index)=>{
+  byId("tower-floors").replaceChildren(...floors.map((floor,index)=>{
     const item=document.createElement("li");
     if (index===current) item.setAttribute("aria-current","step");
+    if (floor.boss) item.classList.add("tower-boss");
     const number=document.createElement("span");
     number.className="tower-floor-number";
     number.textContent=String(index+1).padStart(2,"0");
@@ -531,7 +537,7 @@ function renderTowerSetup() {
     const name=document.createElement("b");
     const status=document.createElement("small");
     name.textContent=ROSTER[floor.fighter].name;
-    status.textContent=index<current ? "Đã qua" : index===count-1 ? "Trùm · Siêu khó" : difficulties[floor.difficulty];
+    status.textContent=index<current ? "Đã qua" : floor.boss ? `Trùm · ${difficulties[floor.difficulty]}` : difficulties[floor.difficulty];
     info.append(name,status);
     item.append(number,portrait,info);
     return item;
@@ -539,28 +545,31 @@ function renderTowerSetup() {
 }
 function startTower(checkpoint) {
   if (!artwork || !checkpoint) return;
-  const floor=TOWER_FLOORS[checkpoint.floor];
+  const campaign=TOWER_CAMPAIGNS[mode], progress=towerProgress[mode];
+  const floor=campaign.floors[checkpoint.floor];
   if (selectedFighter(0)!==checkpoint.fighter) {
     byId("faces0").querySelector(`input[value="${checkpoint.fighter}"]`).checked=true;
     showFighterSystem(0);
   }
-  towerProgress.checkpoint=checkpoint;
-  saveTowerProgress(towerProgress);
+  progress.checkpoint=checkpoint;
+  saveTowerProgress(campaign,progress);
   const cast=[checkpoint.fighter,floor.fighter].map(id=>ASSETS.fighters[id]);
   const stage=ASSETS.stages.find(stage=>stage.id===floor.stage);
-  startDuel(cast,{...TOWER_RULES,difficulty:floor.difficulty},stage,checkpoint);
+  const pickup=checkpoint.pickupX===null ? null : {x:checkpoint.pickupX,fraction:campaign.rules.pickupHeal};
+  startDuel(cast,{...campaign.rules,difficulty:floor.difficulty,pickup},stage,{campaign,progress,checkpoint,result:null});
 }
 function settleTowerFloor() {
-  const result=towerOutcome(towerFight.checkpoint,game.fighters[0],game.roundWinner===0);
+  const {campaign,progress,checkpoint}=towerFight;
+  const result=towerOutcome(campaign,checkpoint,game.fighters[0],game.roundWinner===0);
   towerFight.result=result;
-  towerProgress.best=Math.max(towerProgress.best,result.cleared);
-  towerProgress.checkpoint=result.next;
-  saveTowerProgress(towerProgress);
+  progress.best=Math.max(progress.best,result.cleared);
+  progress.checkpoint=result.next;
+  saveTowerProgress(campaign,progress);
 }
 function start() {
   if (!artwork) return;
-  if (mode==="tower") {
-    startTower(towerOpening(selectedFighter(0)));
+  if (TOWER_CAMPAIGNS[mode]) {
+    startTower(towerOpening(TOWER_CAMPAIGNS[mode],selectedFighter(0)));
     return;
   }
   const stage = ASSETS.stages.find(stage => stage.id === document.querySelector("input[name=stage]:checked")?.value) ?? ASSETS.stages[0];
@@ -573,23 +582,24 @@ function start() {
   const cast=[0,1].map(side=>ASSETS.fighters[selectedFighter(side)]);
   startDuel(cast,settings,stage);
 }
-function startDuel(cast,settings,stage,checkpoint=null) {
+function startDuel(cast,settings,stage,towerSession=null) {
   arena=stage;
-  towerFight=checkpoint ? {checkpoint,result:null} : null;
+  towerFight=towerSession;
+  const checkpoint=towerSession?.checkpoint;
   const practiceMatch=Boolean(settings.training);
   game = new Duel(cast, settings);
   if (checkpoint) {
     const [fighter,opponent]=game.fighters;
     Object.assign(fighter,{hp:checkpoint.hp,rage:checkpoint.rage,enraged:checkpoint.enraged});
     game.play(fighter,game.formPose(fighter,"idle"),true);
-    opponent.rage=TOWER_FLOORS[checkpoint.floor].rage ?? 0;
+    opponent.rage=towerSession.campaign.floors[checkpoint.floor].rage ?? 0;
   }
   if (practiceMatch) syncPracticeFighters();
   const names=cast.map(f=>ROSTER[f.id].name);
   hud[0].name.textContent=names[0];
   hud[1].name.textContent=names[1];
   canvas.setAttribute("aria-label",names[0]+" đấu "+names[1]);
-  if (checkpoint) byId("round").setAttribute("aria-label",towerFloorLabel(checkpoint.floor));
+  if (checkpoint) byId("round").setAttribute("aria-label",towerFloorLabel(towerSession.campaign,checkpoint.floor));
   else byId("round").removeAttribute("aria-label");
   const player=ROSTER[cast[0].id];
   const hasPassive=hasRagePassive(player);
@@ -628,7 +638,7 @@ function startDuel(cast,settings,stage,checkpoint=null) {
   dtCarry = 0;
   shout = 0;
   clearPad();
-  byId("arena-name").textContent = checkpoint ? `${towerFloorLabel(checkpoint.floor)} · ${arena.name}` :
+  byId("arena-name").textContent = checkpoint ? `${towerFloorLabel(towerSession.campaign,checkpoint.floor)} · ${arena.name}` :
     `${arena.name} · ${practiceMatch ? "Phòng tập" : "BO"+settings.bestOf}`;
   updatePauseButton(false);
   for (let i=0;i<2;i++) byId("hud"+i).style.setProperty("--bars",settings.bars);
@@ -639,13 +649,13 @@ function startDuel(cast,settings,stage,checkpoint=null) {
 
 function chooseMode(selectedMode) {
   mode=selectedMode;
-  const training=mode==="practice", tower=mode==="tower";
-  byId("setup-mode").textContent=tower ? "Leo Tháp" : training ? "Phòng tập" : "Đấu với máy";
+  const training=mode==="practice", tower=TOWER_CAMPAIGNS[mode];
+  byId("setup-mode").textContent=tower?.name ?? (training ? "Phòng tập" : "Đấu với máy");
   byId("setup-title").textContent=tower ? "Chọn võ sĩ leo tháp" : training ? "Chuẩn bị luyện tập" : "Chuẩn bị trận đấu";
   byId("opponent-label").textContent=training ? "Đối luyện" : "Đối thủ máy";
-  byId("roster1").hidden=tower;
-  byId("stage-options").hidden=tower;
-  byId("match-rules").hidden=training || tower;
+  byId("roster1").hidden=Boolean(tower);
+  byId("stage-options").hidden=Boolean(tower);
+  byId("match-rules").hidden=training || Boolean(tower);
   byId("tower-plan").hidden=!tower;
   document.querySelector(".setup-grid").setAttribute("aria-label",tower ? "Võ sĩ và lộ trình leo tháp" : "Nhân vật, sân đấu và luật trận");
   byId("tower-continue").hidden=true;
@@ -660,18 +670,19 @@ pageHome.onclick = byId("battle-home").onclick = () => show("home");
 byId("choose").onclick = () => chooseMode("duel");
 byId("choose-practice").onclick = () => chooseMode("practice");
 byId("choose-tower").onclick = () => chooseMode("tower");
+byId("choose-frenzy").onclick = () => chooseMode("frenzy");
 byId("setup-back").onclick = () => show("home");
 byId("back-setup").onclick = () => show("setup");
 byId("match-settings").onsubmit = event => { event.preventDefault(); start(); };
 byId("pause").onclick = () => setPause(!paused);
 byId("resume").onclick = () => setPause(false);
 byId("rematch").onclick = start;
-byId("tower-continue").onclick = () => startTower(towerProgress.checkpoint);
+byId("tower-continue").onclick = () => startTower(towerProgress[mode]?.checkpoint);
 towerNext.onclick = () => {
   if (game?.phase==="matchEnd") startTower(towerFight?.result?.next);
 };
 towerRestart.onclick = () => {
-  if (game?.phase==="matchEnd" && towerFight) startTower(towerOpening(towerFight.checkpoint.fighter));
+  if (game?.phase==="matchEnd" && towerFight) startTower(towerOpening(towerFight.campaign,towerFight.checkpoint.fighter));
 };
 towerReturn.onclick = () => show("setup");
 byId("battle-practice").onclick = () => {
@@ -963,12 +974,65 @@ function drawGroundRing(art, id, time, x, y, scale, foreground) {
 function drawArenaRings(interpolation, foreground) {
   for (const f of game.fighters) {
     const zone=f.healingZone;
-    if (zone) drawGroundRing(zone.art,"healing-zone",f.now-zone.startedAt,zone.x,RULES.ground+12,zone.rule.radius/150,foreground);
+    if (zone) drawGroundRing(zone.art,"healing-zone",f.now-zone.startedAt,zone.x,zone.y+8,zone.rule.radius/150,foreground);
     const ring=f.fireRing;
     if (!ring) continue;
     const x=f.prevX+(f.x-f.prevX)*interpolation;
     const y=RULES.ground-(f.prevY+(f.y-f.prevY)*interpolation)+3;
     drawGroundRing(ring.art,"fire-ring",f.now-ring.startedAt,x,y,ring.radius/ring.rule.radius,foreground);
+  }
+}
+const healthPickupHeight = time => RULES.ground-31-6*Math.sin(time/190);
+function drawHealthRays(x,y,time,radius,opacity) {
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(time/730);
+  ctx.lineCap="round";
+  ctx.strokeStyle="#b1ffb9";
+  for (let ray=0;ray<8;ray++) {
+    const phase=ray*Math.PI/4;
+    const twinkle=.5+.5*Math.sin(time/120+phase*3);
+    const from=radius-1+3*twinkle, to=from+5+6*twinkle;
+    ctx.globalAlpha=opacity*(.4+.6*twinkle);
+    ctx.lineWidth=1.5+twinkle;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(phase)*from,Math.sin(phase)*from);
+    ctx.lineTo(Math.cos(phase)*to,Math.sin(phase)*to);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawHealthSprite(x,y,size,angle,opacity) {
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(angle);
+  ctx.globalAlpha=opacity;
+  ctx.drawImage(healthPickupArt.image,-size/2,-size/2,size,size);
+  ctx.restore();
+}
+function drawHealthPickup(interpolation) {
+  const item=game.healthPickup, absorption=game.healthAbsorption;
+  if (!item && !absorption) return;
+  const player=game.fighters[0];
+  if (item) {
+    const time=player.now, y=healthPickupHeight(time);
+    ctx.fillStyle="#13271866";
+    ctx.beginPath();
+    ctx.ellipse(item.x,RULES.ground+1,18,4,0,0,Math.PI*2);
+    ctx.fill();
+    drawHealthRays(item.x,y,time,22,.88);
+    drawHealthSprite(item.x,y,43+2*Math.sin(time/250),.08*Math.sin(time/240),1);
+  }
+  if (absorption) {
+    const progress=clamp(absorption.elapsed/HEALTH_ABSORPTION_MS,0,1);
+    const flight=1-Math.pow(1-clamp(progress/.63,0,1),2);
+    const targetX=player.prevX+(player.x-player.prevX)*interpolation;
+    const targetY=RULES.ground-(player.prevY+(player.y-player.prevY)*interpolation)-(player.crouch ? 67 : 116);
+    const sourceY=healthPickupHeight(absorption.claimedAt);
+    const x=absorption.x+(targetX-absorption.x)*flight;
+    const y=sourceY+(targetY-sourceY)*flight;
+    drawHealthRays(x,y,absorption.elapsed,18+13*flight,1-progress);
+    if (flight<1) drawHealthSprite(x,y,43-24*flight,.24*flight,1-.4*flight);
   }
 }
 function drawSpirits(spirits, x, y, direction) {
@@ -1091,6 +1155,7 @@ function draw(interpolation=1) {
   for (const f of game.assists) if (f) drawFighter(f,interpolation);
   for (const f of game.fighters) drawFighter(f,interpolation);
   drawArenaRings(interpolation,true);
+  drawHealthPickup(interpolation);
   drawEffects(false);
   for(const p of game.projectiles) {
     if (p.delay>0) continue;
@@ -1152,7 +1217,7 @@ function updateHUD() {
     h.form.textContent=zone ? `CHÚ TÂM ${Math.max(1,Math.ceil((zone.endsAt-f.now)/1000))}s` :
       releaseAt!=null ? `FLAME ON! ${Math.max(1,Math.ceil((releaseAt-f.now)/1000))}s` :
       f.fireRing ? "LỬA ĐỊA NGỤC" : weakened ? "SUY YẾU" : f.balance ? "CÂN BẰNG" :
-      f.enraged ? "ĐANG NỘ" : f.rage>=RULES.rageMax ? "NỘ KHÍ ĐẦY" : "NỘ KHÍ";
+      f.enraged ? (game.permanentRage ? "CUỒNG NỘ" : "ĐANG NỘ") : f.rage>=RULES.rageMax ? "NỘ KHÍ ĐẦY" : "NỘ KHÍ";
   }
   const [player,opponent]=game.fighters;
   const profile=ROSTER[player.data.id];
@@ -1165,7 +1230,8 @@ function updateHUD() {
   powerButton.classList.toggle("charged",player.enraged ? available : player.rage >= RULES.rageMax);
   byId("timer").textContent=game.roundMs?String(Math.ceil(game.timer/1000)):"∞";
   const floor=towerFight?.checkpoint.floor;
-  byId("round").textContent=floor!==undefined ? `${floor+1}/${TOWER_FLOORS.length}` : game.training ? "Tập" : "Hiệp "+game.round;
+  const floors=towerFight?.campaign.floors;
+  byId("round").textContent=floors ? `${floor+1}/${floors.length}` : game.training ? "Tập" : "Hiệp "+game.round;
   if (game.training) {
     const {hits,damage,best,chain}=game.practice;
     const result=byId("practice-result");
@@ -1189,8 +1255,8 @@ function updateHUD() {
     const {complete,cleared,next}=towerResult;
     byId("overlay-title").textContent=complete ? "Chinh phục tháp" : next ? `Qua tầng ${cleared}` : `Dừng ở tầng ${floor+1}`;
     byId("overlay-detail").textContent=next ?
-      `Tầng ${next.floor+1} gặp ${ROSTER[TOWER_FLOORS[next.floor].fighter].name} · ${Math.ceil(next.hp)} HP` :
-      `${complete ? "Đã qua" : result+" · Đã qua"} ${cleared}/${TOWER_FLOORS.length} tầng`;
+      `Tầng ${next.floor+1} gặp ${ROSTER[floors[next.floor].fighter].name} · ${Math.ceil(next.hp)} HP` :
+      `${complete ? "Đã qua" : result+" · Đã qua"} ${cleared}/${floors.length} tầng`;
   } else {
     byId("overlay-title").textContent=over?result+" trận":"Tạm dừng";
     byId("overlay-detail").textContent=over?`Tỷ số ${game.scores.join(" – ")}`:"";
@@ -1238,7 +1304,7 @@ function frame(now) {
 async function loadArtwork() {
   byId("home").style.setProperty("--cover",`url("${new URL(ASSETS.cover,document.baseURI).href}")`);
   const sprites=Object.values(ASSETS.fighters).flatMap(sprite=>[sprite.body,sprite.fx]);
-  await Promise.all([...ASSETS.stages,...sprites].map(atlas=>{
+  await Promise.all([...ASSETS.stages,...sprites,healthPickupArt].map(atlas=>{
     const im=new Image();atlas.image=im;im.src=atlas.uri;return im.decode();
   }));
   artwork=true;
