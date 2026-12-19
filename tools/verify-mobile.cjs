@@ -110,6 +110,12 @@ async function run() {
     await viewport(w,h);
     await pause(130);
     await evaluate("setPause(false)");
+    if (h>w) {
+      assert(await evaluate("rotateGate.open && paused && !canControlFight()"));
+      await capture("rotate-"+w);
+      continue;
+    }
+    assert(await evaluate("!rotateGate.open && !paused"));
     const results=await evaluate(`(()=>{
       const b=touchButtons.filter(e=>e.getClientRects().length).map(e=>e.getBoundingClientRect());
       const a=canvas.parentNode.getBoundingClientRect();

@@ -32,12 +32,12 @@ Nguyên liệu từng khung sprite và công cụ dựng lại atlas nằm trong
 Cầm máy ngang. Trong Hướng dẫn, chọn Phím hướng hoặc Joystick. Kéo hai cụm trong hình xem thử để thay đổi vị trí, chỉnh cỡ và độ rõ, hoặc bật Đảo tay. Cài đặt được lưu riêng trong ứng dụng và từng trình duyệt. Nhấn Đặt lại để trở về phím hướng mặc định.
 
 - Khi thanh Nộ đầy, chạm nút lửa để biến hình. Trong trạng thái Nộ, giữ Lên hoặc Xuống rồi chạm lửa để dùng Chiêu 1 hoặc Chiêu 2. Có thể chạm trực tiếp C1 hoặc C2 nếu bật Chiêu nhanh. Nút mờ khi chưa đủ điều kiện. Chiêu nội tại tự kích hoạt.
-- Xoay máy hoặc chuyển ứng dụng sẽ tạm dừng. Chọn Tiếp tục để chơi. Nếu khóa xoay đang bật, vẫn có thể chơi dọc.
+- Xoay máy hoặc chuyển ứng dụng sẽ tạm dừng. Chọn Tiếp tục để chơi. Điện thoại bắt buộc chơi ngang. Nhấn Quay ngang để chơi hoặc tắt khóa xoay và xoay máy.
 - Khi chơi trên máy cấu hình thấp, bật Giảm hiệu ứng để tắt rung màn hình và bớt hạt. Rung phản hồi phụ thuộc máy và hỗ trợ WebView.
 
 ## APK Android
 
-1. Chuyển tệp Tahano-1.0.0-release.apk sang điện thoại Android 8 trở lên có Android System WebView cập nhật. Kiểm tra SHA-256 của tệp với thông tin đi kèm bản phát hành.
+1. Chuyển tệp Tahano-1.0.1-release.apk sang điện thoại Android 8 trở lên có Android System WebView cập nhật. Kiểm tra SHA-256 của tệp với thông tin đi kèm bản phát hành.
 2. Mở tệp bằng trình quản lý tệp. Nếu máy yêu cầu, cho phép ứng dụng quản lý tệp cài đặt từ nguồn này, cài xong có thể tắt lại quyền đó.
 3. Mở Tahano Đại Chiến khi có Internet. Tiến độ được lưu trong WebView trên máy. Không xóa dữ liệu ứng dụng hoặc gỡ cài đặt nếu muốn giữ tiến độ. Bản debug dùng ID riêng và không dùng chung dữ liệu.
 4. Nút Quay lại đóng hộp thoại, tạm dừng trận, trở về từ màn hình chọn hoặc hỏi xác nhận thoát ở trang chủ.

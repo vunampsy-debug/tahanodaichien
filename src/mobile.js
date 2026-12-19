@@ -68,6 +68,7 @@ window.tahanoPause=()=>{
   if (game && !paused) setPause(true);
 };
 window.tahanoBack=()=>{
+  if (needsLandscape()) return false;
   const dialog=document.querySelector("dialog[open]");
   if (download.open) byId("cancel-art").click();
   else if (dialog) dialog.close();
@@ -121,8 +122,28 @@ window.checkTahanoVersion=async()=>{
 document.addEventListener("visibilitychange",window.checkTahanoVersion);
 window.addEventListener("pageshow",window.checkTahanoVersion);
 window.addEventListener("focus",window.checkTahanoVersion);
-matchMedia("(orientation:portrait)").addEventListener("change",()=>{
-  if (touchScreen.matches && game && !offlineMatch) window.tahanoPause();
-});
+const rotateGate=byId("rotate");
+rotateGate.oncancel=e=>e.preventDefault();
+function syncOrientation() {
+  if (needsLandscape()) {
+    window.tahanoPause();
+    if (!rotateGate.open) rotateGate.showModal();
+  } else if (rotateGate.open) {
+    rotateGate.close();
+    window.checkTahanoVersion();
+  }
+}
+portraitMode.addEventListener("change",syncOrientation);
+touchScreen.addEventListener("change",syncOrientation);
+byId("rotate-action").onclick=async()=>{
+  byId("rotate-note").textContent="Nếu màn hình chưa xoay, hãy tắt khóa xoay và cầm điện thoại theo chiều ngang.";
+  if (navigator.userAgent.includes("TahanoAndroid/2")) {
+    location.href="tahano://landscape";
+    return;
+  }
+  if (!fullscreenElement()) await fullscreenButton.onclick();
+  await lockLandscape();
+};
+syncOrientation();
 window.addEventListener("online",window.checkTahanoVersion);
 setInterval(window.checkTahanoVersion,60000);

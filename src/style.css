@@ -938,7 +938,7 @@ dialog::backdrop { background: #050b19d9; }
   .arena-slot { --touch-key:clamp(48px,calc((100cqw - 22px)/6),76px); }
   .touch { --touch-key:clamp(48px,min(calc(16cqw * var(--size)),calc((100cqw - 22px)/6)),76px); }
   .touch-switch { display:none; }
-  .fight-overlay:has(#resume:not([hidden])) h3::after { content:"Xoay ngang để chơi thoải mái hơn"; font-size:12px; display:block; color:var(--fg); }
+
   .hero-actions { display:grid; grid-template-columns:repeat(2,1fr); max-width:350px; }
 }
 
@@ -966,3 +966,10 @@ dialog::backdrop { background: #050b19d9; }
   .hero-mode .icon-button { height:48px; }
   .hero-mode { gap:4px; }
 }
+
+#rotate { width:min(90vw,390px); padding:28px 18px; text-align:center; border:2px solid var(--line); background:var(--panel); }
+#rotate::backdrop { background:#081627f5; }
+#rotate svg { color:var(--cyan); }
+#rotate h2 { margin:14px 0 8px; font-size:20px; }
+#rotate p { color:var(--soft); margin-bottom:20px; }
+#rotate-action { width:100%; min-height:54px; }

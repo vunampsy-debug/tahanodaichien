@@ -98,10 +98,17 @@ class MainActivity : Activity() {
             allowFileAccess = false
             allowContentAccess = false
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            userAgentString += " TahanoAndroid/1"
+            userAgentString += " TahanoAndroid/2"
         }
         web.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest) = !trusted(req.url)
+            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
+                if (req.isForMainFrame && req.hasGesture() && req.url.toString()=="tahano://landscape" &&
+                    view.url?.let { trusted(Uri.parse(it)) } == true) {
+                    requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    return true
+                }
+                return !trusted(req.url)
+            }
             override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? =
                 if (trusted(req.url)) null else WebResourceResponse("text/plain","utf-8",null)
             override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {

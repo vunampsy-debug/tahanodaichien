@@ -507,6 +507,7 @@ function updatePauseButton(value) {
   labelButton(button,label);
 }
 function setPause(value) {
+  if (!value && needsLandscape()) return;
   if (!game || game.phase === "matchEnd" || !value && waitingForOfflineGamepads()) return;
   paused = value;
   updatePauseButton(value);
@@ -752,7 +753,7 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,pr
   show("battle");
   canvas.focus({preventScroll:true});
   updateHUD();
-  if(touchScreen.matches && matchMedia("(orientation: portrait)").matches) { draw(); setPause(true); }
+  if(needsLandscape()) { draw(); setPause(true); }
 }
 
 function chooseMode(selectedMode) {
@@ -867,6 +868,8 @@ const fullscreenButton = byId("fullscreen");
 const battleFullscreen = byId("battle-fullscreen");
 const fullscreenNotice = byId("fullscreen-notice");
 const touchScreen = matchMedia("(pointer: coarse)");
+const portraitMode=matchMedia("(orientation: portrait)");
+const needsLandscape=()=>portraitMode.matches && (touchScreen.matches || /Android|iPhone|iPad|iPod/.test(navigator.userAgent));
 const fullscreenElement = () => document.fullscreenElement ?? document.webkitFullscreenElement ?? null;
 let fullscreenBusy = false;
 let fullscreenCurrent = null;
@@ -1438,7 +1441,7 @@ function updateHUD() {
 function frame(now) {
   const dt=Math.min(Math.max(0,now-last),67);
   last=now;
-  if (download.open) { requestAnimationFrame(frame); return; }
+  if (download.open || needsLandscape()) { requestAnimationFrame(frame); return; }
   pollGamepad();
   if(game) {
     if(!paused&&!guide.open&&!practiceDialog.open) {
