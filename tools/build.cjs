@@ -5,7 +5,7 @@ const { runInNewContext } = require("node:vm");
 
 const root = path.resolve(__dirname, "..");
 const output = path.join(root, "dist");
-const readSource = filename => fs.readFileSync(path.join(root, "src", filename), "utf8");
+const readSource = filename => fs.readFileSync(path.join(root, "src", filename), "utf8").replace(/\r\n/g, "\n");
 const assetSource = readSource("assets.js");
 const staticSource = path.join(root, "public");
 const media = path.join(output, "media");
