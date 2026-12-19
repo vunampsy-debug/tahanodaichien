@@ -2,3 +2,10 @@ dist/
 node_modules/
 .vercel/
 __pycache__/
+android/.gradle/
+android/.kotlin/
+android/build/
+android/local.properties
+*.jks
+*.keystore
+*.p12

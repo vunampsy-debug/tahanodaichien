@@ -1,0 +1,7 @@
+<resources>
+    <color name="night">#091529</color>
+    <style name="Tahano" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/night</item>
+        <item name="android:colorAccent">#51E4FF</item>
+    </style>
+</resources>

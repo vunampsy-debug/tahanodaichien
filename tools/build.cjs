@@ -50,7 +50,7 @@ const banner = asset(/^brand-banner\.[a-f0-9]+\.webp$/);
 const healthPickup = asset(/^health-pickup-jade\.[a-f0-9]+\.webp$/);
 const font = asset(/^minecraft-f2d\.[a-f0-9]+\.woff$/).replace("./media/", "./");
 const css = versionedFile("theme", readSource("style.css").replace("/* FONT */", font), "css");
-const scripts = [["assets", "assets.js"], ["fight", "engine.js"], ["tower", "tower.js"], ["gamepad", "gamepad.js"], ["app", "app.js"]]
+const scripts = [["assets", "assets.js"], ["fight", "engine.js"], ["tower", "tower.js"], ["gamepad", "gamepad.js"], ["app", "app.js"], ["mobile", "mobile.js"]]
   .map(([name, source]) => versionedFile(name, source === "assets.js" ? assetSource : readSource(source), "js"))
   .map(src => `<script defer src="${src}"></script>`).join("\n");
 
@@ -61,5 +61,7 @@ const html = readSource("template.html")
   .replace("<style>/* CSS */</style>", `<link rel="stylesheet" href="${css}">`)
   .replace(/<script>\/\* ASSETS \*\/[\s\S]*?<\/script>/, () => scripts);
 if (/\/\* (?:BRAND|HEALTH PICKUP|CSS|ASSETS)/.test(html)) throw new Error("Thiếu tài nguyên HTML");
-fs.writeFileSync(path.join(output, "index.html"), html);
+const version = createHash("sha256").update(html).digest("hex").slice(0, 16);
+fs.writeFileSync(path.join(output, "version.json"), JSON.stringify({version}));
+fs.writeFileSync(path.join(output, "index.html"), html.replace("__BUILD__",version));
 console.log("Đã dựng dist/ cho Vercel.");

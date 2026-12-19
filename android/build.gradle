@@ -1,0 +1,34 @@
+plugins {
+    id 'com.android.application' version '8.7.2'
+    id 'org.jetbrains.kotlin.android' version '2.0.21'
+}
+android {
+    namespace 'app.vercel.tahanodaichien'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'app.vercel.tahanodaichien'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+    }
+    signingConfigs {
+        if (System.getenv('TAHANO_STORE')) {
+            production {
+                storeFile file(System.getenv('TAHANO_STORE'))
+                storePassword System.getenv('TAHANO_PASSWORD')
+                keyAlias 'tahano'
+                keyPassword System.getenv('TAHANO_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        debug { applicationIdSuffix '.debug' }
+        release { signingConfig signingConfigs.findByName('production') }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+}

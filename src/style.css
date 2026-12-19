@@ -752,7 +752,7 @@ dialog::backdrop { background: #050b19d9; }
 .keys dt { color: var(--cyan); }
 .keys dd { margin: 0; }
 
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
   #battle { grid-template-rows: auto minmax(0, 1fr); }
   .arena-slot {
     --key-gap: 4px;
@@ -767,10 +767,10 @@ dialog::backdrop { background: #050b19d9; }
   .fighter-name { font-size: clamp(11px, 2.04cqi, 17px); }
   .practice-options select { font-size: 16px; }
 }
-@media (max-width: 323px) and (any-pointer: coarse) {
+@media (max-width: 323px) and (pointer: coarse) {
   .battle-tools:has(#battle-practice:not([hidden])) #battle-sound { display: none; }
 }
-@media (orientation: landscape) and (any-pointer: coarse) {
+@media (orientation: landscape) and (pointer: coarse) {
   .arena-slot { --touch-key: clamp(44px, min(9.8cqw, 24cqh), 62px); }
   .arena {
     --arena-gutter: clamp(56px, 11.5vw, 96px);
@@ -788,10 +788,10 @@ dialog::backdrop { background: #050b19d9; }
   .touch :is(button[data-action], .touch-stick) { pointer-events: auto; }
   .touch-switch { display: none; }
 }
-@media (max-width: 620px) and (orientation: landscape) and (any-pointer: coarse) {
+@media (max-width: 620px) and (orientation: landscape) and (pointer: coarse) {
   .touch { padding-bottom: 3px; }
 }
-@media (orientation: portrait) and (any-pointer: coarse) {
+@media (orientation: portrait) and (pointer: coarse) {
   .arena-slot {
     --arena-control-gap: clamp(10px, 2.2dvh, 20px);
     --controls-height: calc(3 * var(--touch-key) + 2 * var(--key-gap));
@@ -804,7 +804,7 @@ dialog::backdrop { background: #050b19d9; }
   .touch { flex: none; align-items: center; margin: 0; padding: 0; }
   .offline-battle .arena-slot { --controls-height: 0px; --arena-control-gap: 0px; }
 }
-@media (orientation: landscape) and (any-pointer: coarse) {
+@media (orientation: landscape) and (pointer: coarse) {
   .offline-battle .arena { --arena-gutter: 0px; }
 }
 @media (max-width: 580px) {
@@ -858,4 +858,111 @@ dialog::backdrop { background: #050b19d9; }
 @media (prefers-reduced-motion: reduce) {
   .screen { animation: none; }
   :is(.topbar nav,.battle-tools) { transition: none; }
+}
+
+#download { width: min(92vw,380px); text-align:center; background:var(--panel); border:2px solid var(--line); }
+#download p { padding:16px; }
+#update-message { position:fixed; bottom:10%; left:50%; transform:translateX(-50%); padding:12px; background:var(--panel); color:var(--cyan); }
+#build-id { font-size:11px; color:var(--soft); }
+#touch-editor { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:8px; background:var(--well); margin-bottom:10px; }
+#touch-editor label { display:flex; align-items:center; min-height:40px; gap:6px; }
+#touch-editor input { accent-color:var(--cyan); }
+#touch-editor input[type=range] { width:86px; }
+#touch-editor input[type=checkbox] { width:20px; height:20px; }
+#touch-editor small { color:var(--soft); }
+#preview { width:100%; height:120px; position:relative; border:1px solid var(--line); background:linear-gradient(#142c42 74%,#265272 75%,#142c42); }
+#preview button { position:absolute; width:32%; padding:0; font-size:12px; color:var(--cyan); touch-action:none; cursor:grab; opacity:var(--opacity); transform:scale(min(1,var(--size))); }
+#preview button:last-child { color:var(--gold); }
+@media (pointer:coarse) {
+  .touch {
+    --key-gap:3px;
+    --touch-key:clamp(48px,min(calc(9cqw * var(--size)),calc(21cqh * var(--size)),calc((100cqw - 22px)/6)),84px);
+    grid-template-columns:repeat(2,var(--touch-pad-size));
+    justify-content:space-between;
+  }
+  .touch.reverse .touch-actions { order:-1; }
+  .touch.resting { visibility:hidden; }
+  .touch-actions {
+    grid-template-areas:". one two" "power jump block" ". punch kick";
+    grid-template-columns:repeat(3,var(--touch-key));
+    grid-template-rows:repeat(3,var(--touch-key));
+  }
+  .touch :is(.touch-actions,.touch-dpad,.touch-stick) { opacity:var(--opacity); }
+  .touch button[data-action] { --touch-radius:24%; --touch-border:#78a7c7; }
+  .touch-actions button[data-action] { --touch-radius:50%; --touch-bg:#152e49; }
+  .touch-actions :is([data-action="punch"],[data-action="kick"]) { --touch-bg:#135078; color:#b4f8ff; }
+  .touch button[data-action]::after { border-width:2px; box-shadow:inset 0 -4px #020b194d,0 2px 3px #030c1e80; }
+  .touch button[data-action] .icon { width:45%; height:45%; }
+  .touch button[data-action="power"] { --touch-bg:#552b43; color:#ffd076; }
+  .touch button.charged { --touch-border:#ffd255; color:var(--gold); }
+  .touch button.held { --touch-bg:#148aba; --touch-border:white; color:white; }
+  .touch button[data-action="rage-skill"] { grid-area:one; }
+  .touch button[data-action="rage-blast"] { grid-area:two; }
+  .touch button[data-action^="rage-"] { font-size:1.1rem; color:var(--gold); --touch-border:var(--gold); }
+  .touch:not(.quick) button[data-action^="rage-"] { display:none; }
+  .touch button[data-action^="rage-"]:disabled { opacity:.45; }
+  .touch-actions button:not([data-action="punch"],[data-action="kick"])::after { inset:6%; }
+  .battle-tools .icon-button::before, .topbar .icon-button::before { inset:3px; }
+  #pause { color:var(--gold); }
+  #setup { padding:8px; }
+  .setup-grid { scroll-padding:10px; }
+  .setup-footer { padding-top:5px; }
+  .setup-footer .primary { min-height:48px; }
+  .fight-overlay { overflow:auto; }
+}
+@media (pointer:coarse) and (orientation:landscape) {
+  .hero-copy { width:100%; padding:8px 3%; }
+  .hero-actions { display:grid; grid-template-columns:1.32fr 1fr 1fr 1.36fr 1fr 1fr; gap:4px; max-width:810px; }
+  .hero-actions .hero-mode,.hero-actions .primary { min-width:0; }
+  .hero-actions .primary { padding:4px 7px; font-size:clamp(12px,2vw,17px); }
+  .hero-mode > span:not(.hero-mode-face) { font-size:clamp(10px,1.54vw,14px); }
+  #game-title { width:min(45vw,85dvh); margin:4px 0 10px; }
+  .hero-credit { bottom:3px; font-size:10px; }
+  #setup .section-head { margin-bottom:3px; padding:0; }
+  #setup-title { font-size:18px; }
+  #setup-mode { display:none; }
+  .setup-grid { grid-template-columns:1fr 1fr; gap:10px; }
+  .setup-footer { flex-direction:row; align-items:center; }
+  .setup-footer .start { width:clamp(132px,22vw,200px); }
+  .arena { --arena-gutter:clamp(28px,7vw,76px); }
+  .touch { padding-bottom:5px; }
+  .touch-actions { transform-origin:right bottom; }
+  .touch-actions button[data-action="power"] { top:30%; }
+  .touch .touch-movement { padding-bottom:2cqh; }
+  .practice-results { max-width:52%; }
+  .practice-results output { font-size:clamp(10px,2.05cqi,15px); }
+  .practice-results span { font-size:clamp(9px,1.78cqi,13px); }
+  @media (max-width:650px) { #practice-best { display:none; } }
+}
+@media (pointer:coarse) and (orientation:portrait) {
+  .arena-slot { --touch-key:clamp(48px,calc((100cqw - 22px)/6),76px); }
+  .touch { --touch-key:clamp(48px,min(calc(16cqw * var(--size)),calc((100cqw - 22px)/6)),76px); }
+  .touch-switch { display:none; }
+  .fight-overlay:has(#resume:not([hidden])) h3::after { content:"Xoay ngang để chơi thoải mái hơn"; font-size:12px; display:block; color:var(--fg); }
+  .hero-actions { display:grid; grid-template-columns:repeat(2,1fr); max-width:350px; }
+}
+
+#mobile-lineup { display:none; }
+@media (pointer:coarse) {
+  #mobile-lineup { display:flex; align-items:center; min-width:0; flex:1; gap:6px; }
+  #mobile-lineup button {
+    display:flex; align-items:center; min-width:0; gap:8px; padding:3px 6px; line-height:1.3;
+    font-size:clamp(11px,1.6vw,15px); background:var(--well); border-width:1px;
+  }
+  #mobile-lineup button::before { content:"P1"; color:var(--cyan); }
+  #mobile-lineup #lineup1::before { content:"VS"; color:var(--gold); }
+  .offline-setup #mobile-lineup #lineup1::before { content:"P2"; }
+  .roster-systems button { min-height:40px; }
+}
+@media (orientation:portrait) and (pointer:coarse) {
+  #mobile-lineup { display:none; }
+}
+@media (orientation:landscape) and (pointer:coarse) and (min-width:640px) {
+  #arena-name { display:block; font-size:12px; }
+}
+@media (pointer:coarse) and (max-height:360px) {
+  .hero-credit { display:none; }
+  #game-title { width:min(44vw,74dvh); }
+  .hero-mode .icon-button { height:48px; }
+  .hero-mode { gap:4px; }
 }

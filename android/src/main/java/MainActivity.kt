@@ -1,0 +1,172 @@
+package app.vercel.tahanodaichien
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.view.*
+import android.webkit.*
+import android.widget.*
+
+class MainActivity : Activity() {
+    private val host = "tahanodaichien.vercel.app"
+    private val home = "https://$host/"
+    private lateinit var root: FrameLayout
+    private var browser: WebView? = null
+    private var error = false
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        root = FrameLayout(this)
+        setContentView(root)
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false)
+            root.setOnApplyWindowInsetsListener { v, bars ->
+                val safe = bars.getInsets(WindowInsets.Type.displayCutout() or WindowInsets.Type.systemBars())
+                v.setPadding(safe.left,safe.top,safe.right,safe.bottom)
+                WindowInsets.CONSUMED
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { handleBack() }
+        }
+        openGame()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onWindowFocusChanged(focus: Boolean) {
+        super.onWindowFocusChanged(focus)
+        if (!focus) return
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.insetsController?.apply {
+                systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsets.Type.systemBars())
+            }
+        } else window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+            View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+    }
+
+    private fun panel(message: String, retry: Boolean) {
+        while (root.childCount > (if (browser == null) 0 else 1)) root.removeViewAt(root.childCount-1)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.rgb(9,21,41))
+            isClickable = true
+        }
+        val size = (68*resources.displayMetrics.density).toInt()
+        box.addView(ImageView(this).apply { setImageResource(R.drawable.brand) },size,size)
+        box.addView(TextView(this).apply {
+            text = message
+            gravity = Gravity.CENTER
+            textSize = 17f
+            setPadding(32,24,32,24)
+        })
+        if (retry) box.addView(Button(this).apply {
+            text = "Thử lại"
+            setOnClickListener { openGame() }
+        })
+        root.addView(box)
+    }
+
+    private fun fail(message: String) {
+        error = true
+        panel(message,true)
+    }
+
+    private fun trusted(uri: Uri) = uri.scheme == "https" && uri.host == host &&
+        uri.userInfo == null && (uri.port == -1 || uri.port == 443)
+
+    @Suppress("SetJavaScriptEnabled")
+    private fun openGame() {
+        root.removeAllViews()
+        browser?.destroy()
+        browser = null
+        error = false
+        val web = try { WebView(this) } catch (_: RuntimeException) {
+            fail("Hãy cài đặt hoặc cập nhật Android System WebView rồi thử lại.")
+            return
+        }
+        browser = web
+        root.addView(web)
+        panel("Đang mở Tahano Đại Chiến…",false)
+        web.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            userAgentString += " TahanoAndroid/1"
+        }
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest) = !trusted(req.url)
+            override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? =
+                if (trusted(req.url)) null else WebResourceResponse("text/plain","utf-8",null)
+            override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
+                if (view === browser && req.isForMainFrame) fail("Không thể mở game. Kiểm tra kết nối Internet rồi thử lại.")
+            }
+            override fun onReceivedHttpError(view: WebView, req: WebResourceRequest, res: WebResourceResponse) {
+                if (view === browser && req.isForMainFrame) fail("Máy chủ chưa sẵn sàng. Mã lỗi ${res.statusCode}.")
+            }
+            override fun onPageFinished(view: WebView, url: String) {
+                if (view !== browser || error || !trusted(Uri.parse(url))) return
+                view.evaluateJavascript("typeof window.tahanoBack === 'function'") { ok ->
+                    if (view !== browser || error) return@evaluateJavascript
+                    if (ok != "true") fail("Không tải đủ dữ liệu game. Kiểm tra mạng hoặc cập nhật WebView.")
+                    else {
+                        if (root.childCount > 1) root.removeViewAt(1)
+                        view.requestFocus()
+                    }
+                }
+            }
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                if (view === browser) {
+                    root.removeView(view)
+                    browser = null
+                    view.destroy()
+                    fail("Phiên chơi đã dừng. Hãy mở lại game.")
+                }
+                return true
+            }
+        }
+        web.loadUrl(home)
+        root.postDelayed({
+            if (browser === web && root.childCount>1 && !error && !isDestroyed) {
+                web.stopLoading()
+                fail("Kết nối quá chậm. Kiểm tra Internet rồi thử lại.")
+            }
+        },45000)
+    }
+
+    private fun confirmExit() {
+        if (!isFinishing && !isDestroyed) AlertDialog.Builder(this).setMessage("Thoát Tahano Đại Chiến?")
+            .setNegativeButton("Ở lại",null).setPositiveButton("Thoát") { _,_ -> finish() }.show()
+    }
+
+    @Deprecated("Android 12 and earlier")
+    override fun onBackPressed() = handleBack()
+
+    private fun handleBack() {
+        val web = browser
+        if (web == null || error) confirmExit()
+        else web.evaluateJavascript("window.tahanoBack?.()") { if (it != "true") confirmExit() }
+    }
+
+    override fun onPause() {
+        browser?.evaluateJavascript("window.tahanoPause?.()",null)
+        browser?.onPause()
+        super.onPause()
+    }
+    override fun onResume() {
+        super.onResume()
+        browser?.onResume()
+    }
+    override fun onDestroy() {
+        root.removeAllViews()
+        browser?.destroy()
+        browser = null
+        super.onDestroy()
+    }
+}

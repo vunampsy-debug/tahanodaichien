@@ -1,0 +1,179 @@
+const assert = require("node:assert/strict");
+const { spawn } = require("node:child_process");
+const fs = require("node:fs");
+const http = require("node:http");
+const path = require("node:path");
+
+const repo = path.resolve(__dirname, "..");
+const dist = path.join(repo, "dist");
+const profile = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "tahano-edge-"));
+const edgePath = process.env.BROWSER_PATH || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+const mime = {
+  ".html":"text/html; charset=utf-8", ".css":"text/css", ".js":"application/javascript; charset=utf-8",
+  ".webp":"image/webp", ".png":"image/png", ".woff":"font/woff", ".wav":"audio/wav", ".m4a":"audio/mp4",
+};
+
+async function until(label, fn, ms=12000) {
+  const start = Date.now();
+  while (Date.now() - start < ms) {
+    const value = await fn();
+    if (value) return value;
+    await pause(50);
+  }
+  throw Error("Timed out waiting for " + label);
+}
+
+const server = http.createServer((req,res) => {
+  const uri = decodeURIComponent(new URL(req.url,"http://localhost").pathname);
+  if(uri==="/version.json" && staged) return res.end(JSON.stringify({version:staged}));
+  const file = path.join(dist,uri === "/" ? "index.html" : uri);
+  if (!file.startsWith(dist + path.sep) || !fs.existsSync(file)) {
+    res.writeHead(404).end();
+    return;
+  }
+  res.setHeader("Content-Type",mime[path.extname(file)] ?? "application/octet-stream");
+  if(uri==="/" && staged) return res.end(fs.readFileSync(file,"utf8").replace(/name="build" content="[^"]+"/,'name="build" content="'+staged+'"'));
+  fs.createReadStream(file).pipe(res);
+});
+const edge = spawn(edgePath, [
+  "--headless=new", "--no-first-run", "--no-default-browser-check", "--disable-gpu",
+  "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank"
+], { windowsHide:true, stdio:"ignore" });
+let socket, staged;
+
+async function run() {
+  await new Promise(resolve => server.listen(0,"127.0.0.1",resolve));
+  const base = "http://127.0.0.1:" + server.address().port + "/";
+  const portFile = path.join(profile,"DevToolsActivePort");
+  const port = await until("Edge CDP", () => {
+    try { return Number(fs.readFileSync(portFile,"utf8").split(/\r?\n/)[0]); }
+    catch (error) { if (!["ENOENT","EBUSY"].includes(error.code)) throw error; }
+  });
+  const tabs = await fetch("http://127.0.0.1:" + port + "/json/list").then(r => r.json());
+  socket = new WebSocket(tabs.find(t => t.type === "page").webSocketDebuggerUrl);
+  await new Promise((resolve,reject) => {
+    socket.addEventListener("open",resolve,{once:true});
+    socket.addEventListener("error",reject,{once:true});
+  });
+  let next = 0;
+  const requests = new Map();
+  const errors = [];
+  socket.addEventListener("message", event => {
+    const message = JSON.parse(event.data);
+    if (message.method === "Runtime.exceptionThrown") errors.push(message.params.exceptionDetails.exception?.description ?? message.params.exceptionDetails.text);
+    if (message.id && requests.has(message.id)) {
+      const { resolve, reject } = requests.get(message.id);
+      requests.delete(message.id);
+      if (message.error) reject(Error(message.error.message));
+      else resolve(message.result);
+    }
+  });
+  function cdp(method, params={}) {
+    return new Promise((resolve,reject) => {
+      const id = ++next;
+      requests.set(id,{resolve,reject});
+      socket.send(JSON.stringify({id,method,params}));
+    });
+  }
+  async function evaluate(expression) {
+    const result = await cdp("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true,userGesture:true});
+    if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+    return result.result.value;
+  }
+  async function viewport(width,height,mobile=true) {
+    await cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile,
+      screenOrientation:{type:width>height?"landscapePrimary":"portraitPrimary",angle:width>height?90:0}});
+    await cdp("Emulation.setTouchEmulationEnabled",{enabled:mobile,maxTouchPoints:5});
+  }
+  const report = path.join(__dirname,"../../outputs");
+  async function capture(name) {
+    if (!process.argv.includes("--screenshots")) return;
+    fs.mkdirSync(report,{recursive:true});
+    const shot=await cdp("Page.captureScreenshot",{format:"png"});
+    fs.writeFileSync(path.join(report,`tahano-nut-cam-ung-${name}.png`),Buffer.from(shot.data,"base64"));
+  }
+  await cdp("Runtime.enable");
+  await cdp("Page.enable");
+  await viewport(844,390);
+  await cdp("Page.navigate",{url:process.env.TAHANO_TEST_URL || base});
+  await until("game loaded",()=>evaluate("typeof window.tahanoBack==='function' && artwork"),45000);
+  await pause(350);
+  const click=id=>evaluate("byId('"+id+"').click()");
+  await capture("after-home");
+  await click("choose-practice");
+  await until("stage preview",()=>evaluate("Array.from(byId('stage-picks').querySelectorAll('img')).slice(0,3).every(img=>img.naturalWidth>0)"));
+  await capture("after-setup");
+  await click("start");
+  await until("fight",()=>evaluate("game?.phase==='fight'"),45000);
+  for (const [w,h] of [[568,320],[640,360],[915,412],[1024,768],[390,844],[320,568],[844,390]]) {
+    await viewport(w,h);
+    await pause(130);
+    await evaluate("setPause(false)");
+    const results=await evaluate(`(()=>{
+      const b=touchButtons.filter(e=>e.getClientRects().length).map(e=>e.getBoundingClientRect());
+      const a=canvas.parentNode.getBoundingClientRect();
+      return [b.length,Math.min(...b.map(r=>Math.min(r.width,r.height))),a.width/a.height,
+       b.every(r=>r.left>=-0.5 && r.top>=0 && r.right<=innerWidth+.5 && r.bottom<=innerHeight+.5),
+       b.every(r=>b.every(t=>t===r||t.left>=r.right||t.right<=r.left||t.top>=r.bottom||t.bottom<=r.top))];
+    })()`);
+    console.log(w,h,results);
+    assert(results[0]===11 && results[1]>=47.95 && Math.abs(results[2]-16/9)<.01 && results[3] && results[4]);
+    if (w===568 || w===844 || w===390) await capture(w===568?"after-small":w===390?"after-portrait":"after");
+  }
+  async function send(type,...actions) {
+    const points=await evaluate("("+((actions)=>actions.map((a,id)=>{
+      const r=touchButtons.find(b=>b.dataset.action===a).getBoundingClientRect();
+      return {id,x:r.x+r.width/2,y:r.y+r.height/2};
+    })).toString()+")("+JSON.stringify(actions)+")");
+    await cdp("Input.dispatchTouchEvent",{type,touchPoints:points});
+  }
+  await send("touchStart","left","punch","block");
+  assert(await evaluate("['punch','block','left'].every(k=>pad.held.has(k))"));
+  await send("touchMove","right","punch","block");
+  await until("slide",()=>evaluate("pad.held.has('right')&&!pad.held.has('left')"));
+  await send("touchCancel");
+  assert(await evaluate("pad.held.size===0"));
+  await evaluate("game.resetPractice();game.fighters[0].rage=100");
+  await send("touchStart","power");await send("touchEnd");
+  await until("rage",()=>evaluate("game.fighters[0].enraged && !quickSkill.disabled"));
+  await capture("rage");
+  await send("touchStart","rage-skill");await send("touchEnd");
+  await until("skill",()=>evaluate("game.fighters[0].rage<80"));
+  await until("recover",()=>evaluate("!game.fighters[0].action && !quickBlast.disabled"));
+  await send("touchStart","rage-blast");await send("touchEnd");
+  await until("blast",()=>evaluate("game.fighters[0].rage<40"));
+  await evaluate("window.dispatchEvent(new Event('orientationchange'))");
+  assert(await evaluate("paused && !pad.held.size"));
+  await click("battle-help");
+  await evaluate("byId('reverse').click();byId('light').click()");
+  assert(await evaluate("JSON.parse(localStorage.getItem(controlsKey)).reverse"));
+  await capture("settings");
+  await evaluate("byId('reset-touch').click();tahanoBack();tahanoBack()");
+  assert(await evaluate("!paused && !options.reverse"));
+  await evaluate("selectTouchMode('joystick')");
+  const point=await evaluate("(()=>{const r=stick.getBoundingClientRect();return {x:r.right-10,y:r.top+r.height/2}})()");
+  await cdp("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[point]});
+  assert(await evaluate("pad.held.has('right')"));
+  await send("touchEnd");
+  await evaluate("selectTouchMode('arrows')");
+  await click("battle-home");
+  await click("choose-frenzy");
+  await click("start");
+  await until("frenzy",()=>evaluate("game?.permanentRage && game.phase==='fight'"),45000);
+  await capture("frenzy");
+  assert(await evaluate("game.fighters[0].maxHp===1000"));
+  if (!process.env.TAHANO_TEST_URL) {
+    const before=await evaluate("currentBuild");
+    staged="1234567890abcdef";
+    await evaluate("checkedAt=-Infinity;checkTahanoVersion()");
+    await pause(800);
+    assert(await evaluate("screen==='battle' && currentBuild==='"+before+"'"));
+    await click("battle-home");
+    await until("updated on home",async()=>{try{return await evaluate("window.tahanoBack && currentBuild==='"+staged+"'")}catch{return false}});
+    assert(await evaluate("!JSON.parse(localStorage.getItem(controlsKey)).reverse"));
+  }
+  assert.deepEqual(errors,[]);
+  console.log("Mobile checks passed");
+}
+run().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{socket?.close();server.close();edge.kill();});

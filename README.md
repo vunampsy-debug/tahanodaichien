@@ -26,3 +26,32 @@ Cần Node.js. Chạy `node tools/build.cjs` để dựng thư mục `dist`. Ph�
 Nguyên liệu từng khung sprite và công cụ dựng lại atlas nằm trong gói Tahano Đại Chiến dành cho chỉnh sửa hình ảnh.
 
 [Giấy phép font](public/font-license.txt) · [Nguồn âm thanh](public/audio-credits.md)
+
+## Chơi trên điện thoại
+
+Cầm máy ngang. Trong Hướng dẫn, chọn Phím hướng hoặc Joystick. Kéo hai cụm trong hình xem thử để thay đổi vị trí, chỉnh cỡ và độ rõ, hoặc bật Đảo tay. Cài đặt được lưu riêng trong ứng dụng và từng trình duyệt. Nhấn Đặt lại để trở về phím hướng mặc định.
+
+- Khi thanh Nộ đầy, chạm nút lửa để biến hình. Trong trạng thái Nộ, giữ Lên hoặc Xuống rồi chạm lửa để dùng Chiêu 1 hoặc Chiêu 2. Có thể chạm trực tiếp C1 hoặc C2 nếu bật Chiêu nhanh. Nút mờ khi chưa đủ điều kiện. Chiêu nội tại tự kích hoạt.
+- Xoay máy hoặc chuyển ứng dụng sẽ tạm dừng. Chọn Tiếp tục để chơi. Nếu khóa xoay đang bật, vẫn có thể chơi dọc.
+- Khi chơi trên máy cấu hình thấp, bật Giảm hiệu ứng để tắt rung màn hình và bớt hạt. Rung phản hồi phụ thuộc máy và hỗ trợ WebView.
+
+## APK Android
+
+1. Chuyển tệp Tahano-1.0.0-release.apk sang điện thoại Android 8 trở lên có Android System WebView cập nhật. Kiểm tra SHA-256 của tệp với thông tin đi kèm bản phát hành.
+2. Mở tệp bằng trình quản lý tệp. Nếu máy yêu cầu, cho phép ứng dụng quản lý tệp cài đặt từ nguồn này, cài xong có thể tắt lại quyền đó.
+3. Mở Tahano Đại Chiến khi có Internet. Tiến độ được lưu trong WebView trên máy. Không xóa dữ liệu ứng dụng hoặc gỡ cài đặt nếu muốn giữ tiến độ. Bản debug dùng ID riêng và không dùng chung dữ liệu.
+4. Nút Quay lại đóng hộp thoại, tạm dừng trận, trở về từ màn hình chọn hoặc hỏi xác nhận thoát ở trang chủ.
+
+### Phát hành web
+
+Chạy node tools/build.cjs, node tools/verify-tower.cjs và node tools/verify-mobile.cjs bằng Node 22 trở lên. Bài kiểm tra mobile dùng Edge trên Windows, có thể đặt BROWSER_PATH tới Chrome hoặc Edge. Thêm --screenshots để ghi ảnh vào thư mục outputs bên ngoài repo. Đặt TAHANO_TEST_URL để kiểm thử bản công khai, bỏ biến này để chạy thử chuyển phiên bản trên máy.
+
+Sau khi kiểm tra, đưa thay đổi lên main cho Vercel. So sánh version.json trên production với dist/version.json và 8 ký tự đầu trong Hướng dẫn. Tệp HTML và version.json cần được kiểm tra lại với máy chủ, các tệp trong media đổi tên theo nội dung. Ứng dụng kiểm tra bản mới khi mở hoặc trở về trang chủ và định kỳ khi ở đó. Khi gặp lỗi phát hành, khôi phục bản Vercel đã chạy tốt rồi kiểm tra lại mã phiên bản. Không tải lại giữa trận.
+
+### Phát hành Android
+
+Dùng JDK 17 hoặc 21, Android SDK Platform 35 và Build Tools 35. Cấu hình JAVA_HOME, ANDROID_HOME. Trong android/ chạy ./gradlew assembleDebug hoặc trên Windows dùng PowerShell 7 chạy ./release.ps1 để build cả hai bản đã ký. Kết quả nằm trong android/build/outputs/apk/. Kiểm tra bằng apksigner verify --verbose --print-certs và zipalign -c 4. Cài thử trên thiết bị được phép bằng adb install -r với đường dẫn tệp.
+
+Bản chính có applicationId app.vercel.tahanodaichien. Chỉ cần phát hành lại APK khi thay đổi phần Android, ví dụ quyền, biểu tượng, địa chỉ máy chủ hoặc tính năng native. Tăng versionCode, đổi versionName trong android/build.gradle và ký bằng khóa cũ. Không thay khóa khi nâng cấp.
+
+Khóa ký được lưu ngoài repo trong thư mục .android/tahano-release của tài khoản Windows tạo bản đầu. Sao lưu tahano.p12 vào kho riêng được mã hóa và lưu mật khẩu trong trình quản lý mật khẩu an toàn. password.dpapi chỉ dùng được với tài khoản và máy đã mã hóa. Dùng PowerShell 7 trên máy gốc để chuyển mật khẩu trực tiếp vào kho bí mật, tránh ghi ra màn hình, lịch sử lệnh hay log. Khi chuyển máy, khôi phục khóa trước khi chạy script và cung cấp đường dẫn khóa cùng mật khẩu bằng TAHANO_STORE và TAHANO_PASSWORD cho Gradle assembleRelease. Alias là tahano. Kiểm tra dấu vân tay chứng chỉ giống bản trước. Không commit khóa, mật khẩu hay APK.

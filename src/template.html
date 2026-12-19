@@ -2,6 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
+<meta name="build" content="__BUILD__">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#060d1c">
 <title>Tahano Đại Chiến</title>
@@ -132,6 +133,7 @@
     </form>
   </div>
   <div class="setup-footer">
+    <div id="mobile-lineup"><button type="button" id="lineup0"></button><button type="button" id="lineup1"></button></div>
     <p id="loading" role="status">Đang tải hình nhân vật…</p>
     <button id="tower-continue" class="icon-button start primary" type="button" hidden disabled><span>Tiếp tục</span><svg class="icon" aria-hidden="true"><use href="#icon-start"/></svg></button>
     <button id="start" class="icon-button primary start" type="submit" form="match-settings" aria-label="Bắt đầu đấu với máy" disabled><span>Bắt đầu</span><svg class="icon" aria-hidden="true"><use href="#icon-start"/></svg></button>
@@ -212,6 +214,8 @@
         <button id="touch-switch" class="icon-button touch-switch" type="button" aria-label="Dùng joystick" title="Dùng joystick" aria-pressed="false"><svg class="icon when-off" aria-hidden="true"><use href="#icon-joystick"/></svg><svg class="icon when-on" aria-hidden="true"><use href="#icon-dpad"/></svg></button>
       </div>
       <div class="touch-actions" role="group" aria-label="Hành động">
+        <button type="button" data-action="rage-skill" aria-label="Chiêu 1">C1</button>
+        <button type="button" data-action="rage-blast" aria-label="Chiêu 2">C2</button>
         <button class="icon-button" type="button" aria-label="Nhảy" title="Nhảy" data-action="jump"><svg class="icon" aria-hidden="true"><use href="#icon-jump"/></svg></button>
         <button class="icon-button" type="button" aria-label="Đấm" title="Đấm" data-action="punch"><svg class="icon" aria-hidden="true"><use href="#icon-punch"/></svg></button>
         <button class="icon-button" type="button" aria-label="Đá" title="Đá" data-action="kick"><svg class="icon" aria-hidden="true"><use href="#icon-kick"/></svg></button>
@@ -257,7 +261,7 @@
 </dialog>
 <dialog id="guide" aria-labelledby="guide-title">
   <div class="section-head">
-    <h2 id="guide-title">Điều khiển</h2>
+    <h2 id="guide-title">Điều khiển <small id="build-id"></small></h2>
     <div class="guide-tools">
       <button id="sound-toggle" class="icon-button" type="button" aria-label="Âm thanh" title="Âm thanh" aria-pressed="true"><svg class="icon when-on" aria-hidden="true"><use href="#icon-sound"/></svg><svg class="icon when-off" aria-hidden="true"><use href="#icon-mute"/></svg></button>
       <form method="dialog"><button class="icon-button" type="submit" aria-label="Đóng" title="Đóng"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></form>
@@ -269,6 +273,17 @@
       <label class="guide-control-choice" for="touch-mode">Kiểu di chuyển
         <select id="touch-mode"><option value="arrows">Phím hướng</option><option value="joystick">Joystick</option></select>
       </label>
+      <div id="touch-editor">
+        <div id="preview" aria-label="Kéo hai cụm để đổi vị trí"><button type="button">Di chuyển</button><button type="button">Ra đòn</button></div>
+        <label>Cỡ nút <input type="range" id="size" min="80" max="125" step="5"></label>
+        <label>Độ rõ <input type="range" id="opacity" min="30" max="100" step="5"></label>
+        <label><input type="checkbox" id="reverse"> Đảo tay</label>
+        <label><input type="checkbox" id="quick"> Chiêu nhanh</label>
+        <label><input type="checkbox" id="buzz"> Rung</label>
+        <label><input type="checkbox" id="light"> Giảm hiệu ứng</label>
+        <button type="button" id="reset-touch">Đặt lại</button>
+        <small>Kéo hai cụm phía trên để đổi vị trí. C1 và C2 dùng khi Nộ. Chiêu nội tại tự kích hoạt.</small>
+      </div>
       <ul class="control-legend" aria-label="Biểu tượng nút hành động">
         <li><svg class="icon" aria-hidden="true"><use href="#icon-jump"/></svg> Nhảy</li>
         <li><svg class="icon" aria-hidden="true"><use href="#icon-punch"/></svg> Đấm</li>
@@ -327,6 +342,8 @@
     </section>
   </div>
 </dialog>
+<dialog id="download"><p role="status"></p><button id="retry-art" hidden>Thử lại</button><button id="cancel-art">Hủy</button></dialog>
+<div id="update-message" role="status" hidden></div>
 </main>
 <script>/* ASSETS */
 /* ENGINE */

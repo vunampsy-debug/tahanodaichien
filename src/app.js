@@ -293,6 +293,9 @@ function showFighter(side) {
   }
   details.append(title,stats);
   panel.replaceChildren(image,details);
+  const slot=byId("lineup"+side);
+  slot.textContent=profile.name;
+  slot.onclick=()=>byId("roster"+side).scrollIntoView({block:"start"});
 }
 for (let side=0;side<2;side++) {
   const picker=byId("faces"+side);
@@ -348,6 +351,7 @@ for (let side=0;side<2;side++) {
 function show(name) {
   const from = screen;
   screen = name;
+  if (name==="home") window.checkTahanoVersion?.();
   screens.forEach(id => { byId(id).hidden = id !== name; });
   if (name === "home") pageHome.setAttribute("aria-current","page");
   else pageHome.removeAttribute("aria-current");
@@ -635,10 +639,11 @@ function waitingForOfflineGamepads() {
   return offlineMatch && !offlinePlayers.every(offlineDeviceReady);
 }
 function updateOfflineShortcuts() {
+  if (game && paused) updateHUD();
   const text=offlinePlayers.map((device,side)=>`Người ${side+1} · ${offlineDeviceName(device)}`).join(" / ");
   if (byId("offline-shortcuts").textContent!==text) byId("offline-shortcuts").textContent=text;
 }
-function start() {
+function start(practiceMode) {
   if (!artwork) return;
   if (TOWER_CAMPAIGNS[mode]) {
     startTower(towerOpening(TOWER_CAMPAIGNS[mode],selectedFighter(0)));
@@ -658,9 +663,20 @@ function start() {
     training:practiceMatch,
   };
   const cast=[0,1].map(side=>ASSETS.fighters[selectedFighter(side)]);
-  startDuel(cast,settings,stage,{offlineSession});
+  startDuel(cast,settings,stage,{offlineSession,practiceMode:typeof practiceMode==="string"?practiceMode:null});
 }
-function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null}={}) {
+function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,practiceMode=null}={}) {
+  const required = duelArt(cast,stage);
+  if (required.some(asset=>!asset.image)) {
+    prepareDuel(required,()=>startDuel(cast,settings,stage,{towerSession,offlineSession,practiceMode}));
+    return;
+  }
+  if (touchScreen.matches) {
+    for (const asset of allArt) if (!required.includes(asset)) {
+      assistOutlines.delete(asset);
+      delete asset.image;
+    }
+  }
   arena=stage;
   towerFight=towerSession;
   offlineMatch=offlineSession;
@@ -687,6 +703,11 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null}={
     player.punchPassive ? "Đấm / Đánh bóng khi Nộ Khí" : "Đấm";
   labelButton(touch.querySelector('[data-action="punch"]'),byId("key-punch").textContent);
   byId("guide-specials").hidden=hasPassive;
+  for (const [move,passive] of [["skill",hasPassive],["blast",passiveBlast]]) {
+    const key=touch.querySelector('[data-action="rage-'+move+'"]');
+    key.hidden=passive;
+    labelButton(key,player[move]);
+  }
   byId("guide-skill-cost").textContent=player.balance ? `${player.balance.cost} Nộ mỗi đòn` : `${MOVES.skill.cost} Nộ`;
   byId("guide-blast-condition").hidden=!player.fire;
   byId("guide-blast").hidden=passiveBlast;
@@ -711,7 +732,8 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null}={
   practiceTools.hidden=!practiceMatch;
   byId("practice-results").hidden=!practiceMatch;
   byId("battle-practice").hidden=!practiceMatch;
-  byId("practice-guard").value="idle";
+  byId("practice-guard").value=practiceMode ?? "idle";
+  if (practiceMatch && practiceMode) game.setPracticeMode(practiceMode);
   byId("cpu-label").textContent=offlineMatch ? "Người 2" : practiceMatch ? "Tập" : "Máy";
   byId("local-player-label").hidden=!offlineMatch;
   byId("battle").classList.toggle("offline-battle",Boolean(offlineMatch));
@@ -730,6 +752,7 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null}={
   show("battle");
   canvas.focus({preventScroll:true});
   updateHUD();
+  if(touchScreen.matches && matchMedia("(orientation: portrait)").matches) { draw(); setPause(true); }
 }
 
 function chooseMode(selectedMode) {
@@ -744,6 +767,7 @@ function chooseMode(selectedMode) {
   offlineSettings.hidden=!offline;
   byId("difficulty").parentElement.hidden=offline;
   byId("roster1").hidden=Boolean(tower);
+  byId("lineup1").hidden=Boolean(tower);
   byId("stage-options").hidden=Boolean(tower);
   byId("match-rules").hidden=training || Boolean(tower);
   byId("tower-plan").hidden=!tower;
@@ -808,9 +832,7 @@ practiceSwitch.onclick = () => {
     resumePracticeOnClose=false;
     practiceDialog.close();
   }
-  start();
-  byId("practice-guard").value=mode;
-  game.setPracticeMode(mode);
+  start(mode);
 };
 byId("practice-guard").onchange = event => {
   game.setPracticeMode(event.target.value);
@@ -906,12 +928,12 @@ fullscreenButton.onclick = battleFullscreen.onclick = async () => {
 for (const name of ["fullscreenchange","webkitfullscreenchange"]) document.addEventListener(name,fullscreenChanged);
 window.addEventListener("blur", () => {
   clearPad();
-  if (game?.phase === "fight" && !paused) setPause(true);
+  if (game && !paused) setPause(true);
 });
-window.addEventListener("orientationchange", clearPad);
+window.addEventListener("orientationchange", () => window.tahanoPause());
 window.addEventListener("resize", () => { stickBounds = undefined; });
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) clearPad();
+  if (document.hidden) window.tahanoPause();
 });
 window.addEventListener("keydown", event => {
   if (screen==="setup" && mode==="offline" && !guide.open && !event.repeat &&
@@ -925,7 +947,7 @@ window.addEventListener("keydown", event => {
       return;
     }
   }
-  if (screen !== "battle" || guide.open || practiceDialog.open) return;
+  if (download.open || screen !== "battle" || guide.open || practiceDialog.open) return;
   if (event.code === "Escape" || event.code === "KeyP") {
     if (!event.repeat) setPause(!paused);
     event.preventDefault();
@@ -953,6 +975,8 @@ touch.addEventListener("pointerdown", event => {
   if (!button && !joystick) return;
   if (joystick && [...touchPointers.values()].includes("stick")) return;
   event.preventDefault();
+  if (button?.disabled) return;
+  if (button && touch.classList.contains("buzz")) navigator.vibrate?.(12);
   const pointer = event.pointerId;
   touch.setPointerCapture(pointer);
   touchPointers.set(pointer,joystick ? "stick" : dpad.contains(button) ? "dpad" : "button");
@@ -1017,7 +1041,7 @@ for (const [i, backdrop] of ASSETS.stages.entries()) {
   radio.type="radio"; radio.name="stage"; radio.value=backdrop.id;
   radio.checked = i === 0;
   const img = document.createElement("img");
-  img.alt = ""; img.src = backdrop.uri;
+  img.alt = ""; img.loading="lazy"; img.src = backdrop.uri;
   const label = document.createElement("span");
   label.textContent = backdrop.name;
   card.append(radio,img,label);
@@ -1201,6 +1225,7 @@ function drawAssistOutline(atlas, frame, dx, dy, opacity) {
     mask.globalCompositeOperation = "source-in";
     mask.fillStyle = "#ffdc48";
     mask.fillRect(0,0,outline.width,outline.height);
+    if (frames.size>=32) frames.delete(frames.keys().next().value);
     frames.set(frame,outline);
   }
   ctx.globalAlpha = opacity;
@@ -1278,7 +1303,7 @@ function draw(interpolation=1) {
   tone.addColorStop(0,"#12252091"); tone.addColorStop(1,"#12252000");
   ctx.fillStyle=tone;ctx.fillRect(0,0,960,119);
   ctx.save();
-  if (game.shake) ctx.translate(Math.sin(game.shake*.21)*game.shake*.017,0);
+  if (!touch.classList.contains("light") && game.shake) ctx.translate(Math.sin(game.shake*.21)*game.shake*.017,0);
   drawEffects(true);
   drawArenaRings(interpolation,false);
   for (const f of game.assists) if (f) drawFighter(f,interpolation);
@@ -1297,7 +1322,7 @@ function draw(interpolation=1) {
     effect(a,p.burst?flight.impact:travel,p.burst?166-p.left:p.elapsed,0,0,flight.scale,p.burst?clamp(p.left/125,0,1):1);
     ctx.restore();
   }
-  for(const p of game.particles) {
+  if (!touch.classList.contains("light")) for(const p of game.particles) {
     ctx.fillStyle=p.color;ctx.globalAlpha=Math.min(p.left/180,1);
     if (p.dust) {
       ctx.globalAlpha*=.44;
@@ -1325,6 +1350,11 @@ function draw(interpolation=1) {
   }
   ctx.restore();
 }
+const quickSkill=touch.querySelector('[data-action="rage-skill"]');
+const quickBlast=touch.querySelector('[data-action="rage-blast"]');
+function hudText(node,text) {
+  if (node.textContent!==text) node.textContent=text;
+}
 function updateHUD() {
   battleHud.classList.toggle("air-clearance", game.fighters.some(f=>f.y >= 170));
   for(const f of game.fighters) {
@@ -1337,16 +1367,16 @@ function updateHUD() {
     if (meter.getAttribute("aria-valuenow")!==String(amount)) meter.setAttribute("aria-valuenow",String(amount));
     h.guard.style.width=f.guard+"%";
     const scratches=game.meowCount(f);
-    h.vital.textContent=`${Math.ceil(f.hp)} HP${scratches ? ` · Meow ${scratches}` : ""}`;
-    h.score.textContent="●".repeat(game.scores[f.i])+"○".repeat(game.wins-game.scores[f.i]);
+    hudText(h.vital,`${Math.ceil(f.hp)} HP${scratches ? ` · Meow ${scratches}` : ""}`);
+    hudText(h.score,"●".repeat(game.scores[f.i])+"○".repeat(game.wins-game.scores[f.i]));
     const weakened=Boolean(weakening(f));
     h.form.classList.toggle("weakened",weakened);
     const releaseAt=f.fireRing?.releaseAt;
     const zone=f.healingZone;
-    h.form.textContent=zone ? `CHÚ TÂM ${Math.max(1,Math.ceil((zone.endsAt-f.now)/1000))}s` :
+    hudText(h.form,zone ? `CHÚ TÂM ${Math.max(1,Math.ceil((zone.endsAt-f.now)/1000))}s` :
       releaseAt!=null ? `FLAME ON! ${Math.max(1,Math.ceil((releaseAt-f.now)/1000))}s` :
       f.fireRing ? "LỬA ĐỊA NGỤC" : weakened ? "SUY YẾU" : f.balance ? "CÂN BẰNG" :
-      f.enraged ? (game.permanentRage ? "CUỒNG NỘ" : "ĐANG NỘ") : f.rage>=RULES.rageMax ? "NỘ KHÍ ĐẦY" : "NỘ KHÍ";
+      f.enraged ? (game.permanentRage ? "CUỒNG NỘ" : "ĐANG NỘ") : f.rage>=RULES.rageMax ? "NỘ KHÍ ĐẦY" : "NỘ KHÍ");
   }
   const [player,opponent]=game.fighters;
   const profile=ROSTER[player.data.id];
@@ -1356,11 +1386,13 @@ function updateHUD() {
     !(profile.fire && player.fireRing) && (!copyingFire || fireReleaseReady(player,opponent));
   const blastReady=!hasPassiveBlast(profile) && player.rage >= MOVES.blast.cost && (!profile.fire || fireReleaseReady(player));
   const available=pad.held.has("crouch") ? blastReady : skillReady || (!pad.held.has("high") && blastReady);
+  quickSkill.disabled=!player.enraged || !skillReady;
+  quickBlast.disabled=!player.enraged || !blastReady;
   powerButton.classList.toggle("charged",player.enraged ? available : player.rage >= RULES.rageMax);
-  byId("timer").textContent=game.roundMs?String(Math.ceil(game.timer/1000)):"∞";
+  hudText(byId("timer"),game.roundMs?String(Math.ceil(game.timer/1000)):"∞");
   const floor=towerFight?.checkpoint.floor;
   const floors=towerFight?.campaign.floors;
-  byId("round").textContent=floors ? `${floor+1}/${floors.length}` : game.training ? "Tập" : "Hiệp "+game.round;
+  hudText(byId("round"),floors ? `${floor+1}/${floors.length}` : game.training ? "Tập" : "Hiệp "+game.round);
   if (game.training) {
     const {hits,damage,best,chain}=game.practice;
     const result=byId("practice-result");
@@ -1369,18 +1401,19 @@ function updateHUD() {
     const name=byId("practice-chain");
     if (name.textContent!==chain) name.textContent=chain;
     name.hidden=!chain;
-    byId("practice-best").textContent=`Dài nhất ${best} đòn`;
+    hudText(byId("practice-best"),`Dài nhất ${best} đòn`);
   }
   const result=game.roundWinner==null ? "Hòa" : offlineMatch ? `Người ${game.roundWinner+1} thắng` :
     game.roundWinner===0 ? "Bạn thắng" : "Máy thắng";
   const roundTitle=floor!==undefined ? `Tầng ${floor+1}` : "Hiệp "+game.round;
   const title=game.phase==="ready"?roundTitle:game.phase==="roundEnd"?game.decidedBy:shout>0?"Đấu!":"";
   byId("banner").hidden=!title || paused || game.phase==="matchEnd";
-  byId("banner-title").textContent=title;
-  byId("banner-detail").textContent=game.phase==="roundEnd"?result:"";
+  hudText(byId("banner-title"),title);
+  hudText(byId("banner-detail"),game.phase==="roundEnd"?result:"");
   const over=game.phase==="matchEnd";
   const waiting=Boolean(waitingForOfflineGamepads());
   const towerResult=over ? towerFight?.result : null;
+  touch.classList.toggle("resting",paused||over);
   byId("fight-overlay").hidden=!(paused||over);
   if (towerResult) {
     const {complete,cleared,next}=towerResult;
@@ -1405,6 +1438,7 @@ function updateHUD() {
 function frame(now) {
   const dt=Math.min(Math.max(0,now-last),67);
   last=now;
+  if (download.open) { requestAnimationFrame(frame); return; }
   pollGamepad();
   if(game) {
     if(!paused&&!guide.open&&!practiceDialog.open) {
@@ -1432,21 +1466,71 @@ function frame(now) {
         dtCarry-=step;
       }
     }
-    draw(clamp(dtCarry/(1000/60),0,1));
-    updateHUD();
+    if (!paused && !document.hidden) {
+      draw(clamp(dtCarry/(1000/60),0,1));
+      updateHUD();
+    }
   }
   requestAnimationFrame(frame);
 }
+const allArt=[...ASSETS.stages,...Object.values(ASSETS.fighters).flatMap(f=>[f.body,f.fx]),healthPickupArt];
+const pendingArt=new WeakMap();
+function duelArt(cast,stage) {
+  const ids=new Set(cast.flatMap(f=>[f.id,...(ROSTER[f.id].assists ?? [])]));
+  return [stage,healthPickupArt,...Array.from(ids,id=>ASSETS.fighters[id]).flatMap(f=>[f.body,f.fx])];
+}
+function decodeArt(asset) {
+  if (asset.image) return Promise.resolve();
+  if (pendingArt.has(asset)) return pendingArt.get(asset);
+  const image=new Image();
+  image.src=asset.uri;
+  const timeout=setTimeout(()=>image.removeAttribute("src"),45000);
+  const task=image.decode().then(()=>{asset.image=image}).finally(()=>{
+    clearTimeout(timeout);
+    pendingArt.delete(asset);
+  });
+  pendingArt.set(asset,task);
+  return task;
+}
+const download=byId("download");
+let loadSequence=0;
+download.oncancel=event=>{event.preventDefault();byId("cancel-art").click()};
+byId("cancel-art").onclick=()=>{
+  loadSequence++;
+  download.close();
+  if (game) show("setup");
+};
+async function prepareDuel(assets,done) {
+  const seq=++loadSequence, status=download.querySelector("p"), retry=byId("retry-art");
+  if (!download.open) download.showModal();
+  retry.hidden=true;
+  status.textContent="Đang tải sàn đấu…";
+  let count=0;
+  try {
+    await Promise.all(assets.map(async asset=>{
+      await decodeArt(asset);
+      if (seq===loadSequence) status.textContent="Đang tải trận · "+(++count)+"/"+assets.length;
+    }));
+  } catch {
+    if (seq!==loadSequence) return;
+    status.textContent="Tải hình thất bại. Kiểm tra kết nối mạng.";
+    retry.hidden=false;
+    retry.onclick=()=>prepareDuel(assets,done);
+    return;
+  }
+  if (seq!==loadSequence) return;
+  download.close();
+  done();
+}
 async function loadArtwork() {
-  byId("home").style.setProperty("--cover",`url("${new URL(ASSETS.cover,document.baseURI).href}")`);
-  const sprites=Object.values(ASSETS.fighters).flatMap(sprite=>[sprite.body,sprite.fx]);
-  await Promise.all([...ASSETS.stages,...sprites,healthPickupArt].map(atlas=>{
-    const im=new Image();atlas.image=im;im.src=atlas.uri;return im.decode();
-  }));
+  byId("home").style.setProperty("--cover",'url("'+new URL(ASSETS.cover,document.baseURI).href+'")');
+  const initial=touchScreen.matches ? duelArt([0,1].map(i=>ASSETS.fighters[selectedFighter(i)]),ASSETS.stages[0]) : allArt;
+  const preload=Promise.allSettled(initial.map(decodeArt));
+  if (!touchScreen.matches) await preload;
   artwork=true;
   updateOfflineSetup();
   byId("tower-continue").disabled=false;
   byId("loading").textContent="";
 }
-loadArtwork().catch(()=>{byId("loading").textContent="Ảnh chưa tải được. Hãy mở lại index.html trong trình duyệt."});
+loadArtwork();
 requestAnimationFrame(frame);
