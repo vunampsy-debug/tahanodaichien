@@ -1296,7 +1296,8 @@ function drawFighter(f, interpolation) {
   ctx.fillStyle = `rgba(12,22,19,${Math.max(.11,.35-height/490)})`;
   ctx.beginPath();
   const shadowRadius=f.reaction?.type==="knockdown" ? 73 : (a.shadowRadius ?? 43)-height*.095;
-  ctx.ellipse(x,RULES.ground+2,shadowRadius,8-height*.026,0,0,Math.PI*2);
+  // A double jump can exceed 308 px. Negative radii would stop the animation loop.
+  ctx.ellipse(x,RULES.ground+2,Math.max(4,shadowRadius),Math.max(1,8-height*.026),0,0,Math.PI*2);
   ctx.fill();
   ctx.save();
   ctx.translate(x,y);
