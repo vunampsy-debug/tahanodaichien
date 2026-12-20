@@ -88,6 +88,12 @@ const ROSTER = {
     hurtbox:{standing:196,crouch:113}, damage:{punch:13,kick:23},
     recovery:{interval:10000,heal:10,missingHpFraction:.10},
     healingZone:{radius:250,duration:10000,interval:1000,heal:2,maxHpFraction:.02,enemyDamageScale:.50} },
+  raika: {name:"Raika",system:"fantasy",speed:253,skill:"Tích Điện",blast:"Thiên Lôi",element:"raika",
+    hurtbox:{standing:198,crouch:115},damage:{punch:12,kick:21}},
+  lumen: {name:"Lumen",system:"fantasy",speed:215,skill:"Quang Thuẫn",blast:"Nhật Thực",element:"lumen",
+    hurtbox:{standing:202,crouch:117},damage:{punch:14,kick:22}},
+  noctis: {name:"Noctis",system:"fantasy",speed:243,skill:"Ám Ảnh",blast:"Song Trùng",element:"noctis",
+    hurtbox:{standing:212,crouch:123},damage:{punch:14,kick:23}},
   titan: { name:"Titan", system:"fantasy", speed:185, attackRate:.9, skill:"Thạch Giáp Bất Diệt", blast:"Địa Chấn",
     hurtbox:{standing:223,crouch:130}, damage:{punch:18,kick:28}, element:"titan" },
   sylvia: { name:"Sylvia", system:"fantasy", speed:225, skill:"Hạt Giống Ký Sinh", blast:"Vườn Địa Đàng",
@@ -127,7 +133,7 @@ const weakening = fighter => fighter.weakened?.until > fighter.now ? fighter.wea
 const stoneArmor = f => f.enraged && f.data.id==="titan";
 const insideGarden = (owner,f) => owner.garden && owner.garden.active &&
   Math.hypot(f.x-owner.garden.x,f.y)<=owner.garden.radius;
-const vanished = fighter => Boolean(fighter.action?.teleport && !fighter.action.fired);
+const vanished = fighter => Boolean(fighter.action?.teleport && !fighter.action.fired || fighter.action?.element==="noctis" && fighter.action.time>=100 && fighter.action.time<310);
 function fireReleaseReady(owner, source=owner) {
   return Boolean(source.fireRing && (source===owner ? source.fireRing.releaseAt===null : !owner.fireRing));
 }
@@ -311,7 +317,7 @@ class Duel {
       data, i, x, y: 0, prevX:x, prevY:0, vy:0, vx:0, dir,
       hp: this.maxHp, maxHp: this.maxHp, rage: 0, guard: 0, guardAt: -500,
       block: false, crouch: false, dash: 0, action: null, reaction: null, enraged: false, invul: 0,
-      rocks:0, seeds:[], garden:null, rootUntil:0, airJumpUsed:false, airDashUsed:false, airDashUntil:0,
+      volts:0, prisms:0, ambushUntil:0, rocks:0, seeds:[], garden:null, rootUntil:0, airJumpUsed:false, airDashUsed:false, airDashUntil:0,
       balance:false, spirits:null, fireRing:null, healingZone:null, recoveryAt:profile.recovery?.interval,
       powerAt:null, weakened:null, teleportedAt:-Infinity,
       meow:profile.meow ? {normal:0,extra:0} : null,
@@ -347,6 +353,7 @@ class Duel {
     this.addRage(f,-amount);
     if (f.rage === 0) {
       f.enraged = false;
+      f.volts=f.prisms=f.ambushUntil=0;
       f.rocks = 0;
       f.seeds.length = 0;
       if (f.garden) this.fighters[1-f.i].rootUntil = 0;
@@ -469,10 +476,25 @@ class Duel {
       const a=f.action;
       a.element=profile.element;
       a.origin=f.x;
-      a.duration={titan:1100,sylvia:550,zephyr:1600}[a.element];
+      a.duration={titan:1100,sylvia:550,zephyr:1600,raika:850,lumen:800,noctis:950}[a.element];
       f.vx=0;
       this.cue(a.element,f);
-      if (a.element==="sylvia") {
+      if (a.element==="raika") {
+        a.targetX=clamp(this.fighters[1-f.i].x,f.x-500,f.x+500);
+        a.sequence={next:0,landed:0,hits:[{at:500,damage:36+10*f.volts,band:[0,580],
+          reaction:f.volts===4?"stun":"hurt-heavy",push:85,sound:"impact"}]};
+        f.volts=0;
+      } else if (a.element==="lumen") {
+        a.sequence={next:0,landed:0,hits:[{at:400,damage:35+10*f.prisms,heal:8*f.prisms,
+          range:440,band:[75,136],reaction:"hurt-heavy",push:250,sound:"impact"}]};
+        f.prisms=0;
+      } else if (a.element==="noctis") {
+        a.initialFacing=a.facing;
+        a.sequence={next:0,landed:0,hits:[
+          {at:380,damage:25,band:[0,184],range:120,reaction:"hurt-heavy",push:22,sound:"impact"},
+          {at:650,damage:25,band:[0,184],echo:true,reaction:"knockdown",push:145,sound:"swing-heavy"}
+        ]};
+      } else if (a.element==="sylvia") {
         const target=this.fighters[1-f.i];
         f.garden={x:clamp(target.x,f.x-450,f.x+450),radius:180,startedAt:f.now,active:false,
           expiresAt:f.now+6400,nextTick:f.now+1400,damageScale:a.damageScale};
@@ -653,6 +675,16 @@ class Duel {
     const matchingGuard = level === "low" ? defender.crouch : level === "high" ? !defender.crouch : true;
     if (name !== "throw" && frontal && defender.block && matchingGuard) {
       this.resetCombo(credit);
+      if (defender.enraged && defender.data.id==="lumen") {
+        defender.prisms=Math.min(3,defender.prisms+1);
+        const reflected=6*this.zoneDamageScale(defender)*(1-(weakening(defender)?.damage ?? 0));
+        this.loseHp(credit,reflected);
+        this.notify("QUANG THUẪN",defender,"#fff9ab","ability");
+        if (!credit.hp) {
+          this.react(credit,"knockdown",-direction,100);
+          return;
+        }
+      }
       const timing = defender.now - defender.guardAt;
       if (timing <= 65) {
         if ((name !== "blast" || special?.melee) && !shot) this.react(attacker, "hurt-heavy", -direction, 134);
@@ -699,9 +731,12 @@ class Duel {
     const rockCount = basic && stoneArmor(attacker) ? attacker.rocks : 0;
     const smash = rockCount===5;
     const airKick = basic==="kick" && attacker.enraged && attacker.data.id==="zephyr" && attacker.y>.1;
-    const boostedDamage = originalDamage * (1+rockCount*.05) * (airKick ? 1.2 : 1) + (smash ? 25 : 0);
+    const ambush=basic && attacker.enraged && attacker.data.id==="noctis" && (!frontal || attacker.now<attacker.ambushUntil);
+    const boostedDamage = originalDamage * (ambush ? 1.3 : 1) * (1+rockCount*.05) * (airKick ? 1.2 : 1) + (smash ? 25 : 0);
     const damage = boostedDamage * damageScale * (1 + (balance?.damage ?? 0)) * (1 + fruitDamage) * outgoing;
     const lost = this.loseHp(defender,damage);
+    if (lost && basic && attacker.enraged && attacker.data.id==="raika") attacker.volts=Math.min(4,attacker.volts+1);
+    if (lost && step?.heal && attacker.hp) this.heal(attacker,step.heal*damageScale);
     if (smash && lost) attacker.rocks=0;
     if (lost && stoneArmor(defender)) defender.rocks=Math.min(5,defender.rocks+1);
     if (lost && basic && attacker.enraged && attacker.data.id==="sylvia") {
@@ -846,7 +881,7 @@ class Duel {
       const fixedTiming = a.element || a.name === "transform" || a.fixedCharge && !a.fired;
       const rate = fixedTiming ? 1 : (1 + (a.balance?.speed ?? 0) + (boost?.attack ?? 0)) *
         teleportSpeed * (1 - (weakened?.attack ?? 0)) * (1 - rageWardSlow(other));
-      a.time += dt * rate * (normalFamily(a.name) ? ROSTER[f.data.id].attackRate ?? 1 : 1);
+      a.time += dt * rate * (normalFamily(a.name) ? (ROSTER[f.data.id].attackRate ?? 1)*(1+.05*f.volts) : 1);
       if (a.time >= a.lead) {
         this.play(f,a.pose);
         f.animTime = a.time < a.at ? (a.time-a.lead)*a.animationAt/(a.at-a.lead) : a.animationAt+Math.max(0,a.time-a.at-a.hold);
@@ -1136,6 +1171,16 @@ class Duel {
     const sequence = a.sequence;
     const step = sequence.hits[sequence.next];
     if (!step) return;
+    if (a.element==="noctis" && !a.swapped && a.time>=310) {
+      a.swapped=true;
+      const dir=other.x>=f.x ? 1 : -1;
+      const reach=f.now>=f.rootUntil ? 380 : 0;
+      const destination=clamp(other.x+dir*78,f.x-reach,f.x+reach);
+      f.x=f.prevX=clamp(destination,RULES.left,RULES.right);
+      a.facing=f.dir=f.x>other.x ? -1 : 1;
+      a.targetX=clamp(other.x,a.origin-380,a.origin+380);
+      if (a.facing===-dir && f.enraged && f.data.id==="noctis") f.ambushUntil=f.now+2000;
+    }
     if (a.element==="zephyr") {
       if (sequence.landed!==sequence.next || !other.hp) {
         a.duration=Math.min(a.duration,a.time+230);
@@ -1192,7 +1237,9 @@ class Duel {
     if (!other.hp || other.invul > 0 || vanished(other) || ["knockdown","air-fall"].includes(other.reaction?.type)) return null;
     const along = (other.x-f.x)*facing;
     if (step?.pillar && (other.y>.1 || Math.abs((other.x-a.origin)*facing-step.pillar)>69)) return null;
-    if (along < 0 || along > (style?.range ?? step?.range ?? special?.range ?? m.range)) return null;
+    if (a.element==="raika" || step?.echo) {
+      if (Math.abs(other.x-a.targetX)>(step?.echo ? 80 : 85)) return null;
+    } else if (along < 0 || along > (style?.range ?? step?.range ?? special?.range ?? m.range)) return null;
     if (name === "throw" && (other.y > 12 || f.y > 12 || other.crouch || other.reaction)) return null;
     const top = hurtHeight(other);
     const handHeight = !step && name === "skill" ? -f.data.registration.skill.hand[1] : null;
@@ -1212,7 +1259,7 @@ class Duel {
       if (hits.some(other => other.f.i !== hit.f.i && priority(other) > priority(hit))) continue;
       const {f, other, a, zone} = hit;
       a.connected = true;
-      if (this.strike(f,other,a.name,a.facing,zone,a.enraged,hit)) {
+      if (this.strike(f,other,a.name,hit.step?.echo ? a.initialFacing : a.facing,zone,a.enraged,hit)) {
         a.hitAt = a.time;
         if (a.sequence) {
           a.sequence.landed++;
@@ -1551,7 +1598,7 @@ class Duel {
     this.cpuTimer = base + this.random() * jitter;
     const incoming = this.projectiles.find(p => p.owner === opponent && !p.burst && Math.abs(p.x - f.x) < 125);
     const danger=opponent.action?.element==="titan" && opponent.action.time<480 && gap<420;
-    const guardChance=profile.element==="titan" ? Math.min(.95,defense+.12) : defense;
+    const guardChance=profile.element==="lumen" && f.enraged ? Math.min(.95,defense+.22) : profile.element==="titan" ? Math.min(.95,defense+.12) : defense;
     if (danger && !f.y && this.random()<defense) {
       pad.tap.add("jump");
     } else if (this.cpuGuard < 0 && (incoming || gap < 153 && opponent.action && !opponent.action.fired) && this.random() < guardChance) {
@@ -1574,6 +1621,9 @@ class Duel {
         (f.now-f.teleportedAt <= (profile.teleport?.comboWindow ?? 0) || (fire ? fireReleaseReady(f) && gap<=fire.burst.radius :
           profile.element==="titan" ? opponent.y<=.1 && gap<420 && (f.rocks<5 || gap>162) :
           profile.element==="sylvia" ? !f.garden && gap<=450 && (f.seeds.length>=3 || f.rage<52) :
+          profile.element==="raika" ? gap<=500 && (f.volts>=3 || gap>180 || f.rage<52) :
+          profile.element==="lumen" ? gap<=440 && opponent.y<100 && (f.prisms>=2 || gap>180 || f.rage<52) :
+          profile.element==="noctis" ? gap<=300 && f.now>=f.rootUntil :
           profile.element==="zephyr" ? gap<=350 :
           profile.healingZone ? !f.healingZone && f.hp<f.maxHp*.80 : profile.spirits ? !f.spirits : profile.assists ? !this.assists[f.i] :
           blast?.rush ? gap <= blast.rush.range : blast?.melee ? gap >= 74 && gap < (blast.hits?.[0].range ?? 230) : gap >= 155 && gap < 420))) {

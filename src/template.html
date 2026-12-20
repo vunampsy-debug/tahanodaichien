@@ -10,6 +10,38 @@
 <style>/* CSS */</style>
 </head>
 <body>
+<div id="boot" class="load-scene" role="status">
+  <div class="load-inner">
+    <img src="/* BRAND BANNER */" fetchpriority="high" alt="Tahano Đại Chiến">
+    <div class="load-caption"><span>Đang khởi động</span><b>0%</b></div>
+    <progress aria-label="Khởi động" value="0" max="1"></progress>
+    <button hidden onclick="location.reload()">Thử lại</button>
+  </div>
+</div>
+<script>
+(() => {
+  const boot=document.getElementById("boot"), bar=boot.querySelector("progress");
+  function failed(){
+    boot.querySelector("span").textContent="Không thể mở game";
+    boot.querySelector("button").hidden=false;
+  }
+  function loaded(e){
+    if (!e.target.matches?.("script[defer]")) return;
+    if (e.type==="error") return failed();
+    bar.max=document.querySelectorAll("script[defer]").length;
+    bar.value++;
+    boot.querySelector("b").textContent=Math.round(100*bar.value/bar.max)+"%";
+    if(bar.value===bar.max) {
+      if(!window.tahanoBack) return failed();
+      boot.remove();
+      document.removeEventListener("load",loaded,true);
+      document.removeEventListener("error",loaded,true);
+    }
+  }
+  document.addEventListener("load",loaded,true);
+  document.addEventListener("error",loaded,true);
+})();
+</script>
 <svg class="icon-library" aria-hidden="true" width="0" height="0">
   <symbol id="icon-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9"/></symbol>
   <symbol id="icon-back" viewBox="0 0 24 24"><path d="M20 12H4m6-6-6 6 6 6"/></symbol>
@@ -342,7 +374,16 @@
     </section>
   </div>
 </dialog>
-<dialog id="download"><p role="status"></p><button id="retry-art" hidden>Thử lại</button><button id="cancel-art">Hủy</button></dialog>
+<dialog id="download" aria-labelledby="duel-load-title">
+  <div class="load-inner">
+    <span class="eyebrow" id="duel-load-title">Chuẩn bị trận đấu</span>
+    <div class="load-versus"><figure><img alt=""><figcaption></figcaption></figure><strong>VS</strong><figure><img alt=""><figcaption></figcaption></figure></div>
+    <div class="load-caption"><p role="status"></p><b></b></div>
+    <progress aria-label="Tải trận" value="0" max="1"></progress>
+    <button id="retry-art" class="primary" hidden>Thử lại</button>
+    <button id="cancel-art">Hủy</button>
+  </div>
+</dialog>
 <div id="update-message" role="status" hidden></div>
 <dialog id="rotate" aria-labelledby="rotate-title">
   <svg width="88" height="88" viewBox="0 0 88 88" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

@@ -100,6 +100,7 @@ async function run() {
   await until("game loaded",()=>evaluate("typeof window.tahanoBack==='function' && artwork"),45000);
   await pause(350);
   const click=id=>evaluate("byId('"+id+"').click()");
+  assert(await evaluate("!performance.getEntriesByType(\x27resource\x27).some(e=>e.name.includes(\x27-body.\x27))"),"no fighter sheets should load at home");
   await capture("after-home");
   await click("choose-practice");
   await until("stage preview",()=>evaluate("Array.from(byId('stage-picks').querySelectorAll('img')).slice(0,3).every(img=>img.naturalWidth>0)"));

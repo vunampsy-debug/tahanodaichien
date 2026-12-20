@@ -974,3 +974,30 @@ dialog::backdrop { background: #050b19d9; }
 #rotate h2 { margin:14px 0 8px; font-size:20px; }
 #rotate p { color:var(--soft); margin-bottom:20px; }
 #rotate-action { width:100%; min-height:54px; }
+
+/* Load only the selected fighters and arena. */
+#boot, #download[open] {
+  position:fixed; inset:0; z-index:10000; display:grid; place-items:center;
+  width:100%; max-width:none; height:100%; max-height:none;
+  padding:12px; border:none; margin:0; text-align:center; color:var(--fg);
+  background:
+    repeating-linear-gradient(0deg,#81c9ff06 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at 50% 40%,#1c4962 0%,#0b1a30 55%,#050c18);
+}
+.load-inner { width:min(84vw,470px); margin:auto; }
+.load-inner > img { width:100%; max-height:38dvh; object-fit:contain; }
+.load-caption { display:flex; align-items:center; justify-content:space-between; gap:6px; margin:14px 0 6px; font-size:clamp(13px,2vw,16px); }
+.load-caption b { color:var(--gold); }
+#download .load-caption p { text-align:left; padding:0; }
+.load-inner progress { display:block; appearance:none; width:100%; height:16px; border:2px solid #567591; padding:2px; background:#030a18; accent-color:var(--gold); }
+.load-inner progress::-webkit-progress-bar { background:transparent; }
+.load-inner progress::-webkit-progress-value { background:repeating-linear-gradient(90deg,transparent 0 14px,#040c184d 14px 16px),linear-gradient(#ffea99 25%,#ffc33c 25%,#e19323); }
+.load-inner progress::-moz-progress-bar { background:var(--gold); }
+.load-inner button { margin-top:clamp(10px,3vh,26px); min-width:96px; }
+.load-versus { display:flex; align-items:center; justify-content:center; gap:8%; margin-top:clamp(8px,3vh,26px); }
+.load-versus figure { margin:0; width:36%; }
+.load-versus figcaption { margin-top:6px; font-size:clamp(11px,1.4vw,15px); color:var(--gold); }
+.load-versus figure:last-child figcaption { color:var(--cyan); }
+.load-versus img { max-width:100%; width:min(25vw,32dvh,144px); aspect-ratio:1; object-fit:contain; background:linear-gradient(transparent,#ffc94735); border-bottom:3px solid var(--gold); }
+.load-versus figure:last-child img { transform:scaleX(-1); background:linear-gradient(transparent,#53dffc35); border-color:var(--cyan); }
+.load-versus strong { font:italic 700 clamp(30px,7vh,54px)/1 Arial,sans-serif; color:var(--gold); text-shadow:0 4px #843d16; }

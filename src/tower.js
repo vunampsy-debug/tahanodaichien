@@ -28,7 +28,10 @@ const FRENZY_FLOORS = [
   {fighter:"sylvia",stage:"park",difficulty:"nightmare",rage:20,boss:true},
   {fighter:"titan",stage:"stadium",difficulty:"nightmare",rage:30,boss:true},
   {fighter:"zephyr",stage:"airport",difficulty:"nightmare",rage:40,boss:true},
-  {...TOWER_FLOORS[7],difficulty:"nightmare",rage:50,boss:true},
+  {fighter:"raika",stage:"airport",difficulty:"nightmare",rage:45,boss:true},
+  {fighter:"lumen",stage:"campus",difficulty:"nightmare",rage:50,boss:true},
+  {fighter:"noctis",stage:"park",difficulty:"nightmare",rage:55,boss:true},
+  {...TOWER_FLOORS[7],difficulty:"nightmare",rage:60,boss:true},
   {...TOWER_FLOORS[8],rage:75,boss:true},
   {...TOWER_FLOORS[9],rage:RULES.rageMax},
 ];

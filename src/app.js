@@ -51,6 +51,19 @@ const hud = [0, 1].map(i => Object.fromEntries(
   ["name","hp","rage","rage-meter","guard","form","score","vital"].map(id => [id,byId(id+i)])
 ));
 const elementDescriptions={
+  raika:{
+    skill:"Khi Nộ, mỗi đòn thường trúng đích tích 1 điện, tối đa 4. Mỗi điện tăng 5% tốc độ đánh.",
+    blast:"Khóa vị trí địch trong tầm 500 px. Sau 0,5 giây, sét đánh trong bán kính 85 px gây 36 sát thương cộng 10 mỗi điện. Tiêu hết điện, đủ 4 điện sẽ gây choáng."
+  },
+  lumen:{
+    skill:"Khi Nộ, mỗi lần đỡ thành công phản lại 6 sát thương và tích 1 lăng kính, tối đa 3.",
+    blast:"Sau 0,4 giây, bắn tia sáng ngang tầm 440 px gây 35 sát thương. Tiêu hết lăng kính, mỗi chiếc tăng 10 sát thương và hồi 8 máu nếu đánh trúng."
+  },
+  noctis:{
+    skill:"Khi Nộ, đòn thường gây thêm 30% sát thương khi đánh sau lưng hoặc trong 2 giây sau khi dùng Song Trùng vượt qua đối thủ.",
+    blast:"Để lại phân thân, biến mất rồi dịch chuyển tối đa 380 px về phía sau địch. Noctis chém cận chiến, phân thân đánh ngã tại vị trí đã khóa. Mỗi đòn gây 25 sát thương."
+  },
+
   titan:{
     skill:"Khi Nộ, giảm 30% sát thương và 60% lực đẩy. Mỗi đòn trực tiếp nhận vào tích 1 đá, tăng 5% sát thương đòn thường. Đủ 5 đá, đòn thường kế tiếp tiêu hết đá, gây thêm 25 sát thương và đánh ngã.",
     blast:"Sau 0,5 giây, ba trụ đá lần lượt trồi lên ở 100, 230 và 360 px, gây 15/20/30 sát thương. Hai trụ đầu đẩy địch, trụ cuối hất tung và gây thêm 5% máu tối đa."
@@ -203,6 +216,7 @@ function showFighter(side) {
   const panel=byId("fighter-card"+side);
   const image=document.createElement("img");
   image.alt="";
+  image.loading="lazy";
   image.src=art.portrait;
   const details=document.createElement("div");
   const title=document.createElement("h3");
@@ -353,6 +367,7 @@ for (let side=0;side<2;side++) {
       input.setAttribute("aria-label",profile.name);
       input.onchange=()=>showFighterSystem(side);
       const face=document.createElement("img");
+      face.loading="lazy";
       face.src=ASSETS.fighters[id].face;
       face.alt="";
       face.width=72; face.height=72;
@@ -686,7 +701,14 @@ function start(practiceMode) {
 }
 function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,practiceMode=null}={}) {
   const required = duelArt(cast,stage);
+  clearTimeout(warmTimer);
+  cancelUnused(required);
   if (required.some(asset=>!asset.image)) {
+    byId("duel-load-title").textContent="Sàn đấu · "+stage.name;
+    download.querySelectorAll("img").forEach((img,i)=>{
+      img.src=cast[i].face;
+      img.nextElementSibling.textContent=ROSTER[cast[i].id].name;
+    });
     prepareDuel(required,()=>startDuel(cast,settings,stage,{towerSession,offlineSession,practiceMode}));
     return;
   }
@@ -1152,6 +1174,38 @@ function drawArenaRings(interpolation, foreground) {
         effect(ASSETS.fighters.sylvia,"seed",f.now,x+52*Math.sin(phase),y-68+13*Math.cos(phase),.87);
       }
     }
+    if (foreground && f.enraged && f.data.id==="lumen" && f.block) {
+      effect(f.data,"ward",f.now,x+f.dir*59,y-(f.crouch?62:103),f.crouch?.66:1,.76);
+    }
+    if (a?.element==="raika" && !foreground) {
+      if (a.time<500) effect(a.art,"aim",a.time,a.targetX,RULES.ground,1);
+      else if (a.time<740) effect(a.art,"bolt",a.time-500,a.targetX,RULES.ground,1,Math.min(1,(740-a.time)/95));
+    }
+    if (a?.element==="lumen" && !foreground) {
+      ctx.save();
+      ctx.translate(a.origin,RULES.ground-106);
+      ctx.scale(a.facing,1);
+      if (a.time<400) effect(a.art,"prism",a.time,64,0,1+a.time/125);
+      else if (a.time<676) effect(a.art,"ray",a.time-400,220,0,1,Math.min(1,(676-a.time)/96));
+      ctx.restore();
+    }
+    if (a?.element==="noctis") {
+      if (!foreground) {
+        const opacity=clamp(Math.min(a.time/100,(950-a.time)/200),0,1);
+        effect(a.art,"rift",a.time,a.origin,RULES.ground,1,opacity);
+        const clip=a.art.clips[a.art.forms[a.time<480?"idle":"punch"]];
+        const {frame}=frameAt(clip,Math.max(0,a.time-480));
+        const [dx,dy]=a.art.offsets[frame];
+        ctx.save();
+        ctx.translate(a.origin,RULES.ground);
+        ctx.scale(a.initialFacing,1);
+        tile(a.art.body,frame,dx,dy,1,opacity*.58);
+        ctx.restore();
+      } else if (a.swapped) {
+        const echo=a.time>=650, age=a.time-(echo?650:380);
+        if (age>=0 && age<176) effect(a.art,"cut",age,echo?a.targetX:x+75*a.facing,y-98,echo?.95:.73,1-age/176);
+      }
+    }
     if (!foreground && a?.element==="titan") {
       for (const hit of a.sequence.hits) {
         const age=a.time-hit.at;
@@ -1411,8 +1465,9 @@ function hudText(node,text) {
   if (node.textContent!==text) node.textContent=text;
 }
 function updateElementMeter(h,f) {
-  const icon=f.enraged && (f.data.id==="titan" ? "stone" : f.data.id==="sylvia" ? "seed" : null);
-  const count=icon==="stone" ? f.rocks : f.seeds.length;
+  const icon=f.enraged && ({titan:"stone",sylvia:"seed",raika:"volt",lumen:"prism"}[f.data.id] ?? null);
+  const count=icon==="volt" ? f.volts : icon==="prism" ? f.prisms : icon==="stone" ? f.rocks : f.seeds.length;
+  const max=icon==="volt" ? 4 : icon==="prism" ? 3 : 5;
   if (h.icon===icon && h.count===count) return;
   h.icon=icon;
   h.count=count;
@@ -1428,11 +1483,11 @@ function updateElementMeter(h,f) {
     h.stacks.setAttribute("role","img");
   }
   h.vital.after(h.stacks);
-  h.stacks.setAttribute("aria-label",(icon==="stone" ? "Đá " : "Hạt ")+count+"/5");
+  h.stacks.setAttribute("aria-label",({stone:"Đá",seed:"Hạt",volt:"Điện",prism:"Lăng kính"})[icon]+" "+count+"/"+max);
   const surface=h.stacks.getContext("2d");
   surface.clearRect(0,0,160,32);
   const [sx,sy,w,height]=f.data.fx.cells[f.data.effects[icon].frames[0]];
-  for(let i=0;i<5;i++){
+  for(let i=0;i<max;i++){
     surface.globalAlpha=i<count ? 1 : .24;
     surface.drawImage(f.data.fx.image,sx,sy,w,height,i*32,0,32,32);
   }
@@ -1559,22 +1614,31 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 const allArt=[...ASSETS.stages,...Object.values(ASSETS.fighters).flatMap(f=>[f.body,f.fx]),healthPickupArt];
-const pendingArt=new WeakMap();
+const pendingArt=new Map();
+function cancelUnused(required) {
+  for (const [asset,request] of pendingArt) if (!required.includes(asset)) {
+    pendingArt.delete(asset);
+    request.image.removeAttribute("src");
+  }
+}
 function duelArt(cast,stage) {
   const ids=new Set(cast.flatMap(f=>[f.id,...(ROSTER[f.id].assists ?? [])]));
   return [stage,healthPickupArt,...Array.from(ids,id=>ASSETS.fighters[id]).flatMap(f=>[f.body,f.fx])];
 }
 function decodeArt(asset) {
   if (asset.image) return Promise.resolve();
-  if (pendingArt.has(asset)) return pendingArt.get(asset);
+  if (pendingArt.has(asset)) return pendingArt.get(asset).task;
   const image=new Image();
+  image.fetchPriority="high";
   image.src=asset.uri;
   const timeout=setTimeout(()=>image.removeAttribute("src"),45000);
-  const task=image.decode().then(()=>{asset.image=image}).finally(()=>{
+  const task=image.decode().then(()=>{
+    if (pendingArt.get(asset)?.image===image) asset.image=image;
+  }).finally(()=>{
     clearTimeout(timeout);
-    pendingArt.delete(asset);
+    if (pendingArt.get(asset)?.image===image) pendingArt.delete(asset);
   });
-  pendingArt.set(asset,task);
+  pendingArt.set(asset,{task,image});
   return task;
 }
 const download=byId("download");
@@ -1582,6 +1646,7 @@ let loadSequence=0;
 download.oncancel=event=>{event.preventDefault();byId("cancel-art").click()};
 byId("cancel-art").onclick=()=>{
   loadSequence++;
+  cancelUnused([]);
   download.close();
   if (game) show("setup");
 };
@@ -1589,15 +1654,23 @@ async function prepareDuel(assets,done) {
   const seq=++loadSequence, status=download.querySelector("p"), retry=byId("retry-art");
   if (!download.open) download.showModal();
   retry.hidden=true;
-  status.textContent="Đang tải sàn đấu…";
-  let count=0;
+  const bar=download.querySelector("progress");
+  bar.max=assets.length;
+  function progress() {
+    bar.value=assets.filter(asset=>asset.image).length;
+    status.textContent="Đang tải trận · "+bar.value+"/"+bar.max;
+    download.querySelector("b").textContent=Math.round(100*bar.value/bar.max)+"%";
+  }
+  progress();
   try {
     await Promise.all(assets.map(async asset=>{
       await decodeArt(asset);
-      if (seq===loadSequence) status.textContent="Đang tải trận · "+(++count)+"/"+assets.length;
+      if (seq===loadSequence) progress();
     }));
   } catch {
     if (seq!==loadSequence) return;
+    loadSequence++;
+    cancelUnused([]);
     status.textContent="Tải hình thất bại. Kiểm tra kết nối mạng.";
     retry.hidden=false;
     retry.onclick=()=>prepareDuel(assets,done);
@@ -1609,7 +1682,6 @@ async function prepareDuel(assets,done) {
 }
 let warmTimer;
 function warmSelection() {
-  if (!touchScreen.matches) return;
   clearTimeout(warmTimer);
   warmTimer=setTimeout(()=>{
     if (screen!=="setup" || download.open) return;
@@ -1618,6 +1690,7 @@ function warmSelection() {
     const stage=ASSETS.stages.find(s=>s.id===stageId) ?? ASSETS.stages[0];
     const cast=[selectedFighter(0),floor?.fighter ?? selectedFighter(1)].map(id=>ASSETS.fighters[id]);
     const required=duelArt(cast,stage);
+    cancelUnused(required);
     // Share in-flight decodes with Start. Keep only the current selection in memory.
     for (const asset of allArt) if (!required.includes(asset)) {
       assistOutlines.delete(asset);
@@ -1627,9 +1700,9 @@ function warmSelection() {
   },180);
 }
 byId("stage-picks").addEventListener("change",warmSelection);
-async function loadArtwork() {
+function loadArtwork() {
   byId("home").style.setProperty("--cover",'url("'+new URL(ASSETS.cover,document.baseURI).href+'")');
-  if (!touchScreen.matches) await Promise.allSettled(allArt.map(decodeArt));
+
   artwork=true;
   updateOfflineSetup();
   byId("tower-continue").disabled=false;
