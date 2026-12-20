@@ -467,6 +467,7 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
   white-space: nowrap;
 }
 .fighter-rage { color: var(--gold); }
+.fighter-details .element-stacks { width: clamp(45px, 8cqi, 88px); height: auto; aspect-ratio: 5; }
 .fighter-rage .weakened { color: #a9e7ff; }
 .cpu-label { color: var(--soft); }
 .cpu { text-align: right; }

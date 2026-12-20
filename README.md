@@ -2,9 +2,15 @@
 
 Game đối kháng 2D trên trình duyệt. Chọn võ sĩ và sân để đấu với máy. Máy tính dùng bàn phím. Trên điện thoại, cụm bên trái dùng phím hướng hoặc joystick và cụm bên phải chứa các nút hành động. Mở **Điều khiển** để xem hướng dẫn và đổi kiểu di chuyển.
 
-Người chơi và đối thủ có thể chọn từ hai hệ **Nhân Vật Đời Thật** và **Nhân Vật Kỳ Ảo**. Hệ Kỳ Ảo gồm **Blackhole**, **Hỏa Viên** và **Aquamarine**.
+Người chơi và đối thủ có thể chọn từ hai hệ **Nhân Vật Đời Thật** và **Nhân Vật Kỳ Ảo**. Cùng với Blackhole, Hỏa Viên và Aquamarine, hệ Kỳ Ảo có thêm ba võ sĩ nguyên tố.
 
-Trong **Leo Tháp**, chọn một võ sĩ để vượt 10 tầng với 5 thanh máu. Mỗi tầng bắt đầu ở dạng thường với 0 Nộ. **Cuồng Nộ** có 10 thanh máu và 15 tầng, gặp toàn bộ dàn võ sĩ. Hỏa Viên, Aquamarine và Blackhole là ba trùm cuối. Trong Cuồng Nộ, Nộ được mang sang tầng kế và giữ đầy sau khi kích hoạt.
+| Võ sĩ | Chiêu 1 khi Nộ | Chiêu 2 |
+| --- | --- | --- |
+| **Titan · Đất** | **Thạch Giáp Bất Diệt** giảm 30% sát thương nhận vào và 60% lực đẩy lùi. Mỗi tầng giáp tăng 5% sát thương đòn thường. Tích đủ 5 tầng để đánh ngã đối thủ. | **Địa Chấn** dựng ba trụ đá liên tiếp gây 15, 20 và 30 sát thương. Trụ cuối gây thêm 5% máu tối đa của mục tiêu. |
+| **Sylvia · Thực vật** | **Hạt Giống Ký Sinh** gieo tối đa 5 hạt, mỗi hạt hút 0,4% máu tối đa mỗi giây trong 8 giây. Sylvia hồi một nửa sát thương này. | **Vườn Địa Đàng** tạo vùng bán kính 180 px trong 6 giây, làm chậm 35% và gây 8 sát thương mỗi giây. Mỗi hạt tiêu thụ gây thêm 8 sát thương và trói chân 0,25 giây. |
+| **Zephyr · Khí** | **Bước Chân Của Gió** tăng 25% tốc độ di chuyển và 20% sát thương đá trên không. Nhảy lần hai tốn 3 Nộ, lướt trên không tốn 5 Nộ. | **Bão Tố Thiên Không** tung chuỗi 5 cú đá gây tổng cộng 70 sát thương cộng 5% máu tối đa của đối thủ. |
+
+Trong **Leo Tháp**, chọn một võ sĩ để vượt 10 tầng với 5 thanh máu. Mỗi tầng bắt đầu ở dạng thường với 0 Nộ. **Cuồng Nộ** có 10 thanh máu và 18 tầng, gặp toàn bộ dàn võ sĩ. Từ tầng 13, người chơi lần lượt gặp Sylvia, Titan, Zephyr, Hỏa Viên, Aquamarine và Blackhole. Nộ được mang sang tầng kế và giữ đầy sau khi kích hoạt. Bản lưu cũ giữ nguyên số tầng và kỷ lục, nên đối thủ tại tầng 13–15 sẽ thay đổi.
 
 Mỗi tầng có một trận 90 giây. Thắng hồi 35% máu tối đa. Mỗi trận có 30% cơ hội xuất hiện một dấu cộng xanh. Người chơi chạm vào khi đang thiếu máu để hồi 35% máu tối đa. Thua hoặc hòa kết thúc lượt. Tiến độ đầu tầng và kỷ lục được lưu riêng cho từng chế độ trong trình duyệt.
 

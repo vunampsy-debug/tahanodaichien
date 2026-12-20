@@ -50,6 +50,20 @@ let inputs;
 const hud = [0, 1].map(i => Object.fromEntries(
   ["name","hp","rage","rage-meter","guard","form","score","vital"].map(id => [id,byId(id+i)])
 ));
+const elementDescriptions={
+  titan:{
+    skill:"Khi Nộ, giảm 30% sát thương và 60% lực đẩy. Mỗi đòn trực tiếp nhận vào tích 1 đá, tăng 5% sát thương đòn thường. Đủ 5 đá, đòn thường kế tiếp tiêu hết đá, gây thêm 25 sát thương và đánh ngã.",
+    blast:"Sau 0,5 giây, ba trụ đá lần lượt trồi lên ở 100, 230 và 360 px, gây 15/20/30 sát thương. Hai trụ đầu đẩy địch, trụ cuối hất tung và gây thêm 5% máu tối đa."
+  },
+  sylvia:{
+    skill:"Khi Nộ, đòn thường gieo tối đa 5 hạt. Mỗi hạt rút 0,4% máu tối đa mỗi giây trong 8 giây, hồi cho Sylvia 50% sát thương thực gây ra. Đủ 5 hạt, địch đi chậm 20%. Hết Nộ, hạt biến mất.",
+    blast:"Gieo vườn dưới chân địch trong tầm 450 px. Sau 0,4 giây, mỗi hạt trong vùng nổ gây 8 sát thương và trói 0,25 giây. Vườn bán kính 180 px làm chậm 35%, gây 8 sát thương mỗi giây trong 6 giây hoặc đến khi hết Nộ."
+  },
+  zephyr:{
+    skill:"Khi Nộ, di chuyển nhanh hơn 25%, đá trên không mạnh hơn 20%. Mỗi lần trên không, nhảy thêm một lần (3 Nộ) và nhấn đúp trái hoặc phải để lướt 180 px một lần (5 Nộ).",
+    blast:"Lướt tối đa 350 px, đá hất tung gây 15 sát thương, nối ba nhát gió mỗi nhát 10 sát thương rồi đạp xuống gây 25 + 5% máu tối đa."
+  }
+};
 let screen = "home";
 let game = null;
 let paused = false;
@@ -196,6 +210,7 @@ function showFighter(side) {
   const percent=(fraction,health="máu tối đa")=>`${(fraction*100).toLocaleString("vi-VN")}% ${health}`;
   const time=ms=>(ms/1000).toLocaleString("vi-VN");
   function special(action) {
+    if (profile.element) return profile[action]+" · "+elementDescriptions[profile.element][action];
     if (profile.healingZone && action==="blast") {
       const {radius,duration,heal,maxHpFraction,interval,enemyDamageScale}=profile.healingZone;
       return `${profile.blast} · Vùng bán kính ${radius} px trong ${time(duration)} giây hoặc đến khi hết Nộ. Hồi cho người thi triển ${heal} HP + ${percent(maxHpFraction)} mỗi ${time(interval)} giây ở trong vùng. Cả hai giữ ít nhất 1 HP trong vùng và đối thủ gây ít hơn ${Math.round((1-enemyDamageScale)*100)}% sát thương khi ở trong vùng.`;
@@ -275,7 +290,8 @@ function showFighter(side) {
   }
   for (const [label, value] of [
     ["Sát thương", `Đấm ${profile.damage.punch} · Đá ${profile.damage.kick}`],
-    profile.recovery ? ["Nội tại", `${profile.skill} · ${recoveryText(profile.recovery)}`] :
+    profile.element ? ["Nội tại",special("skill")] :
+      profile.recovery ? ["Nội tại", `${profile.skill} · ${recoveryText(profile.recovery)}`] :
       profile.meow ? ["Nội tại", `${profile.skill} · ${meowText(profile.meow)}`] :
       profile.rageWard ? ["Nội tại", `${profile.skill} · ${rageWardText(profile.rageWard)}`] :
       profile.rageBoost ? ["Nội tại", `${profile.skill} · Khi Nộ Khí, ${rageBoostText(profile.rageBoost)}`] :
@@ -715,10 +731,11 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,pr
   byId("guide-pickle").hidden=!player.punchPassive || passiveBlast;
   byId("guide-kim").hidden=!player.rageNormalMultiplier;
   const passiveGuide=byId("guide-rage-passive");
-  passiveGuide.hidden=!player.rageBoost && !player.rageWard && !player.meow && !player.recovery && !passiveBlast;
+  passiveGuide.hidden=!player.element && !player.rageBoost && !player.rageWard && !player.meow && !player.recovery && !passiveBlast;
   if (!passiveGuide.hidden) {
     passiveGuide.querySelector("dt").textContent=passiveBlast ? player.blast : player.skill;
-    passiveGuide.querySelector("dd").textContent=passiveBlast ? waterPunchText(player.punchPassive) :
+    passiveGuide.querySelector("dd").textContent=player.element ? elementDescriptions[player.element].skill :
+      passiveBlast ? waterPunchText(player.punchPassive) :
       player.recovery ? recoveryText(player.recovery) : player.meow ? meowText(player.meow) :
       player.rageWard ? rageWardText(player.rageWard) : `Khi Nộ Khí, ${rageBoostText(player.rageBoost)}`;
   }
@@ -1116,12 +1133,44 @@ function drawGroundRing(art, id, time, x, y, scale, foreground) {
 }
 function drawArenaRings(interpolation, foreground) {
   for (const f of game.fighters) {
+    const a=f.action;
+    const garden=f.garden;
+    const x=f.prevX+(f.x-f.prevX)*interpolation;
+    const y=RULES.ground-(f.prevY+(f.y-f.prevY)*interpolation)+3;
+    if (garden) {
+      const age=f.now-garden.startedAt;
+      if (garden.active) drawGroundRing(ASSETS.fighters.sylvia,"garden",age,garden.x,RULES.ground+4,garden.radius/180,foreground);
+      else if (!foreground) effect(ASSETS.fighters.sylvia,"garden",age,garden.x,RULES.ground+4,garden.radius/180,.22+.33*age/400);
+    }
+    if (foreground && !vanished(f)) {
+      if (f.rootUntil>f.now) effect(ASSETS.fighters.sylvia,"root",f.now,x,y,1);
+      const count=game.fighters[1-f.i].seeds.length;
+      for(let i=0;i<count;i++){
+        const phase=f.now/420+i*2*Math.PI/count;
+        effect(ASSETS.fighters.sylvia,"seed",f.now,x+52*Math.sin(phase),y-68+13*Math.cos(phase),.87);
+      }
+    }
+    if (!foreground && a?.element==="titan") {
+      for (const hit of a.sequence.hits) {
+        const age=a.time-hit.at;
+        if (age>=0 && age<455) effect(a.art,"quake",age,a.origin+hit.pillar*a.facing,RULES.ground,1);
+      }
+    }
+    if (!foreground && f.airDashUntil>f.now) effect(f.data,"wind",f.now,x-79*f.airDashDir,y-76,1,.88);
+    if (!foreground && f.airJumpUsed && f.vy>270) effect(f.data,"wind",f.now,x,y+12,.76,(f.vy-270)/380);
+    if (a?.element==="zephyr") {
+      const target=game.fighters[1-f.i];
+      if(!foreground && a.time<260) effect(a.art,"wind",a.time,x-72*a.facing,y-81,1);
+      if(!foreground && a.sequence.landed) effect(a.art,"cyclone",a.time,(x+target.x)/2,y,1,.9);
+      if(foreground && a.sequence.landed){
+        const age=a.time-a.sequence.hits[a.sequence.landed-1].at;
+        if(age<165) effect(a.art,"wind",age,target.x,a.sequence.landed===5 ? RULES.ground-28 : y-87,.78+age/440,1-age/165);
+      }
+    }
     const zone=f.healingZone;
     if (zone) drawGroundRing(zone.art,"healing-zone",f.now-zone.startedAt,zone.x,zone.y+8,zone.rule.radius/150,foreground);
     const ring=f.fireRing;
     if (!ring) continue;
-    const x=f.prevX+(f.x-f.prevX)*interpolation;
-    const y=RULES.ground-(f.prevY+(f.y-f.prevY)*interpolation)+3;
     drawGroundRing(ring.art,"fire-ring",f.now-ring.startedAt,x,y,ring.radius/ring.rule.radius,foreground);
   }
 }
@@ -1358,10 +1407,38 @@ const quickBlast=touch.querySelector('[data-action="rage-blast"]');
 function hudText(node,text) {
   if (node.textContent!==text) node.textContent=text;
 }
+function updateElementMeter(h,f) {
+  const icon=f.enraged && (f.data.id==="titan" ? "stone" : f.data.id==="sylvia" ? "seed" : null);
+  const count=icon==="stone" ? f.rocks : f.seeds.length;
+  if (h.icon===icon && h.count===count) return;
+  h.icon=icon;
+  h.count=count;
+  if (!icon) {
+    h.stacks?.remove();
+    return;
+  }
+  if (!h.stacks) {
+    h.stacks=document.createElement("canvas");
+    h.stacks.width=160;
+    h.stacks.height=32;
+    h.stacks.className="element-stacks";
+    h.stacks.setAttribute("role","img");
+  }
+  h.vital.after(h.stacks);
+  h.stacks.setAttribute("aria-label",(icon==="stone" ? "Đá " : "Hạt ")+count+"/5");
+  const surface=h.stacks.getContext("2d");
+  surface.clearRect(0,0,160,32);
+  const [sx,sy,w,height]=f.data.fx.cells[f.data.effects[icon].frames[0]];
+  for(let i=0;i<5;i++){
+    surface.globalAlpha=i<count ? 1 : .24;
+    surface.drawImage(f.data.fx.image,sx,sy,w,height,i*32,0,32,32);
+  }
+}
 function updateHUD() {
   battleHud.classList.toggle("air-clearance", game.fighters.some(f=>f.y >= 170));
   for(const f of game.fighters) {
     const h=hud[f.i];
+    updateElementMeter(h,f);
     h.hp.style.width=(100*f.hp/f.maxHp)+"%";
     const meter=h["rage-meter"];
     const amount=Math.round(f.rage);
@@ -1376,7 +1453,9 @@ function updateHUD() {
     h.form.classList.toggle("weakened",weakened);
     const releaseAt=f.fireRing?.releaseAt;
     const zone=f.healingZone;
-    hudText(h.form,zone ? `CHÚ TÂM ${Math.max(1,Math.ceil((zone.endsAt-f.now)/1000))}s` :
+    hudText(h.form,f.rootUntil>f.now ? "BỊ TRÓI" :
+      f.garden ? "VƯỜN "+Math.ceil((f.garden.expiresAt-f.now)/1000)+"s" :
+      zone ? `CHÚ TÂM ${Math.max(1,Math.ceil((zone.endsAt-f.now)/1000))}s` :
       releaseAt!=null ? `FLAME ON! ${Math.max(1,Math.ceil((releaseAt-f.now)/1000))}s` :
       f.fireRing ? "LỬA ĐỊA NGỤC" : weakened ? "SUY YẾU" : f.balance ? "CÂN BẰNG" :
       f.enraged ? (game.permanentRage ? "CUỒNG NỘ" : "ĐANG NỘ") : f.rage>=RULES.rageMax ? "NỘ KHÍ ĐẦY" : "NỘ KHÍ");

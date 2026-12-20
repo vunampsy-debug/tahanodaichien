@@ -88,6 +88,13 @@ const ROSTER = {
     hurtbox:{standing:196,crouch:113}, damage:{punch:13,kick:23},
     recovery:{interval:10000,heal:10,missingHpFraction:.10},
     healingZone:{radius:250,duration:10000,interval:1000,heal:2,maxHpFraction:.02,enemyDamageScale:.50} },
+  titan: { name:"Titan", system:"fantasy", speed:185, attackRate:.9, skill:"Thạch Giáp Bất Diệt", blast:"Địa Chấn",
+    hurtbox:{standing:223,crouch:130}, damage:{punch:18,kick:28}, element:"titan" },
+  sylvia: { name:"Sylvia", system:"fantasy", speed:225, skill:"Hạt Giống Ký Sinh", blast:"Vườn Địa Đàng",
+    hurtbox:{standing:195,crouch:113}, damage:{punch:13,kick:21}, element:"sylvia" },
+  zephyr: { name:"Zephyr", system:"fantasy", speed:265, attackRate:1.1, skill:"Bước Chân Của Gió", blast:"Bão Tố Thiên Không",
+    hurtbox:{standing:205,crouch:119}, damage:{punch:12,kick:20}, element:"zephyr",
+    rageBoost:{movement:.25} },
   go: { name:"Blackhole", system:"fantasy", speed:220, skill:"Màn Trọng Lực", blast:"Hố Đen Tím",
     hurtbox:{standing:212,crouch:123}, damage:{punch:14,kick:24},
     rageWard:{full:.10,empty:.90},
@@ -109,7 +116,7 @@ const CPU = { easy: [335, 245, .20, .35], normal: [190, 160, .43, .62],
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const hasPassiveBlast = profile => profile.punchPassive?.ability==="blast";
 const hasRagePassive = profile => Boolean(profile.punchPassive && !hasPassiveBlast(profile) || profile.rageNormalMultiplier ||
-  profile.rageBoost || profile.rageWard || profile.meow || profile.recovery);
+  profile.element || profile.rageBoost || profile.rageWard || profile.meow || profile.recovery);
 const rageBoost = fighter => fighter.enraged ? ROSTER[fighter.data.id].rageBoost : null;
 function rageWardSlow(fighter) {
   const ward = ROSTER[fighter.data.id].rageWard;
@@ -117,6 +124,9 @@ function rageWardSlow(fighter) {
   return ward.empty + (ward.full - ward.empty) * fighter.rage / RULES.rageMax;
 }
 const weakening = fighter => fighter.weakened?.until > fighter.now ? fighter.weakened : null;
+const stoneArmor = f => f.enraged && f.data.id==="titan";
+const insideGarden = (owner,f) => owner.garden && owner.garden.active &&
+  Math.hypot(f.x-owner.garden.x,f.y)<=owner.garden.radius;
 const vanished = fighter => Boolean(fighter.action?.teleport && !fighter.action.fired);
 function fireReleaseReady(owner, source=owner) {
   return Boolean(source.fireRing && (source===owner ? source.fireRing.releaseAt===null : !owner.fireRing));
@@ -301,6 +311,7 @@ class Duel {
       data, i, x, y: 0, prevX:x, prevY:0, vy:0, vx:0, dir,
       hp: this.maxHp, maxHp: this.maxHp, rage: 0, guard: 0, guardAt: -500,
       block: false, crouch: false, dash: 0, action: null, reaction: null, enraged: false, invul: 0,
+      rocks:0, seeds:[], garden:null, rootUntil:0, airJumpUsed:false, airDashUsed:false, airDashUntil:0,
       balance:false, spirits:null, fireRing:null, healingZone:null, recoveryAt:profile.recovery?.interval,
       powerAt:null, weakened:null, teleportedAt:-Infinity,
       meow:profile.meow ? {normal:0,extra:0} : null,
@@ -336,6 +347,10 @@ class Duel {
     this.addRage(f,-amount);
     if (f.rage === 0) {
       f.enraged = false;
+      f.rocks = 0;
+      f.seeds.length = 0;
+      if (f.garden) this.fighters[1-f.i].rootUntil = 0;
+      f.garden = null;
       if (f.fireRing?.releaseAt===null) f.fireRing = null;
       f.healingZone = null;
       if (f.meow) this.damageOverTime = this.damageOverTime.filter(status=>!status.meow || status.attacker!==f);
@@ -352,7 +367,7 @@ class Duel {
   }
   loseHp(defender, damage, floor=0) {
     if (this.fighters.some(owner=>inHealingZone(owner,defender))) floor=1;
-    const lost=Math.min(damage,Math.max(0,defender.hp-floor));
+    const lost=Math.min(stoneArmor(defender) ? damage*.7 : damage,Math.max(0,defender.hp-floor));
     defender.hp-=lost;
     return lost;
   }
@@ -450,6 +465,29 @@ class Duel {
       summon, spirits, healingZone, balance, teleport, fire, fixedCharge:special?.fixedCharge, meow:f.enraged ? f.meow : null,
     };
     this.play(f, lead ? this.formPose(f,style.lead) : pose, true);
+    if (profile.element && name==="blast") {
+      const a=f.action;
+      a.element=profile.element;
+      a.origin=f.x;
+      a.duration={titan:1100,sylvia:550,zephyr:1600}[a.element];
+      f.vx=0;
+      this.cue(a.element,f);
+      if (a.element==="sylvia") {
+        const target=this.fighters[1-f.i];
+        f.garden={x:clamp(target.x,f.x-450,f.x+450),radius:180,startedAt:f.now,active:false,
+          expiresAt:f.now+6400,nextTick:f.now+1400,damageScale:a.damageScale};
+      } else {
+        const earth=a.element==="titan";
+        const hits=earth ? [15,20,30].map((damage,i)=>({
+          damage, at:500+150*i, pillar:100+130*i, range:450, band:[0,95], push:i===2 ? 220 : 1250,
+          reaction:i===2 ? "air-fall" : "hurt-heavy",maxHpFraction:i===2 ? .05 : 0,sound:"impact",
+        })) : [15,10,10,10,25].map((damage,i)=>({
+          damage, at:[260,510,750,990,1270][i], range:112, band:[-32,198], push:i===4 ? 175 : 0,
+          reaction:i===4 ? "air-fall" : "air-juggle",maxHpFraction:i===4 ? .05 : 0,sound:"swing-heavy",hitstop:38,
+        }));
+        a.sequence={hits,next:0,landed:0};
+      }
+    }
     if (fire && name==="blast") {
       f.fireRing = {art,rule:fire,radius:fire.burst.radius,startedAt:f.now,checkedAt:f.now,
         contact:f.fireRing?.contact ?? 0,releaseAt:f.now+fire.burst.delay,armor:!copied,damageScale:f.action.damageScale};
@@ -458,7 +496,7 @@ class Duel {
     if (chain && (chain.index || style?.velocity !== undefined)) {
       f.vx = f.dir * (style?.velocity ?? COMBO_ADVANCE);
       if (style?.trail) this.dust(f,5);
-      if (style?.hop) { f.y = Math.max(f.y,.2); f.vy = style.hop; }
+      if (style?.hop && f.now>=f.rootUntil) { f.y = Math.max(f.y,.2); f.vy = style.hop; }
     }
     if (teleport) {
       f.vx = 0;
@@ -471,7 +509,7 @@ class Duel {
       this.cue("dash",f);
     }
     if (balance) this.spendRage(f,balance.cost);
-    if (special?.jump) {
+    if (special?.jump && f.now>=f.rootUntil) {
       f.y = .2;
       f.vy = special.jump;
       f.vx = f.dir * special.lunge;
@@ -583,7 +621,8 @@ class Duel {
     const pose = this.formPose(f, type === "air-juggle" ? "hurt-heavy" : type, rageArt);
     const duration = REACTION_TIME[type];
     f.reaction = { type, pose, left:duration, duration, rageArt };
-    f.vx = direction * push;
+    f.airDashUntil=0;
+    f.vx = direction * push * (stoneArmor(f) ? .4 : 1);
     if (type === "air-fall" || type === "air-juggle") { f.y = Math.max(1, f.y); f.vy = Math.max(235, f.vy); }
     this.play(f, pose, true);
     return type;
@@ -624,13 +663,13 @@ class Duel {
         return;
       }
       if (timing <= 180) {
-        if (!damageOnly) defender.vx = direction * 55;
+        if (!damageOnly) defender.vx = direction * (stoneArmor(defender) ? 22 : 55);
         this.notify("ĐỠ CHUẨN", defender, "#a7e8ff");
         this.cue("parry", defender);
         return;
       }
       defender.guard = clamp(defender.guard + m.guard, 0, 100);
-      if (!damageOnly) defender.vx = direction * 70;
+      if (!damageOnly) defender.vx = direction * (stoneArmor(defender) ? 28 : 70);
       if (damageOnly || defender.guard < 100) {
         if (style?.safe && attacker.action === action) action.duration = Math.min(action.duration,action.time+style.safe);
         const chip = m.cost ? Math.round(directDamage * .15 * rageMultiplier) * damageScale * outgoing : 0;
@@ -656,8 +695,19 @@ class Duel {
     const spirits = attacker.spirits;
     const fruit = spirits ? (this.random()<.5 ? "strawberry" : "pineapple") : null;
     const fruitDamage = fruit==="pineapple" ? spirits.damage : 0;
-    const damage = originalDamage * damageScale * (1 + (balance?.damage ?? 0)) * (1 + fruitDamage) * outgoing;
+    const basic = !shot && normalFamily(name);
+    const rockCount = basic && stoneArmor(attacker) ? attacker.rocks : 0;
+    const smash = rockCount===5;
+    const airKick = basic==="kick" && attacker.enraged && attacker.data.id==="zephyr" && attacker.y>.1;
+    const boostedDamage = originalDamage * (1+rockCount*.05) * (airKick ? 1.2 : 1) + (smash ? 25 : 0);
+    const damage = boostedDamage * damageScale * (1 + (balance?.damage ?? 0)) * (1 + fruitDamage) * outgoing;
     const lost = this.loseHp(defender,damage);
+    if (smash && lost) attacker.rocks=0;
+    if (lost && stoneArmor(defender)) defender.rocks=Math.min(5,defender.rocks+1);
+    if (lost && basic && attacker.enraged && attacker.data.id==="sylvia") {
+      if (attacker.seeds.length>=5) attacker.seeds.shift();
+      attacker.seeds.push({nextTick:attacker.now+1000,expiresAt:attacker.now+8000});
+    }
     if (action?.meow && defender.hp) this.addMeow(attacker,defender,direction,action.meow,Boolean(step && action.sequence?.rush));
     const leech = (balance?.leech ?? 0) + (fruit==="strawberry" ? spirits.leech : 0) + (rageBoost(attacker)?.leech ?? 0);
     if (leech && attacker.hp) attacker.hp = Math.min(attacker.maxHp,attacker.hp + lost*leech);
@@ -699,6 +749,8 @@ class Duel {
       if (defender.hp && continuing) type = forcedStun ? "stun" : staysAirborne ? "air-juggle" :
         m.reaction === "hurt-light" ? "hurt-light" : "hurt-heavy";
       if (defender.hp && style?.reaction) type = style.reaction;
+      if (smash) type=defender.y>12 ? "air-fall" : "knockdown";
+      if (action?.element==="zephyr" && defender.hp) type=step.reaction;
       const push = style?.push ?? (continuing ? chainStep.index ? 32 : 62 : step?.push ?? special?.push ?? m.push);
       type = this.react(defender, type, direction, push + (route === "push" || signature === "KKP" ? 108 : 0));
       defender.reaction.source = attacker.i;
@@ -732,7 +784,7 @@ class Duel {
     }
     if (!damageOnly) this.shake = style?.shake ?? (type === "knockdown" ? 185 : type === "hurt-light" ? 65 : 120);
     this.cue(type==="hurt-light" ? "hit-light" : name==="blast" || shot ? "impact" : "hit-heavy", defender);
-    const damageLabel = damageOnly || defender.hp===1 && lost<damage ? Number(lost.toFixed(2)).toLocaleString("vi-VN") :
+    const damageLabel = stoneArmor(defender) || airKick || damageOnly || defender.hp===1 && lost<damage ? Number(lost.toFixed(2)).toLocaleString("vi-VN") :
       balance || fruit || outgoing !== 1 ? Number(damage.toFixed(2)).toLocaleString("vi-VN") : damage;
     this.notify(counter ? `PHẢN KÍCH · ${damageLabel}` : zone === "head" ? `ĐẦU · ${damageLabel}` : String(damageLabel), defender);
     if (credit.combo > 1) this.notify(chainStep?.finish ? `${credit.combo} HIT · ${chainStep.finish.name}` : `${credit.combo} HIT`, credit, "#ffe28c","combo");
@@ -791,10 +843,10 @@ class Duel {
         if (a.time + 1e-7 >= a.at) this.finishTeleport(f,other);
         return;
       }
-      const fixedTiming = a.name === "transform" || a.fixedCharge && !a.fired;
+      const fixedTiming = a.element || a.name === "transform" || a.fixedCharge && !a.fired;
       const rate = fixedTiming ? 1 : (1 + (a.balance?.speed ?? 0) + (boost?.attack ?? 0)) *
         teleportSpeed * (1 - (weakened?.attack ?? 0)) * (1 - rageWardSlow(other));
-      a.time += dt * rate;
+      a.time += dt * rate * (normalFamily(a.name) ? ROSTER[f.data.id].attackRate ?? 1 : 1);
       if (a.time >= a.lead) {
         this.play(f,a.pose);
         f.animTime = a.time < a.at ? (a.time-a.lead)*a.animationAt/(a.at-a.lead) : a.animationAt+Math.max(0,a.time-a.at-a.hold);
@@ -803,6 +855,8 @@ class Duel {
       f.vx *= Math.exp(-dt / (a.melee ? 290 : 70));
       if (a.sequence) {
         this.advanceSequence(f, other, a, intents);
+      } else if (a.element==="sylvia") {
+        a.fired=a.time>=400;
       } else if (!a.fired && a.time >= a.at) {
         a.fired = true;
         if (a.name === "transform") {
@@ -864,14 +918,31 @@ class Duel {
       const inputPad = normal ? {held:normal.held, tap:pad.tap} : pad;
       if (this.beginAttack(f,input,inputPad,grounded,chain)) return;
     }
-    if (edge(pad, "jump") && grounded && !f.crouch) {
+    const wind=f.enraged && f.data.id==="zephyr";
+    if (f.now<f.rootUntil) {
+      f.vx=f.dash=0;
+      this.play(f,this.formPose(f,f.crouch ? "crouch" : "idle"));
+      return;
+    }
+    if (wind && !grounded && !f.airDashUsed && pad.dash && f.rage>=5) {
+      f.airDashUsed=true;
+      f.airDashUntil=f.now+150;
+      f.airDashDir=pad.dash;
+      this.spendRage(f,5);
+      this.cue("wind",f);
+    }
+    if (edge(pad, "jump") && (grounded && !f.crouch || wind && !grounded && !f.airJumpUsed && f.rage>=3)) {
+      if (!grounded) {
+        f.airJumpUsed=true;
+        this.spendRage(f,3);
+      }
       f.landedAt = -Infinity;
-      f.y = .2;
-      f.vy = RULES.jumpSpeed;
+      f.y = Math.max(.2,f.y);
+      f.vy = grounded ? RULES.jumpSpeed : 650;
       this.play(f, this.formPose(f, "jump"), true);
       this.cue("jump", f);
     }
-    const movementRate = (1 + (boost?.movement ?? 0)) * teleportSpeed * (1 - (weakened?.movement ?? 0));
+    const movementRate = (other.seeds.length===5 ? .8 : 1) * (insideGarden(other,f) ? .65 : 1) * (1 + (boost?.movement ?? 0)) * teleportSpeed * (1 - (weakened?.movement ?? 0));
     if (pad.dash && grounded && !f.crouch) {
       f.dash = 175;
       f.vx = pad.dash * 405 * movementRate;
@@ -886,9 +957,16 @@ class Duel {
     else this.play(f, this.formPose(f, f.crouch ? "crouch" : f.dash ? "run" : Math.abs(f.vx) > 42 ? "walk" : "idle"));
   }
   move(f, dt) {
+    if (f.airDashUntil>f.now && f.now>=f.rootUntil) {
+      f.x=clamp(f.x+f.airDashDir*1.2*Math.min(dt,f.airDashUntil-f.now),RULES.left,RULES.right);
+      f.vx=0;
+      return;
+    }
+    if (f.rootUntil>f.now && !f.reaction) f.vx=0;
     f.x = clamp(f.x + f.vx * dt / 1000, RULES.left, RULES.right);
     if (f.y > 0 || f.vy > 0) {
       f.y = Math.max(0, f.y + f.vy * dt / 1000);
+      if (!f.y) f.airJumpUsed=f.airDashUsed=false;
       const gravity = f.reaction ? 1260 : RULES.jumpGravity;
       f.vy = f.y > 0 ? f.vy - gravity * dt / 1000 : 0;
       if (f.reaction?.slam && f.vy < 0) f.vy = Math.min(-630, f.vy);
@@ -907,7 +985,7 @@ class Duel {
   separateBodies(p, q) {
     // A fighter's feet must clear the other fighter's head before the bodies can cross.
     const clear = p.y >= q.y + hurtHeight(q) || q.y >= p.y + hurtHeight(p);
-    if (clear || vanished(p) || vanished(q) || p.reaction?.type === "knockdown" || q.reaction?.type === "knockdown") return;
+    if (p.airDashUntil>p.now || q.airDashUntil>q.now || clear || vanished(p) || vanished(q) || p.reaction?.type === "knockdown" || q.reaction?.type === "knockdown") return;
     const left = p.prevX < q.prevX || (p.prevX === q.prevX && p.dir > 0) ? p : q;
     const right = left === p ? q : p;
     const overlap = RULES.minimumGap - (right.x - left.x);
@@ -1058,7 +1136,25 @@ class Duel {
     const sequence = a.sequence;
     const step = sequence.hits[sequence.next];
     if (!step) return;
+    if (a.element==="zephyr") {
+      if (sequence.landed!==sequence.next || !other.hp) {
+        a.duration=Math.min(a.duration,a.time+230);
+        return;
+      }
+      if (!sequence.next) {
+        const travel=clamp((other.x-a.origin)*a.facing-78,0,350);
+        if (f.now>=f.rootUntil) f.x=a.origin+a.facing*travel*Math.min(1,a.time/step.at);
+      } else if (other.reaction?.type==="air-juggle") {
+        const arc=Math.sin(Math.PI*clamp((a.time-260)/1220,0,1));
+        f.y=other.y=1+arc*163;
+        f.vy=other.vy=0;
+      } else {
+        a.duration=Math.min(a.duration,a.time+230);
+        return;
+      }
+    }
     if (sequence.rush) {
+      if (f.now<f.rootUntil) return;
       if (sequence.landed !== sequence.next) return;
       if (sequence.next===0) {
         const {origin,gap,range}=sequence.rush;
@@ -1095,6 +1191,7 @@ class Duel {
     const style = a.chain?.style;
     if (!other.hp || other.invul > 0 || vanished(other) || ["knockdown","air-fall"].includes(other.reaction?.type)) return null;
     const along = (other.x-f.x)*facing;
+    if (step?.pillar && (other.y>.1 || Math.abs((other.x-a.origin)*facing-step.pillar)>69)) return null;
     if (along < 0 || along > (style?.range ?? step?.range ?? special?.range ?? m.range)) return null;
     if (name === "throw" && (other.y > 12 || f.y > 12 || other.crouch || other.reaction)) return null;
     const top = hurtHeight(other);
@@ -1119,6 +1216,10 @@ class Duel {
         a.hitAt = a.time;
         if (a.sequence) {
           a.sequence.landed++;
+          if (a.element==="zephyr" && a.sequence.landed===5 && other.reaction?.type==="air-fall") {
+            other.vy=-750;
+            f.vy=-570;
+          }
           if (hit.step.advance !== undefined && f.action === a) f.vx = a.facing*hit.step.advance;
         }
       }
@@ -1186,6 +1287,52 @@ class Duel {
       return defender.hp > 0 && status.ticks > 0;
     });
     for (const [defender, lost] of meowDamage) this.notify(`−${Number(lost.toFixed(2))}`, defender, "#c1f4a9");
+  }
+  updateGardens() {
+    for (const owner of this.fighters) {
+      if (!owner.garden && !owner.seeds.length) continue;
+      const target=this.fighters[1-owner.i];
+      if (!owner.enraged || !owner.hp || !target.hp) {
+        owner.garden=null;
+        owner.seeds.length=0;
+        target.rootUntil=0;
+        continue;
+      }
+      const damage=(amount,drain=false)=>{
+        if (!amount || !target.hp || vanished(target)) return;
+        const lost=this.loseHp(target,amount*this.zoneDamageScale(owner)*(1-(weakening(owner)?.damage ?? 0)));
+        this.gainFromDamage(owner,target,lost,true);
+        this.notify("−"+Number(lost.toFixed(2)),target,"#cbff93",drain ? "seed" : "garden");
+        if (drain) this.heal(owner,lost*.5);
+        if (!target.hp) this.react(target,target.y>12 ? "air-fall" : "knockdown",owner.dir,0);
+      };
+      const now=owner.now+1e-7;
+      let ticks=0;
+      for (const seed of owner.seeds) {
+        while (seed.nextTick<=Math.min(now,seed.expiresAt+1e-7)) {
+          ticks++;
+          seed.nextTick+=1000;
+        }
+      }
+      damage(ticks*.004*target.maxHp,true);
+      owner.seeds=owner.seeds.filter(seed=>seed.expiresAt>now);
+      const garden=owner.garden;
+      if (!garden) continue;
+      if (!garden.active && now>=garden.startedAt+400) {
+        garden.active=true;
+        if (insideGarden(owner,target) && !vanished(target) && owner.seeds.length) {
+          target.rootUntil=target.now+250*owner.seeds.length;
+          target.airDashUntil=target.dash=0;
+          damage(8*owner.seeds.length*garden.damageScale);
+          owner.seeds.length=0;
+        }
+      }
+      while (garden.nextTick<=Math.min(now,garden.expiresAt+1e-7)) {
+        if (insideGarden(owner,target)) damage(8*garden.damageScale);
+        garden.nextTick+=1000;
+      }
+      if (now>=garden.expiresAt) owner.garden=null;
+    }
   }
   updateFireRings() {
     const hits = [];
@@ -1354,6 +1501,7 @@ class Duel {
     this.resolveIntents(intents);
     this.updateProjectiles(dt);
     this.updateDamageOverTime();
+    this.updateGardens();
     this.updateFireRings();
     this.updateHealing();
     this.updateHealthPickup(p);
@@ -1389,7 +1537,9 @@ class Duel {
       }
       return pad;
     }
-    if (gap > 94) pad.held.add(f.x > opponent.x ? "left" : "right");
+    const spacing=profile.element==="sylvia" && f.seeds.length>=3 ? 125 : 94;
+    if (gap > spacing) pad.held.add(f.x > opponent.x ? "left" : "right");
+    else if (spacing===125 && gap<100) pad.held.add(f.x > opponent.x ? "right" : "left");
     this.cpuTimer -= dt;
     this.cpuGuard -= dt;
     if (this.cpuGuard > 0) {
@@ -1400,16 +1550,31 @@ class Duel {
     const [base, jitter, defense, attack] = CPU[this.difficulty];
     this.cpuTimer = base + this.random() * jitter;
     const incoming = this.projectiles.find(p => p.owner === opponent && !p.burst && Math.abs(p.x - f.x) < 125);
-    if (this.cpuGuard < 0 && (incoming || gap < 153 && opponent.action && !opponent.action.fired) && this.random() < defense) {
+    const danger=opponent.action?.element==="titan" && opponent.action.time<480 && gap<420;
+    const guardChance=profile.element==="titan" ? Math.min(.95,defense+.12) : defense;
+    if (danger && !f.y && this.random()<defense) {
+      pad.tap.add("jump");
+    } else if (this.cpuGuard < 0 && (incoming || gap < 153 && opponent.action && !opponent.action.fired) && this.random() < guardChance) {
       this.cpuGuard = 245;
       this.cpuCrouch = incoming || opponent.action?.name.endsWith("-low");
       pad.held.add("block");
       if (this.cpuCrouch) pad.held.add("crouch");
       pad.tap.add("block");
+    } else if (f.enraged && f.rocks===5 && gap<130) {
+      pad.tap.add(gap<=101 ? "punch" : "kick");
+    } else if (f.enraged && profile.element==="zephyr" && f.y>.1) {
+      if (gap>155 && !f.airDashUsed) pad.dash=f.dir;
+      else if (gap<134) pad.tap.add("kick");
+      else if (f.vy<0 && !f.airJumpUsed) pad.tap.add("jump");
+    } else if (f.enraged && profile.element==="zephyr" && gap>195 && this.random()<.45) {
+      pad.tap.add("jump");
     } else if (f.enraged && profile.balance && !f.balance && f.rage >= profile.balance.cost) {
       pad.tap.add("skill");
     } else if (f.enraged && !hasPassiveBlast(profile) && f.rage >= MOVES.blast.cost &&
         (f.now-f.teleportedAt <= (profile.teleport?.comboWindow ?? 0) || (fire ? fireReleaseReady(f) && gap<=fire.burst.radius :
+          profile.element==="titan" ? opponent.y<=.1 && gap<420 && (f.rocks<5 || gap>162) :
+          profile.element==="sylvia" ? !f.garden && gap<=450 && (f.seeds.length>=3 || f.rage<52) :
+          profile.element==="zephyr" ? gap<=350 :
           profile.healingZone ? !f.healingZone && f.hp<f.maxHp*.80 : profile.spirits ? !f.spirits : profile.assists ? !this.assists[f.i] :
           blast?.rush ? gap <= blast.rush.range : blast?.melee ? gap >= 74 && gap < (blast.hits?.[0].range ?? 230) : gap >= 155 && gap < 420))) {
       pad.tap.add("blast");

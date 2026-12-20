@@ -24,6 +24,10 @@ const FRENZY_FLOORS = [
   {fighter:"khiem",stage:"park",difficulty:"hard"},
   {fighter:"an",stage:"campus",difficulty:"nightmare"},
   {fighter:"nam",stage:"stadium",difficulty:"nightmare"},
+  // Keep v1 checkpoints by floor number so existing runs still face the new bosses.
+  {fighter:"sylvia",stage:"park",difficulty:"nightmare",rage:20,boss:true},
+  {fighter:"titan",stage:"stadium",difficulty:"nightmare",rage:30,boss:true},
+  {fighter:"zephyr",stage:"airport",difficulty:"nightmare",rage:40,boss:true},
   {...TOWER_FLOORS[7],difficulty:"nightmare",rage:50,boss:true},
   {...TOWER_FLOORS[8],rage:75,boss:true},
   {...TOWER_FLOORS[9],rage:RULES.rageMax},

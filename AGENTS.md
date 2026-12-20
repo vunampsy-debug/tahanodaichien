@@ -19,6 +19,10 @@
 
 ## Tham chiếu của dàn nhân vật
 
+- **Titan** có thân hình vạm vỡ và găng đá lớn. Khi Nộ, giáp đá nứt sáng màu hổ phách. Giữ kích thước thân người ổn định khi găng vươn ra. Vẽ trụ Địa Chấn từ mặt đất.
+- **Sylvia** có dáng thanh, tóc xanh tết bím. Khi Nộ, dùng sắc ngọc và dây leo. Neo Vườn Địa Đàng vào vị trí gieo, giữ rõ chân võ sĩ khi dây leo mọc lên.
+- **Zephyr** có dáng thể thao, tóc bạc và khăn bay. Khi Nộ, có cánh gió màu bạc hà. Canh tỷ lệ theo thân người, loại khăn và cánh khỏi phép đo chiều cao. Kiểm tra riêng nhảy đôi và lướt trên không.
+
 - **Bùi Thùy Dương** mặc áo khoác da đen, áo thun trắng, quần jean ống loe và giày búp bê đen. Chỉ cầm đinh ba khi biến hình. Aura Nộ Khí đen và đỏ.
 - **Đỗ Kiều Đức An** cao khoảng **210–220 px** ở tư thế đứng trong game. Mặc áo pickleball Nike trắng, quần đen và cầm vợt. Khi Nộ Khí, dùng aura trắng và giữ mắt như dạng thường.
 - **Bùi Văn Đạt** có dáng gầy, mặc sơ mi trắng và quần đen. Khi biến hình, mặc tuxedo đen cổ điển với aura xanh lá và đen.
