@@ -1340,6 +1340,19 @@ function drawAssistOutline(atlas, frame, dx, dy, opacity) {
   ctx.drawImage(outline,left-ASSETS.anchor[0]+dx-2,top-ASSETS.anchor[1]+dy-2);
   ctx.globalAlpha = 1;
 }
+// Legacy down poses share a cel with the start of getup. Scale that cel around
+// the ground anchor so both clips agree, including the weapon and assist outline.
+const downPoseScale = new Map();
+for (const [id,scales] of Object.entries({
+  nam:[1.09,1.02], kim:[1.08], vananh:[1.06,1], minh:[1.13,1.11],
+  go:[1.12,1.14], huong:[1.12,1.13], hoavien:[1.14,1.15],
+  aquamarine:[1.14,1.15], huyentrang:[1.12,1.13],
+})) {
+  const art=ASSETS.fighters[id];
+  const sizes=new Map([[art.clips.knockdown.frames.at(-1),scales[0]]]);
+  if (art.forms.knockdown) sizes.set(art.clips[art.forms.knockdown].frames.at(-1),scales[1] ?? scales[0]);
+  downPoseScale.set(art,sizes);
+}
 function drawFighter(f, interpolation) {
   if (game.phase==="fight" && vanished(f)) return;
   const a=f.data;
@@ -1366,12 +1379,15 @@ function drawFighter(f, interpolation) {
   const alpha=f.assistOwner ? clamp(f.left/300,0,1) : f.invul>0 && !f.reaction && Math.floor(f.now/55)%2 ? .65 : 1;
   const mirrorMatch=!f.assistOwner && f.i===1 && game.fighters[0].data.id===a.id;
   const hold=powered && a.weapon?.holds[pose.frame];
+  const poseScale=downPoseScale.get(a)?.get(pose.frame) ?? 1;
+  ctx.save();
+  ctx.scale(poseScale,poseScale);
   if (mirrorMatch) {ctx.shadowColor="#71e6d7"; ctx.shadowBlur=10;}
   if (f.assistOwner) drawAssistOutline(a.body,pose.frame,dx,dy,alpha);
   if (hold && !hold.front) drawHeldWeapon(a.fx,a.weapon,hold,dx,dy,alpha);
   tile(a.body,pose.frame,dx,dy,1,alpha);
   if (hold?.front) drawHeldWeapon(a.fx,a.weapon,hold,dx,dy,alpha);
-  if (mirrorMatch) ctx.shadowBlur=0;
+  ctx.restore();
   if (f.reaction?.type==="stun") {
     for (let i=0;i<3;i++) {
       const a=f.now/300+i*2*Math.PI/3;

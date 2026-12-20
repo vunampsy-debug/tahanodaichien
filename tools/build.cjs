@@ -14,6 +14,12 @@ const minimumBodyFrames = 181;
 const fighters = runInNewContext(assetSource + "\nASSETS.fighters;", {}, {timeout: 1000});
 for (const [id, fighter] of Object.entries(fighters)) {
   const used = new Set();
+  for (const name of new Set(["idle", fighter.forms?.idle ?? "idle"])) {
+    const idle = fighter.clips[name];
+    if (!idle?.loop || new Set(idle.frames).size < 2 || idle.milliseconds !== idle.durations.reduce((a,b)=>a+b,0)) {
+      throw new Error(`${id}/${name} thiếu vòng thở hoặc sai thời lượng.`);
+    }
+  }
   for (const [name, clip] of Object.entries(fighter.clips)) {
     for (const frame of clip.frames) {
       const bounds = fighter.body.cells[frame]?.slice(0, 4);
