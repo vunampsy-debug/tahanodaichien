@@ -32,19 +32,38 @@ function build(id,primary,deep,particle){
   effects[name]={frames,durations:Array(n).fill(ms),milliseconds:ms*n,events:[],loop};
   top+=h;
  }
- add("ki-aura",260,264,252,6,86,t=>{
-  const wave=Math.sin(t*6.283);
-  return path("M-111 -5Q-99 -143 0 -244Q99 -143 111 -5Z","url(#halo)")+
-   [-1,1].map(s=>`<g transform="scale(${s} 1)">`+
-    path(`M4 -2Q-83 2 -113 -90L-85 -70Q-105 -140 -57 ${-206+wave*14}L-66 -153L-20 -235Q-61 -154 -44 -107L-63 -131Q-81 -42 4 -2`,"url(#energy)")+
-    path(`M-17 -3Q-91 -21 -99 -79L-74 -58Q-99 -108 -61 ${-190+wave*15}Q-90 -106 -64 -50L-88 -63Q-73 -27 -17 -3`,"#fffff2")+"</g>").join("")+
-        (id==="titan" ? repeat(6,i=>group((i%2?1:-1)*(77+Math.floor(i/2)*7),-12-30*Math.floor(i/2)+wave*4,i%2?22:-22,.32-.065*Math.floor(i/2),column,.94)) :
-     id==="sylvia" ? repeat(8,i=>group((i%2?1:-1)*(69+18*Math.sin(i)),-21-48*Math.floor(i/2)+wave*5,60*t,.56+.25*Math.sin(i*11),flower,.96)) :
-     repeat(3,i=>group(0,-36-i*58+9*wave,(-13+7*wave)+(i%2?180:0),1.08,slash,.94)))+
-    repeat(19,i=>{
-     const p=(t+i*.382)%1;
-     return group((i%2?1:-1)*(72+27*Math.sin(i*8+p*3)),-12-p*211,p*280+i*31,.45+.36*Math.sin(i*21),i%3?particle:spark,Math.sin(p*Math.PI));
-    });
+ add("ki-aura",260,264,252,10,72,t=>{
+  const wave=Math.sin(t*2*Math.PI);
+  const sides=fn=>[-1,1].map(s=>`<g transform="scale(${s} 1)">`+fn(s)+"</g>").join("");
+  if(id==="titan"){
+   return group(0,-3,0,.88,crack)+sides(s=>
+    path("M0 -2L43 -134L56 -91L101 -173L80 -58L116 -88L91 -4Z","url(#halo)")+
+    group(78,-1,12,.68+.055*wave*s,column)+group(58,-1,-6,.42-.035*wave*s,column)+
+    repeat(7,i=>{
+     const p=(t+i/7+(s+1)*.15)%1;
+     return group(66+31*Math.sin(i*5+p*2),-32-171*p,180*p+i*33,.38+.48*Math.sin(p*3.14),gem,Math.sin(p*Math.PI));
+    }));
+  }
+  if(id==="sylvia"){
+   return sides(s=>group(48,-1,12+s*3*wave,1.04,vine)+
+    group(67,-90,-9+s*4*wave,.97,vine)+
+    group(38,-55,21+s*4*wave,.85,vine)+
+    repeat(12,i=>{
+     const p=(i/12+t)%1;
+     return group(69+34*Math.sin(p*6.283+i*2),-13-p*209,360*p,.35+.42*Math.sin(p*3.14),i%4?leaf:flower,Math.sin(p*Math.PI));
+    }));
+  }
+  return repeat(5,i=>{
+   const p=(i/5+t)%1;
+   const r=.54+.64*p;
+   return group(0,-14-p*198,-12+8*Math.sin(6.283*p),r,
+    path("M-98 1C-79 -35 85 -39 99 -3C90 -24 -55 -27 -98 1","url(#energy)")+
+    path("M98 -6C108 30 -86 40 -99 3Q-72 29 57 8L36 15Q91 6 98 -6","url(#energy)")+
+    path("M-94 8Q-47 36 85 8Q-39 43 -94 8","#ffffff"),Math.sin(p*Math.PI));
+  })+repeat(9,i=>{
+   const p=(t+i/9)%1;
+   return group(96*Math.cos(12.566*p),-12-205*p,60+wave*40,.64,feather,Math.sin(p*Math.PI));
+  });
  });
  if(id==="titan"){
   add("quake",180,220,200,7,65,(t,i)=>group(0,0,0,1,crack,1-t*.75)+
