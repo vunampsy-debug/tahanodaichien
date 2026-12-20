@@ -104,6 +104,12 @@ async function run() {
   await click("choose-practice");
   await until("stage preview",()=>evaluate("Array.from(byId('stage-picks').querySelectorAll('img')).slice(0,3).every(img=>img.naturalWidth>0)"));
   await capture("after-setup");
+  const readyArt="duelArt([0,1].map(i=>ASSETS.fighters[selectedFighter(i)]),ASSETS.stages[0]).every(a=>a.image)";
+  await until("selected sprites decoded before Start",()=>evaluate(readyArt),45000);
+  await click("start");
+  await until("first fight",()=>evaluate("game?.phase===\x27fight\x27"),45000);
+  await evaluate("show(\x27setup\x27)");
+  assert(await evaluate(readyArt),"same fighters must remain available for replay");
   await click("start");
   await until("fight",()=>evaluate("game?.phase==='fight'"),45000);
   for (const [w,h] of [[568,320],[640,360],[915,412],[1024,768],[390,844],[320,568],[844,390]]) {

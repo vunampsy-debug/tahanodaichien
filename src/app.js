@@ -116,7 +116,7 @@ function unlockSound() {
       sfxMix = audio.createGain();
       sfxMix.connect(audio.createDynamicsCompressor()).connect(audio.destination);
       audio.resume().catch(()=>{});
-      for (const name of Object.keys(ASSETS.sounds)) loadSound(name).catch(()=>{});
+      for (const name of (touchScreen.matches ? ["menu"] : Object.keys(ASSETS.sounds))) loadSound(name).catch(()=>{});
     } catch { audio=null; }
   }
 }
@@ -180,6 +180,7 @@ function showFighterSystem(side) {
   }
   for (const choices of byId("faces"+side).children) choices.hidden = choices.dataset.system !== active;
   showFighter(side);
+  if (screen==="setup") warmSelection();
 }
 function rageBoostText({movement,attack,leech}) {
   return `+${Math.round(movement*100)}% tốc độ di chuyển, +${Math.round(attack*100)}% tốc độ đánh và ${Math.round(leech*100)}% hút máu đến khi hết Nộ.`;
@@ -367,6 +368,7 @@ for (let side=0;side<2;side++) {
 function show(name) {
   const from = screen;
   screen = name;
+  if (name==="setup") warmSelection();
   if (name==="home") window.checkTahanoVersion?.();
   screens.forEach(id => { byId(id).hidden = id !== name; });
   if (name === "home") pageHome.setAttribute("aria-current","page");
@@ -1604,11 +1606,29 @@ async function prepareDuel(assets,done) {
   download.close();
   done();
 }
+let warmTimer;
+function warmSelection() {
+  if (!touchScreen.matches) return;
+  clearTimeout(warmTimer);
+  warmTimer=setTimeout(()=>{
+    if (screen!=="setup" || download.open) return;
+    const floor=TOWER_CAMPAIGNS[mode]?.floors[0];
+    const stageId=floor?.stage ?? document.querySelector("input[name=stage]:checked")?.value;
+    const stage=ASSETS.stages.find(s=>s.id===stageId) ?? ASSETS.stages[0];
+    const cast=[selectedFighter(0),floor?.fighter ?? selectedFighter(1)].map(id=>ASSETS.fighters[id]);
+    const required=duelArt(cast,stage);
+    // Share in-flight decodes with Start. Keep only the current selection in memory.
+    for (const asset of allArt) if (!required.includes(asset)) {
+      assistOutlines.delete(asset);
+      delete asset.image;
+    }
+    Promise.allSettled(required.map(decodeArt));
+  },180);
+}
+byId("stage-picks").addEventListener("change",warmSelection);
 async function loadArtwork() {
   byId("home").style.setProperty("--cover",'url("'+new URL(ASSETS.cover,document.baseURI).href+'")');
-  const initial=touchScreen.matches ? duelArt([0,1].map(i=>ASSETS.fighters[selectedFighter(i)]),ASSETS.stages[0]) : allArt;
-  const preload=Promise.allSettled(initial.map(decodeArt));
-  if (!touchScreen.matches) await preload;
+  if (!touchScreen.matches) await Promise.allSettled(allArt.map(decodeArt));
   artwork=true;
   updateOfflineSetup();
   byId("tower-continue").disabled=false;

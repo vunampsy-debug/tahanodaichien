@@ -12,6 +12,7 @@ import android.widget.*
 
 class MainActivity : Activity() {
     private val host = "tahanodaichien.vercel.app"
+    private val bundledImage = Regex("""/media/[A-Za-z0-9_-]+[.][a-f0-9]{12}[.]webp""")
     private val home = "https://$host/"
     private lateinit var root: FrameLayout
     private var browser: WebView? = null
@@ -109,8 +110,17 @@ class MainActivity : Activity() {
                 }
                 return !trusted(req.url)
             }
-            override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? =
-                if (trusted(req.url)) null else WebResourceResponse("text/plain","utf-8",null)
+            override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
+                if (!trusted(req.url)) return WebResourceResponse("text/plain","utf-8",null)
+                // Only exact content-addressed images ship locally. New hashes use HTTPS.
+                val path = req.url.encodedPath ?: return null
+                if (req.method != "GET" || !bundledImage.matches(path)) return null
+                return try {
+                    WebResourceResponse("image/webp", null, assets.open(path.drop(1)))
+                } catch (_: java.io.IOException) {
+                    null
+                }
+            }
             override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
                 if (view === browser && req.isForMainFrame) fail("Không thể mở game. Kiểm tra kết nối Internet rồi thử lại.")
             }
