@@ -173,7 +173,21 @@ async function run() {
   await click("battle-home");
   await click("battle-home");
   await click("choose-practice");
-  await evaluate("byId('systems0').querySelector('[data-system=fantasy]').click();document.querySelector('#faces0-fantasy input[value=zephyr]').click()");
+  const rosterOk=await evaluate(`(()=>{
+    const search=document.querySelector("#systems0 input"),filter=document.querySelector("#systems0 select");
+    const visible=side=>document.querySelectorAll("#faces"+side+" label:not([hidden])").length;
+    const total=visible(0),pick=selectedFighter(0);
+    search.value="hoang cao minh";search.oninput();
+    if(visible(0)!==1||visible(1)!==total||selectedFighter(0)!==pick)return false;
+    filter.value="fantasy";filter.onchange();
+    if(visible(0)!==0)return false;
+    search.value="";search.oninput();
+    if(!visible(0)||visible(0)>=total)return false;
+    filter.value="";filter.onchange();
+    return visible(0)===total && selectedFighter(0)===pick;
+  })()`);
+  if(!rosterOk)throw Error("Roster search/filter failed");
+  await evaluate("document.querySelector('#faces0 input[value=zephyr]').click()");
   await click("start");
   await until("Zephyr ready",()=>evaluate("game?.phase==='fight' && game.fighters[0].data.id==='zephyr'"),45000);
   await evaluate("game.fighters[0].rage=100");
@@ -187,7 +201,7 @@ async function run() {
   await until("landed",()=>evaluate("game.fighters[0].y===0"));
   await click("battle-home");
   await click("choose-practice");
-  await evaluate("document.querySelector('#faces0-fantasy input[value=go]').click();document.querySelector('#faces1-real input[value=minh]').click()");
+  await evaluate("document.querySelector('#faces0 input[value=go]').click();document.querySelector('#faces1 input[value=minh]').click()");
   await click("start");
   await until("next match renders",()=>evaluate("game?.phase==='fight' && game.fighters.map(f=>f.data.id).join(',')==='go,minh'"),45000);
   await tap("jump");

@@ -199,13 +199,11 @@ function selectedFighter(side) {
 }
 const fighterSystems = {real:"Nhân Vật Đời Thật", fantasy:"Nhân Vật Kỳ Ảo"};
 const fighterSystem = profile => profile.system ?? "real";
-function showFighterSystem(side) {
-  const active = fighterSystem(ROSTER[selectedFighter(side)]);
-  const roster = byId("roster"+side);
-  for (const button of roster.querySelectorAll(".roster-systems button")) {
-    button.setAttribute("aria-pressed",String(button.dataset.system === active));
-  }
-  for (const choices of byId("faces"+side).children) choices.hidden = choices.dataset.system !== active;
+function searchKey(name) {
+  return name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").trim().replace(/\s+/g," ");
+}
+const resetFilters=[];
+function updateFighterPick(side) {
   showFighter(side);
   if(side===0 && net?.phase==="lobby") sendPick(net);
   if (screen==="setup") warmSelection();
@@ -354,58 +352,80 @@ for (let side=0;side<2;side++) {
   const systems=byId("systems"+side);
   const roster=Object.entries(ROSTER);
   const defaultId=roster[side][0];
+  const search=document.createElement("input");
+  search.type="search";
+  search.placeholder="Tìm võ sĩ";
+  search.setAttribute("aria-label","Tìm võ sĩ theo tên");
+  search.autocomplete="off";
+  search.maxLength=60;
+  search.onkeydown=event=>{
+    if(event.key==="Enter"){
+      event.preventDefault();
+      search.blur();
+    }
+    event.stopPropagation();
+  };
+  const filter=document.createElement("select");
+  filter.setAttribute("aria-label","Lọc theo hệ nhân vật");
+  filter.add(new Option("Tất cả",""));
+  systems.append(search,filter);
+  const choices=document.createElement("div");
+  choices.className="face-options";
+  choices.style.setProperty("--fighter-count",roster.length);
+  const status=document.createElement("small");
+  status.setAttribute("role","status");
+  picker.append(choices,status);
   for (const [system,label] of Object.entries(fighterSystems)) {
     const members=roster.filter(([,profile])=>fighterSystem(profile)===system);
-    const button=document.createElement("button");
-    button.type="button";
-    button.dataset.system=system;
-    button.textContent=members.length ? label : `${label} · Chưa có`;
-    button.disabled=!members.length;
-    systems.append(button);
-    if (!members.length) {
-      labelButton(button,`${label} · Chưa có nhân vật`);
-      continue;
-    }
+    if(!members.length) continue;
+    filter.add(new Option(label.replace("Nhân Vật ",""),system));
     const options=document.createElement("optgroup");
     options.label=label;
     practiceFighters[side].append(options);
-    const choices=document.createElement("div");
-    choices.className="face-options";
-    choices.dataset.system=system;
-    choices.id=`faces${side}-${system}`;
-    choices.style.setProperty("--fighter-count",members.length);
-    button.setAttribute("aria-controls",choices.id);
-    button.onclick=()=>{
-      if (fighterSystem(ROSTER[selectedFighter(side)]) === system) return;
-      choices.querySelector("input").checked=true;
-      showFighterSystem(side);
-    };
     for (const [id,profile] of members) {
       options.append(new Option(profile.name,id));
       const entry=document.createElement("label");
       const input=document.createElement("input");
       input.type="radio"; input.name="fighter"+side; input.value=id; input.checked=id===defaultId;
       input.setAttribute("aria-label",profile.name);
-      input.onchange=()=>showFighterSystem(side);
+      input.onchange=()=>{refresh();updateFighterPick(side)};
       const face=document.createElement("img");
       face.loading="lazy";
       face.src=ASSETS.fighters[id].face;
       face.alt="";
       face.width=72; face.height=72;
       entry.title=profile.name;
+      entry.dataset.system=system;
+      entry.dataset.key=searchKey(profile.name);
       entry.append(input,face);
       choices.append(entry);
     }
-    picker.append(choices);
   }
-  showFighterSystem(side);
+  // Filtering never changes a player's pick or sends a network event.
+  function refresh(){
+    const query=searchKey(search.value);
+    let count=0;
+    for(const entry of choices.children){
+      entry.hidden=!!filter.value && filter.value!==entry.dataset.system || !entry.dataset.key.includes(query);
+      entry.firstElementChild.disabled=entry.hidden;
+      if(!entry.hidden) count++;
+    }
+    choices.hidden=!count;
+    status.hidden=!query && !filter.value;
+    status.textContent=count ? count+" võ sĩ" : "Không tìm thấy võ sĩ. Thử tên hoặc hệ khác.";
+    if(choices.querySelector("input:checked").disabled) status.textContent+=" · Đã chọn "+ROSTER[selectedFighter(side)].name;
+  }
+  search.oninput=filter.onchange=refresh;
+  resetFilters.push(()=>{search.value=filter.value="";refresh()});
+  refresh();
+  updateFighterPick(side);
 }
 
 function show(name) {
   if (name!=="battle" && net) leaveOnline();
   const from = screen;
   screen = name;
-  if (name==="setup") warmSelection();
+  if (name==="setup") {resetFilters.forEach(reset=>reset());warmSelection();}
   if (name==="home") window.checkTahanoVersion?.();
   screens.forEach(id => { byId(id).hidden = id !== name; });
   if (name === "home") pageHome.setAttribute("aria-current","page");
@@ -633,7 +653,7 @@ function startTower(checkpoint) {
   const floor=campaign.floors[checkpoint.floor];
   if (selectedFighter(0)!==checkpoint.fighter) {
     byId("faces0").querySelector(`input[value="${checkpoint.fighter}"]`).checked=true;
-    showFighterSystem(0);
+    updateFighterPick(0);
   }
   progress.checkpoint=checkpoint;
   saveTowerProgress(campaign,progress);
@@ -910,7 +930,7 @@ practiceSwitch.onclick = () => {
   practiceFighters.forEach((select,side)=>{
     const radio=byId("faces"+side).querySelector(`input[value="${select.value}"]`);
     radio.checked=true;
-    showFighterSystem(side);
+    updateFighterPick(side);
   });
   if (practiceDialog.open) {
     resumePracticeOnClose=false;

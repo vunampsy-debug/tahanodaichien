@@ -1255,3 +1255,17 @@ body :is(button,select,input,dialog,kbd,.fighter-card,.duel-picks,.face-options 
   #setup.net-select .roster-systems {margin:0 0 4px}
   #setup.net-select .face-options {margin-top:0}
 }
+
+/* Shared roster, independent controls per player */
+#setup .roster-systems {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+#setup .roster-systems :is(input,select) {
+  font:400 14px/1.4 var(--arcade);color:var(--fg);background:#081727;
+  border:2px solid #45667a;box-shadow:inset 2px 2px #030c16;
+  min-width:0;width:100%;min-height:40px;padding:5px 9px
+}
+#setup .roster-systems input::placeholder {color:#b6cfdf}
+#setup .roster-systems :focus {border-color:var(--cyan);outline:1px solid var(--cyan)}
+.roster [role=status] {display:block;color:var(--soft);margin-top:6px;line-height:1.5}
+@media(max-height:540px),(max-width:900px){
+  #setup .roster-systems :is(input,select){font-size:12px;min-height:35px;padding:3px 5px}
+}
