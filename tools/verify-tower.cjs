@@ -37,12 +37,23 @@ function verify(assert) {
   const frenzyFirst=towerOpening(frenzy,"an",drop);
   assert.equal(frenzyFirst.hp,1000);
   const frenzyNext=towerOutcome(frenzy,frenzyFirst,{hp:200,maxHp:1000,rage:100,enraged:true},true,drop).next;
-  assert.deepEqual(frenzyNext,{fighter:"an",floor:1,hp:550,rage:100,enraged:true,pickupX:448});
+  assert.deepEqual(frenzyNext,{fighter:"an",floor:1,hp:550,rage:0,enraged:false,pickupX:448});
 
   saveTowerProgress(tower,{best:3,checkpoint:won.next});
   saveTowerProgress(frenzy,{best:1,checkpoint:frenzyNext});
   assert.deepEqual(readTowerProgress(tower,drop),{best:3,checkpoint:won.next});
   assert.deepEqual(readTowerProgress(frenzy,noDrop),{best:1,checkpoint:frenzyNext});
+  for(const campaign of [tower,frenzy]){
+    for(const rage of [0,42,100]){
+      const state={...towerOpening(campaign,"an",drop),rage,enraged:rage===100};
+      saveTowerProgress(campaign,{best:1,checkpoint:state});
+      const resumed=readTowerProgress(campaign,noDrop).checkpoint;
+      assert.deepEqual(resumed,{...state,rage:0,enraged:false});
+      const next=towerOutcome(campaign,state,{...state,maxHp:state.hp},true,noDrop).next;
+      assert.equal(next.rage,0);
+      assert.equal(next.enraged,false);
+    }
+  }
   const legacy={best:15,checkpoint:{...frenzyNext,floor:14}};
   localStorage.setItem("tahano.frenzy.v1",JSON.stringify(legacy));
   const resumed=readTowerProgress(frenzy,noDrop);

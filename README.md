@@ -10,7 +10,7 @@ Người chơi và đối thủ có thể chọn từ hai hệ **Nhân Vật Đ�
 | **Sylvia · Thực vật** | **Hạt Giống Ký Sinh** gieo tối đa 5 hạt, mỗi hạt hút 0,4% máu tối đa mỗi giây trong 8 giây. Sylvia hồi một nửa sát thương này. | **Vườn Địa Đàng** tạo vùng bán kính 180 px trong 6 giây, làm chậm 35% và gây 8 sát thương mỗi giây. Mỗi hạt tiêu thụ gây thêm 8 sát thương và trói chân 0,25 giây. |
 | **Zephyr · Khí** | **Bước Chân Của Gió** tăng 25% tốc độ di chuyển và 20% sát thương đá trên không. Nhảy lần hai tốn 3 Nộ, lướt trên không tốn 5 Nộ. | **Bão Tố Thiên Không** tung chuỗi 5 cú đá gây tổng cộng 70 sát thương cộng 5% máu tối đa của đối thủ. |
 
-Trong **Leo Tháp**, chọn một võ sĩ để vượt 10 tầng với 5 thanh máu. Mỗi tầng bắt đầu ở dạng thường với 0 Nộ. **Cuồng Nộ** có 10 thanh máu và 21 tầng, gặp toàn bộ dàn võ sĩ. Từ tầng 13, người chơi lần lượt gặp Sylvia, Titan, Zephyr, Raika, Lumen, Noctis, Hỏa Viên, Aquamarine và Blackhole. Nộ được mang sang tầng kế và giữ đầy sau khi kích hoạt. Bản lưu cũ giữ nguyên số tầng và kỷ lục, nên đối thủ tại tầng 16–18 sẽ thay đổi.
+Trong **Leo Tháp**, chọn một võ sĩ để vượt 10 tầng với 5 thanh máu. Mỗi tầng bắt đầu ở dạng thường với 0 Nộ. **Cuồng Nộ** có 10 thanh máu và 21 tầng, gặp toàn bộ dàn võ sĩ. Từ tầng 13, người chơi lần lượt gặp Sylvia, Titan, Zephyr, Raika, Lumen, Noctis, Hỏa Viên, Aquamarine và Blackhole. Mỗi tầng bắt đầu ở dạng thường với 0 Nộ, kể cả khi tiếp tục bản lưu. Sau khi kích hoạt, Nộ giữ đầy đến hết trận. Nút xúc xắc chọn ngẫu nhiên trong danh sách đang lọc và ưu tiên đổi võ sĩ. Bản lưu cũ giữ nguyên số tầng và kỷ lục, nên đối thủ tại tầng 16–18 sẽ thay đổi.
 
 Mỗi tầng có một trận 90 giây. Thắng hồi 35% máu tối đa. Mỗi trận có 30% cơ hội xuất hiện một dấu cộng xanh. Người chơi chạm vào khi đang thiếu máu để hồi 35% máu tối đa. Thua hoặc hòa kết thúc lượt. Tiến độ đầu tầng và kỷ lục được lưu riêng cho từng chế độ trong trình duyệt.
 
@@ -73,3 +73,9 @@ PeerJS ghép kết nối WebRTC trực tiếp. Mã phòng đồng thời đượ
 Mô phỏng 60 bước mỗi giây với dự đoán tối đa 15 bước. Khi chờ mạng, game lưu tối đa 12 nhóm phím gần nhất. Trên đường chuyển tiếp, khi socket đóng giữa trận, game thử ghép lại và gửi các gói thiếu trong cửa sổ 30 bước. Chỉ số ms là thời gian khứ hồi đã làm mượt.
 
 Chạy npm ci, node tools/build.cjs và node tools/verify-online.cjs. Kiểm tra hai trình duyệt cùng bản dựng, đổi võ sĩ và xác nhận hai bên thấy đúng tên, thử lại khi tắt WebRTC và khi ngắt socket. Máy chủ tĩnh chỉ phục vụ phần trình duyệt. Phải chạy chức năng /api/relay để kiểm tra dự phòng.
+
+### Độ nét và kiểm tra sprite
+
+- Mỗi võ sĩ dùng một bộ khung chuẩn. Khi có thêm `body.hd`, mỗi ô HD dùng cùng chỉ số với ô chuẩn. Khung chuẩn quyết định kích thước hiển thị, điểm tựa và vị trí vũ khí. Đặt ranh giới ô tại khoảng trống giữa các tư thế trên ảnh nguồn và kiểm tra riêng đế giày, đầu ngón tay, tóc, tà áo.
+- Trình duyệt ưu tiên bộ HD cho hai võ sĩ chính khi chiều rộng sân ước tính đạt 1.200 pixel vật lý, máy đủ bộ nhớ và mạng phù hợp. Chế độ nhẹ, tiết kiệm dữ liệu và trợ thủ dùng bộ chuẩn khi tải mới. Nếu tải HD thất bại, game thử lại bằng bộ chuẩn.
+- Dựng game với `node tools/build.cjs`, sau đó chạy `node tools/verify-mobile.cjs --sprites` để giải mã các atlas, kiểm tra ô trống, số khung khác nhau và phần giày của Vân Anh. Dùng `BROWSER_PATH` để chọn trình duyệt Chromium khác Edge. Kiểm tra bằng mắt các dáng chuyển tiếp trên nền tương phản vì đếm pixel không phát hiện được mọi lỗi giải phẫu.

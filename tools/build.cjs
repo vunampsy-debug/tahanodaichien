@@ -31,6 +31,15 @@ function verifyArt(id, uri) {
 }
 for (const [id, fighter] of Object.entries(fighters)) {
   const [width, height] = verifyArt(id, fighter.body.uri);
+  const hd=fighter.body.hd;
+  if(hd){
+    const [w,h]=verifyArt(id,hd.uri);
+    if(w>4096 || h>4096 || hd.cells.length!==fighter.body.cells.length ||
+      hd.cells.some(([x,y,cw,ch])=>![x,y,cw,ch].every(Number.isInteger) ||
+        x<0 || y<0 || cw<=0 || ch<=0 || x+cw>w || y+ch>h)){
+      throw new Error(id+": atlas HD không khớp với bộ khung chuẩn");
+    }
+  }
   verifyArt(id, fighter.portrait);
   if (width > 4096 || height > 4096) throw new Error(`${id}: atlas vượt 4096 px`);
   if (verifyArt(id, fighter.face).some(side => side !== 144)) throw new Error(`${id}: icon phải là 144 × 144 px`);

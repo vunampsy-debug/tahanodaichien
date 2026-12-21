@@ -1257,7 +1257,7 @@ body :is(button,select,input,dialog,kbd,.fighter-card,.duel-picks,.face-options 
 }
 
 /* Shared roster, independent controls per player */
-#setup .roster-systems {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+#setup .roster-systems {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}
 #setup .roster-systems :is(input,select) {
   font:400 14px/1.4 var(--arcade);color:var(--fg);background:#081727;
   border:2px solid #45667a;box-shadow:inset 2px 2px #030c16;
@@ -1268,4 +1268,16 @@ body :is(button,select,input,dialog,kbd,.fighter-card,.duel-picks,.face-options 
 .roster [role=status] {display:block;color:var(--soft);margin-top:6px;line-height:1.5}
 @media(max-height:540px),(max-width:900px){
   #setup .roster-systems :is(input,select){font-size:12px;min-height:35px;padding:3px 5px}
+}
+
+#setup .roster-systems {container-type:inline-size}
+#setup .roster-systems .random-pick {
+  display:flex;align-items:center;justify-content:center;gap:7px;padding:4px 10px;
+  color:var(--gold);border:1px solid currentColor;background:#14283a;min-height:35px;
+}
+#setup #roster1 .random-pick,
+#setup.net-guest-side .random-pick {color:var(--cyan)}
+#setup .random-pick:hover:enabled {background:#264559}
+@container(max-width:390px){
+  #setup .random-pick span {display:none}
 }
