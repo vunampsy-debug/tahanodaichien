@@ -217,6 +217,12 @@ function showFighter(side) {
   const image=document.createElement("img");
   image.alt="";
   image.loading="lazy";
+  image.onload=()=>{
+    if (!image.isConnected) return;
+    const portrait=lightFighter(image,0,0,image.naturalWidth,image.naturalHeight);
+    portrait.setAttribute("aria-hidden","true");
+    image.replaceWith(portrait);
+  };
   image.src=art.portrait;
   const details=document.createElement("div");
   const title=document.createElement("h3");
@@ -1199,7 +1205,7 @@ function drawArenaRings(interpolation, foreground) {
         ctx.save();
         ctx.translate(a.origin,RULES.ground);
         ctx.scale(a.initialFacing,1);
-        tile(a.art.body,frame,dx,dy,1,opacity*.58);
+        drawBody(a.art.body,frame,dx,dy,opacity*.58);
         ctx.restore();
       } else if (a.swapped) {
         const echo=a.time>=650, age=a.time-(echo?650:380);
@@ -1353,6 +1359,66 @@ for (const [id,scales] of Object.entries({
   if (art.forms.knockdown) sizes.set(art.clips[art.forms.knockdown].frames.at(-1),scales[1] ?? scales[0]);
   downPoseScale.set(art,sizes);
 }
+// Match the portrait key light in local sprite space. Sample only this cel,
+// keeping transparent gaps, the pivot and held objects independent of the rim.
+function lightFighter(image,sx,sy,w,h) {
+  const surface=document.createElement("canvas");
+  surface.width=w;
+  surface.height=h;
+  const brush=surface.getContext("2d",{willReadFrequently:true});
+  brush.drawImage(image,sx,sy,w,h,0,0,w,h);
+  let pixels;
+  try {
+    pixels=brush.getImageData(0,0,w,h);
+  } catch (error) {
+    // A file:// preview can disallow canvas readback. Keep the original cel.
+    if (error.name==="SecurityError") return surface;
+    throw error;
+  }
+  const p=pixels.data, stride=w*4;
+  const source=p.slice();
+  for (let y=0;y<h;y++) for (let x=0;x<w;x++) {
+    const i=y*stride+x*4;
+    if (!p[i+3]) continue;
+    const left=x ? source[i-1] : 0, up=y ? source[i-stride+3] : 0;
+    const right=x<w-1 ? source[i+7] : 0, down=y<h-1 ? source[i+stride+3] : 0;
+    const rim=1-(left+up)/510, ink=1-(right+down)/510;
+    const key=1-.38*x/w-.62*y/h;
+    const tone=.92+.14*key-.31*ink;
+    const total=left+up+right+down;
+    const edge=total ? .14/total : 0;
+    for(let c=0;c<3;c++){
+      const j=i+c, value=source[j];
+      const local=(source[j-4]||0)*left+(source[j+4]||0)*right+
+        (source[j-stride]||0)*up+(source[j+stride]||0)*down;
+      const detail=Math.max(-8,Math.min(8,edge*(value*total-local)));
+      const bounce=c===0 ? 10*key : c===1 ? 4 : 12*(1-key);
+      p[j]=tone*(value+detail)+bounce+rim*(.4+.6*key)*(82-23*c);
+    }
+  }
+  brush.putImageData(pixels,0,0);
+  return surface;
+}
+// Limit cached RGBA surfaces to 12 MiB, including assists and tower opponents.
+const litFrames=new Map();
+let litBytes=0;
+function drawBody(body,frame,dx,dy,alpha){
+  const cell=body.cells[frame];
+  let sprite=litFrames.get(cell);
+  if(!sprite){
+    sprite=lightFighter(body.image,...cell.slice(0,4));
+    litBytes+=sprite.width*sprite.height*4;
+    litFrames.set(cell,sprite);
+    while(litBytes>12*1024*1024){
+      const oldest=litFrames.keys().next().value;
+      litBytes-=oldest[2]*oldest[3]*4;
+      litFrames.delete(oldest);
+    }
+  }
+  ctx.globalAlpha=alpha;
+  ctx.drawImage(sprite,dx+cell[4]-ASSETS.anchor[0],dy+cell[5]-ASSETS.anchor[1]);
+  ctx.globalAlpha=1;
+}
 function drawFighter(f, interpolation) {
   if (game.phase==="fight" && vanished(f)) return;
   const a=f.data;
@@ -1385,7 +1451,7 @@ function drawFighter(f, interpolation) {
   if (mirrorMatch) {ctx.shadowColor="#71e6d7"; ctx.shadowBlur=10;}
   if (f.assistOwner) drawAssistOutline(a.body,pose.frame,dx,dy,alpha);
   if (hold && !hold.front) drawHeldWeapon(a.fx,a.weapon,hold,dx,dy,alpha);
-  tile(a.body,pose.frame,dx,dy,1,alpha);
+  drawBody(a.body,pose.frame,dx,dy,alpha);
   if (hold?.front) drawHeldWeapon(a.fx,a.weapon,hold,dx,dy,alpha);
   ctx.restore();
   if (f.reaction?.type==="stun") {

@@ -12,19 +12,46 @@ const media = path.join(output, "media");
 
 const minimumBodyFrames = 181;
 const fighters = runInNewContext(assetSource + "\nASSETS.fighters;", {}, {timeout: 1000});
+// Read the lossless WebP image header without adding a native dependency to Vercel.
+function verifyArt(id, uri) {
+  const data = fs.readFileSync(path.join(staticSource, uri));
+  const hash = createHash("sha256").update(data).digest("hex").slice(0, 12);
+  if (!uri.endsWith(`.${hash}.webp`) || data.toString("ascii", 8, 12) !== "WEBP") {
+    throw new Error(`${id}: sai định dạng hoặc mã nội dung ${uri}`);
+  }
+  for (let p = 12; p + 13 <= data.length;) {
+    const size = data.readUInt32LE(p + 4);
+    if (data.toString("ascii", p, p + 4) === "VP8L" && data[p + 8] === 0x2f) {
+      const bits = data.readUInt32LE(p + 9);
+      return [(bits & 16383) + 1, ((bits >>> 14) & 16383) + 1];
+    }
+    p += 8 + size + (size & 1);
+  }
+  throw new Error(`${id}: cần WebP lossless cho ${uri}`);
+}
 for (const [id, fighter] of Object.entries(fighters)) {
+  const [width, height] = verifyArt(id, fighter.body.uri);
+  verifyArt(id, fighter.portrait);
+  if (width > 4096 || height > 4096) throw new Error(`${id}: atlas vượt 4096 px`);
+  if (verifyArt(id, fighter.face).some(side => side !== 144)) throw new Error(`${id}: icon phải là 144 × 144 px`);
   const used = new Set();
   for (const name of new Set(["idle", fighter.forms?.idle ?? "idle"])) {
     const idle = fighter.clips[name];
-    if (!idle?.loop || new Set(idle.frames).size < 2 || idle.milliseconds !== idle.durations.reduce((a,b)=>a+b,0)) {
+    if (!idle?.loop || idle.milliseconds < 1800 || idle.milliseconds > 2200 || new Set(idle.frames).size < 2 || idle.milliseconds !== idle.durations.reduce((a,b)=>a+b,0)) {
       throw new Error(`${id}/${name} thiếu vòng thở hoặc sai thời lượng.`);
     }
   }
   for (const [name, clip] of Object.entries(fighter.clips)) {
+    if (!clip.frames.length || clip.frames.length !== clip.durations.length ||
+        clip.durations.some(ms => !Number.isFinite(ms) || ms <= 0) ||
+        clip.durations.reduce((sum, ms) => sum + ms, 0) !== clip.milliseconds) {
+      throw new Error(`${id}/${name}: thời lượng khung không hợp lệ`);
+    }
     for (const frame of clip.frames) {
       const bounds = fighter.body.cells[frame]?.slice(0, 4);
       if (!Number.isInteger(frame) || bounds?.length !== 4 || !bounds.every(Number.isInteger)
-          || bounds[0] < 0 || bounds[1] < 0 || bounds[2] <= 0 || bounds[3] <= 0) {
+          || bounds[0] < 0 || bounds[1] < 0 || bounds[2] <= 0 || bounds[3] <= 0
+          || bounds[0] + bounds[2] > width || bounds[1] + bounds[3] > height) {
         throw new Error(`${id}/${name} tham chiếu khung cơ thể không hợp lệ: ${frame}`);
       }
       used.add(bounds.join(","));
