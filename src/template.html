@@ -15,15 +15,30 @@
     <img src="/* BRAND BANNER */" fetchpriority="high" alt="Tahano Đại Chiến">
     <div class="load-caption"><span>Đang khởi động</span><b>0%</b></div>
     <progress aria-label="Khởi động" value="0" max="1"></progress>
-    <button hidden onclick="location.reload()">Thử lại</button>
+    <button hidden>Thử lại</button>
   </div>
 </div>
 <script>
 (() => {
   const boot=document.getElementById("boot"), bar=boot.querySelector("progress");
+  const url=new URL(location.href);
+  const retry=boot.querySelector("button");
+  let recovering=false;
+  function reloadFresh(){
+    url.searchParams.set("bootRetry",Date.now());
+    location.replace(url.href);
+  }
+  retry.onclick=reloadFresh;
   function failed(){
+    if(recovering)return;
+    if(!url.searchParams.has("bootRetry") && navigator.onLine){
+      recovering=true;
+      boot.querySelector("span").textContent="Đang tải lại bản mới";
+      setTimeout(reloadFresh,400);
+      return;
+    }
     boot.querySelector("span").textContent="Không thể mở game";
-    boot.querySelector("button").hidden=false;
+    retry.hidden=false;
   }
   function loaded(e){
     if (!e.target.matches?.("script[defer]")) return;
@@ -33,6 +48,10 @@
     boot.querySelector("b").textContent=Math.round(100*bar.value/bar.max)+"%";
     if(bar.value===bar.max) {
       if(!window.tahanoBack) return failed();
+      if(url.searchParams.has("bootRetry")){
+        url.searchParams.delete("bootRetry");
+        try { history.replaceState(history.state,"",url.href); } catch {}
+      }
       boot.remove();
       document.removeEventListener("load",loaded,true);
       document.removeEventListener("error",loaded,true);

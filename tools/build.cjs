@@ -81,8 +81,8 @@ function versionedFile(name, contents, extension) {
 const icon = asset(/^brand-icon\.[a-f0-9]+\.png$/);
 const banner = asset(/^brand-banner\.[a-f0-9]+\.webp$/);
 const healthPickup = asset(/^health-pickup-jade\.[a-f0-9]+\.webp$/);
-const font = asset(/^minecraft-f2d\.[a-f0-9]+\.woff$/).replace("./media/", "./");
-const css = versionedFile("theme", readSource("style.css").replace("/* FONT */", font), "css");
+const font = asset(/^minecraft-f2d\.[a-f0-9]+\.woff$/);
+const css = readSource("style.css").replace("/* FONT */", font);
 const scripts = [["assets", "assets.js"], ["fight", "engine.js"], ["tower", "tower.js"], ["gamepad", "gamepad.js"], ["online", "online.js"], ["app", "app.js"], ["mobile", "mobile.js"]]
   .map(([name, source]) => versionedFile(name, source === "assets.js" ? assetSource : readSource(source), "js"))
   .map(src => `<script defer src="${src}"></script>`).join("\n");
@@ -91,7 +91,7 @@ const html = readSource("template.html")
   .replaceAll("/* BRAND ICON */", icon)
   .replaceAll("/* BRAND BANNER */", banner)
   .replaceAll("/* HEALTH PICKUP */", healthPickup)
-  .replace("<style>/* CSS */</style>", `<link rel="stylesheet" href="${css}">`)
+  .replace("<style>/* CSS */</style>", () => `<style>${css}</style>`)
   .replace(/<script>\/\* ASSETS \*\/[\s\S]*?<\/script>/, () => scripts);
 if (/\/\* (?:BRAND|HEALTH PICKUP|CSS|ASSETS)/.test(html)) throw new Error("Thiếu tài nguyên HTML");
 const version = createHash("sha256").update(html).digest("hex").slice(0, 16);
