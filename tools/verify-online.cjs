@@ -42,9 +42,27 @@ function verify(){
       });
     }
     const baseline=run(0,0);
-    for(const side of [0,1])assert.equal(run(side,8),baseline,id+" rollback P"+(side+1));
+    for(const side of [0,1])for(const delay of [8,15])assert.equal(run(side,delay),baseline,id+" rollback P"+(side+1));
   }
-  console.log(ids.length+" fighters: both sides match after 8 frames of delayed input");
+  const sent=[];
+  const s={side:0,tick:0,received:0,confirmed:0,remote:new Map(),history:new Map(),queue:[],held:[],
+    channel:{open:true,send:msg=>sent.push(msg.p)}};
+  game=new Duel([ASSETS.fighters.nam,ASSETS.fighters.kim]);
+  game.phase="fight";
+  pad=blankPad();
+  for(let i=0;i<netLimit;i++)assert(onlineStep(s));
+  for(const action of ["punch","punch","kick","block"]){
+    pad.tap.add(action);
+    assert(!onlineStep(s));
+    bufferOnline(s);
+  }
+  for(let i=0;i<4;i++){
+    s.remote.set(s.received++,packControls(blankPad()));
+    assert(onlineStep(s));
+  }
+  assert.equal(sent.slice(-4).map(p=>p[1].join()).join(),"punch,punch,kick,block");
+  assert(sent.at(-1)[0].includes("block"));
+  console.log(ids.length+" fighters: both sides match at 8 and 15 frames; stalled taps preserved");
 }
 const src=["assets","engine","online"].map(name=>fs.readFileSync(path.join(__dirname,"../src/"+name+".js"),"utf8")).join("\n");
-vm.runInNewContext(src+"\nlet game,pad;\n("+verify+")()",{assert,console,document:{getElementById:()=>({}),querySelector:()=>({})}});
+vm.runInNewContext(src+"\nlet game,pad; function clearInputEdges(p){p.tap.clear();p.dash=0;p.chainInputs.length=0}\n("+verify+")()",{assert,console,document:{getElementById:()=>({}),querySelector:()=>({})}});

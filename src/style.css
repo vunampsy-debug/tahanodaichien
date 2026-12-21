@@ -1002,28 +1002,205 @@ dialog::backdrop { background: #050b19d9; }
 .load-versus figure:last-child img { transform:scaleX(-1); background:linear-gradient(transparent,#53dffc35); border-color:var(--cyan); }
 .load-versus strong { font:italic 700 clamp(30px,7vh,54px)/1 Arial,sans-serif; color:var(--gold); text-shadow:0 4px #843d16; }
 
-#choose-online .hero-mode-face,#net-ping,#net-panel legend {color:#6ae7ef}
-#net-panel {grid-column:1/-1;min-width:0;border:1px solid var(--line);padding:10px}
-#net-panel div,#net-panel label {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-#net-panel input {width:164px;padding:8px;background:#08192b;border:1px solid #4c7991;color:white;font:bold 18px monospace;text-transform:uppercase}
-#net-panel input::placeholder {font:14px sans-serif;text-transform:none}
-#net-panel small {display:block;margin-top:8px;color:#bfd6e7;line-height:1.5}
-#net-status {color:#ffce60}
-#net-ping {white-space:nowrap;font-size:.85rem}
+/* Tahano — sàn đấu */
+:root {
+  --bg:#070f16; --panel:#0d1a23; --well:#07131d; --line:#304755;
+  --gold:#ffb632; --cyan:#59e6d7; --fg:#f5f7f4; --soft:#bed0db;
+  --rim:none; --ui:"Segoe UI",Tahoma,Arial,sans-serif;
+  scrollbar-color:#577480 var(--well);
+}
+body {background:#070f16}
+::selection {color:#07131d;background:var(--cyan)}
+button,select {border-width:1px;background:#192d39;box-shadow:none}
+.primary,.setup-footer .primary {background:var(--gold);color:#131b21;border-color:transparent;box-shadow:none}
+button:focus-visible,input:focus-visible,select:focus-visible {outline:3px solid #fff;outline-offset:2px}
+.topbar .brand {font:750 17px var(--ui);letter-spacing:.02em}
+.topbar nav,.battle-tools {opacity:1;gap:5px}
+.topbar button,.battle-tools button {background:transparent;box-shadow:none;border-color:transparent}
+.hero {border:0;box-shadow:none}
+.hero::before {background:linear-gradient(90deg,#05101bfa 0%,#091621d9 31%,#08162322 74%),linear-gradient(0deg,#040d16b5,transparent 42%)}
+#home .hero-copy {width:min(62%,900px);padding:3vh 2% 3vh 5%;scrollbar-width:thin}
+.hero-copy .eyebrow {display:flex;align-items:center;gap:12px;font:800 14px var(--ui);letter-spacing:.15em}
+.hero-copy .eyebrow::before,.section-head .eyebrow::before {content:"";display:inline-block;width:28px;height:4px;background:var(--cyan);transform:skew(-26deg)}
+.section-head .eyebrow::before {margin-right:10px;vertical-align:middle}
+#home #game-title {width:min(96%,82dvh);margin:1vh 0 4vh}
+#home .hero-actions {display:block;width:100%;max-width:720px}
+.versus-menu,.solo-menu {display:grid;gap:8px}
+.versus-menu {grid-template-columns:1fr 1fr}
+.solo-menu {grid-template-columns:repeat(5,1fr);margin-top:12px}
+#home .hero-mode {display:flex;width:100%;min-width:0;min-height:74px;align-items:center;justify-content:center;padding:9px 2px;gap:6px;background:#0d202dee;border:1px solid #486470;box-shadow:none;color:#eff8ff}
+#home .hero-mode .hero-mode-face {width:auto;height:auto;min-height:0;background:none;box-shadow:none;border:0;padding:0;color:inherit}
+#home .hero-mode > span:not(.hero-mode-face) {font:700 clamp(12px,1vw,16px) var(--ui);color:inherit;text-shadow:none}
+#home .versus-menu .hero-mode {flex-direction:row;gap:14px;clip-path:polygon(0 0,100% 0,100% calc(100% - 13px),calc(100% - 13px) 100%,0 100%);border:0;color:#08151c}
+#home .versus-menu .hero-mode span {font:850 clamp(16px,1.55vw,27px) var(--ui)}
+#home #choose-online {background:var(--gold)}
+#home #choose-offline {background:var(--cyan)}
+#home .solo-menu .hero-mode {flex-direction:column}
+#home .hero-mode:is(:hover,:focus-visible) {filter:brightness(1.18);border-color:var(--cyan);box-shadow:inset 0 -4px var(--cyan)}
+#home .versus-menu .hero-mode:focus-visible {box-shadow:inset 0 0 0 4px #fff}
+#home .hero-mode:active {transform:translateY(2px)}
+.panel,dialog,.fight-overlay>div {background:var(--panel);border:1px solid var(--line);box-shadow:none}
+dialog {border-top:4px solid var(--gold);box-shadow:0 18px 52px #0008}
+dialog::backdrop {background:#020914cf}
+#setup,dialog,.setup-footer,.battle-footer,.battlebar,.fight-overlay {font:500 16px/1.4 var(--ui)}
+#setup h2,dialog h2,.fight-overlay h3 {font:800 clamp(21px,2.3vw,36px)/1.12 var(--ui)}
+#setup h3,dialog h3,#setup legend,#setup button,dialog button,#setup select {font-family:var(--ui);font-weight:700}
+#setup .eyebrow {font:800 12px var(--ui);letter-spacing:.12em}
+#setup .setup-grid {gap:clamp(10px,1.4vw,24px);scrollbar-width:thin}
+#setup .section-head {border-bottom:1px solid var(--line);padding-bottom:12px}
+#setup .setup-footer {padding-top:10px}
+#setup .setup-footer .start {min-width:145px;font-size:17px}
+#setup .roster,#setup .tower-plan,#setup .rules,#setup .stages {background:none;box-shadow:none;border:0;padding:0}
+#setup .roster legend,#setup .rules legend,#setup .stages legend {font-size:17px;padding-left:0}
+#setup .roster-systems button {padding:7px 12px;border:0;border-bottom:3px solid transparent;border-radius:0;background:var(--well);color:var(--soft);font-size:14px}
+#setup .roster-systems button[aria-pressed=true] {border-color:var(--gold);color:var(--gold)}
+#setup .face-options {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}
+#setup .face-options label {width:100%;border:1px solid #476172;background:linear-gradient(135deg,#344f5d,#11202d);overflow:hidden}
+#setup .face-options label:has(input:checked) {background:#975219;border-color:var(--gold);outline:2px solid var(--gold);outline-offset:0}
+#setup .fighter-card {background:#08141e;border:0;border-left:4px solid var(--gold);padding:12px}
+#setup .fighter-card h3 {font-size:18px}
+#setup .fighter-card :is(dd,dt),#setup .tower-plan p {font:500 14px/1.42 var(--ui)}
+#setup .fighter-card dt {font-weight:750}
+#setup #roster1 .fighter-card {border-left-color:var(--cyan)}
+#setup #roster1 .face-options label:has(input:checked) {background:#12625f;outline-color:var(--cyan);border-color:var(--cyan)}
+#setup .offline-settings {border:0;margin:0;padding:0;gap:10px;background:none}
+#setup .offline-options {display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#setup .offline-options label {font:700 16px var(--ui);padding:12px;background:#152936;border:1px solid var(--line);min-height:46px;cursor:pointer}
+#setup .offline-options label:has(:checked) {background:#362b16;border-color:var(--gold);color:#ffd27d}
+.offline-players p {align-items:center;border-left:4px solid var(--gold)}
+.offline-players p+p {border-color:var(--cyan)}
+.offline-players p:first-child strong {color:var(--gold)}
+#offline-device-status,#offline-keyboard-map {color:var(--soft);font:500 14px/1.4 var(--ui)}
+#setup .offline-players {gap:10px}
+#setup .offline-players p {padding:10px 14px}
+#setup .offline-players strong {font:800 20px var(--ui)}
+#setup .offline-players p[data-linked=true] span {color:#85f3c1}
+#net-panel {grid-column:1/-1;border:0;padding:0;margin:0;min-width:0}
+#net-panel legend,.online-setup:not(.net-select) :is(.lineup,#match-settings,.setup-footer),
+.online-setup:not(.net-active) .net-room,.net-active .net-gate,.net-active #net-panel>small,
+.net-guest-side #match-settings {display:none}
+.net-guest-side .lineup {grid-column:1/-1}
+#setup.online-setup:not(.net-select) .setup-grid {align-content:safe center}
+.online-setup:not(.net-select) #net-panel {max-width:920px;margin:auto;width:100%}
+.net-gate {display:grid;grid-template-columns:1fr 1fr;background:var(--well);align-items:stretch}
+.net-gate>div {padding:clamp(18px,3.5vw,55px);display:grid;gap:15px;grid-template-rows:auto 1fr auto;border-top:4px solid var(--gold)}
+.net-gate .net-guest {border-top-color:var(--cyan);background:#122734}
+#setup .net-host h3,.net-guest label {font:800 clamp(20px,2vw,32px) var(--ui)}
+.net-host p,#net-panel>small {color:var(--soft);line-height:1.55}
+.net-gate button {min-height:50px;font-size:18px}
+#net-join {background:var(--cyan);color:var(--ink)}
+#net-code {min-width:0;width:100%;background:#071520;border:1px solid #587180;padding:8px 14px;font:bold 21px monospace;letter-spacing:.12em;text-transform:uppercase}
+#net-code::placeholder {color:#aec5ce;font:16px var(--ui);letter-spacing:0;text-transform:none}
+#net-panel>small {display:block;margin-top:12px}
+.net-room {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#net-room-code {font:bold 17px monospace;color:var(--cyan);letter-spacing:.07em}
+#net-leave {margin-left:auto}
+#net-status {color:#ffd07b;margin-top:8px}
+#net-status:empty {display:none}
+.net-active:not(.net-select) .net-room {padding:24px;background:var(--well);border-left:5px solid var(--gold)}
+.net-active:not(.net-select) #net-room-code {font-size:clamp(22px,3vw,40px)}
+.net-select .net-room {float:right}
+.net-select #net-status {margin:0;line-height:44px}
+.duel-picks {clear:both;display:grid;grid-template-columns:1fr auto 1fr;gap:15px;align-items:center;background:#07131d;margin-top:8px}
+.duel-picks>div {display:flex;align-items:center;gap:12px;border-left:4px solid var(--gold)}
+.duel-picks>div:last-child {flex-direction:row-reverse;border:0;border-right:4px solid var(--cyan);text-align:right}
+.duel-picks img {width:76px;aspect-ratio:1}
+.duel-picks b,.duel-picks small {display:block;font-weight:750}
+.duel-picks b {font-size:clamp(14px,1.5vw,23px)}
+.duel-picks small {color:var(--soft)}
+.duel-picks .is-ready small {color:#6ef8ad}
+.duel-picks strong {font:italic 900 26px var(--ui);color:var(--gold)}
+#net-ping {color:var(--cyan);font-weight:750;white-space:nowrap}
 #battle:has(#net-ping:not([hidden])) #arena-name {display:none}
-.setup-grid:has(#net-panel:not([hidden])) [inert] {opacity:.65}
-
-#net-panel.joining ~ .lineup {grid-column:1/-1}
-#net-panel.joining ~ #match-settings {display:none}
-#net-panel input:read-only {color:#ffce60;letter-spacing:3px}
-@media (max-height:500px) and (orientation:landscape) {
-  .hero-copy {width:100%;padding:8px 3%}
-  .hero-actions {display:grid;grid-template-columns:1.32fr 1fr 1fr 1fr 1.36fr 1fr 1fr;gap:4px}
-  .hero-actions .hero-mode,.hero-actions .primary {min-width:0}
-  .hero-actions .primary {padding:4px;font-size:clamp(12px,2vw,17px)}
-  .hero-mode > span:not(.hero-mode-face) {font-size:clamp(10px,1.54vw,14px)}
-  #net-panel {padding:6px;font-size:13px;margin:0}
-  #net-panel small {line-height:1.3;font-family:system-ui,sans-serif;font-size:12px}
+#setup:has(#net-panel:not([hidden])) #mobile-lineup {display:none}
+.hud .fighter-details,.hud .cpu-label {font-family:var(--ui);font-weight:700}
+#battle .arena {border-color:#395060;box-shadow:none}
+.battlebar {font-weight:700;color:var(--cyan)}
+@media(min-width:840px){
+  #setup.net-guest-side .lineup {max-width:920px;width:100%;margin:auto}
+  .net-guest-side .roster {grid-template-columns:1.4fr 1fr;align-content:start}
+  .net-guest-side .fighter-card {grid-column:2;grid-row:1/3}
+}
+@media(max-height:540px) and (orientation:landscape){
+  #home .hero-copy {width:66%;padding:6px 0 6px 3%}
+  #home #game-title {width:min(78%,71dvh);margin:0 0 8px}
+  #home .eyebrow {display:none}
+  #home .hero-mode {min-height:46px;gap:3px}
+  #home .versus-menu .hero-mode {gap:6px}
+  #home .hero-mode .icon {width:19px;height:19px}
+  #home .solo-menu {margin-top:6px;gap:3px}
+  #home .solo-menu .hero-mode span {font-size:11px}
+  #setup {padding:7px 10px;font-size:14px}
+  #setup .section-head {padding:0 0 4px;margin-bottom:4px}
+  #setup .section-head h2 {font-size:19px}
+  #setup .eyebrow {display:none}
+  #setup .setup-footer {padding-top:4px}
+  #setup .setup-footer .start {min-height:40px;font-size:15px}
+  #setup .net-gate>div {padding:8px 12px;gap:4px}
+  #setup .net-gate :is(h3,label) {font-size:17px}
+  #net-code {font-size:16px;padding:5px 8px}
+  #net-panel>small {font-size:12px;margin-top:5px}
+  #setup .net-gate button,#setup .net-room button {min-height:38px;font-size:15px}
+  #setup .offline-options label {font-size:13px;padding:6px;min-height:40px}
+  #setup .offline-players p {padding:6px}
+  .duel-picks img {width:44px}
+  .duel-picks>div {gap:5px}
+  .duel-picks small {font-size:11px}
+  .duel-picks b {font-size:13px}
+  .net-select #net-status {font-size:12px;line-height:38px}
+  #net-room-code {font-size:13px}
+  .duel-picks {margin-top:3px;gap:4px}
+  #setup .roster-systems button {font-size:12px;padding:5px}
+  #setup .face-options {grid-template-columns:repeat(auto-fill,minmax(42px,1fr))}
+}
+@media(max-width:700px){
+  #home .hero-copy {width:76%}
+  #home .versus-menu .hero-mode span {font-size:14px}
+  .net-select #net-status {line-height:1.4;max-width:42%}
+}
+@media(orientation:portrait){
+  #home .hero-copy {width:100%;padding:14px}
+  #home .solo-menu {grid-template-columns:repeat(3,1fr)}
+  .net-gate,#setup .offline-options {grid-template-columns:1fr}
 }
 
-#setup:has(#net-panel:not([hidden])) #mobile-lineup #lineup0::before {content:"Bạn"}
+#setup.offline-setup:not(.devices-ready) :is(.lineup,#match-settings,.setup-footer) {display:none}
+#setup.offline-setup:not(.devices-ready) .setup-grid {align-content:safe center}
+#setup.offline-setup:not(.devices-ready) .offline-settings {width:min(100%,1024px);margin:auto}
+#setup.offline-setup.devices-ready :is(.offline-options,#offline-device-status,.offline-settings legend,.offline-keyboard-map){display:none}
+.offline-players p[data-linked=true] span::after {content:" ✓";color:var(--cyan)}
+.net-select #net-panel {position:sticky;top:-4px;z-index:3;background:var(--panel)}
+.net-select .setup-grid {scroll-padding-top:140px}
+@media(max-height:540px) and (orientation:landscape) {
+  .net-select #net-panel {position:static}
+  .net-select .setup-grid {scroll-padding-top:0}
+  #setup.offline-setup.devices-ready .lineup {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #setup.offline-setup .offline-options label {font-size:clamp(11px,1.7vw,14px)}
+  #setup .face-options {grid-template-columns:repeat(8,minmax(0,1fr))}
+  #setup.net-guest-side .face-options {grid-template-columns:repeat(8,minmax(0,65px))}
+}
+/* Room and device entry share the arena cover, with no network request for extra art. */
+#setup:is(.offline-setup:not(.devices-ready),.online-setup:not(.net-select)) {
+  background:linear-gradient(90deg,#07131af5,#0b1d29c9 62%,#0b1d2988),var(--cover) center/cover;
+}
+#setup.offline-setup:not(.devices-ready) #offline-settings {padding:20px;background:#0b1c26f5;border-top:4px solid var(--cyan)}
+#setup.offline-setup:not(.devices-ready) #offline-settings legend {float:left;width:100%;padding:0 0 8px;font-size:19px}
+#setup.offline-setup:not(.devices-ready) #offline-settings .offline-players p {min-height:65px}
+@media (max-height:540px) {
+  #setup.offline-setup:not(.devices-ready) #offline-settings {padding:6px}
+  #setup.offline-setup:not(.devices-ready) #offline-settings legend {display:none}
+  #setup.offline-setup:not(.devices-ready) #offline-settings .offline-players p {min-height:38px}
+}
+#setup .roster {align-content:start}
+#setup .offline-players p {font-size:clamp(13px,1.2vw,16px)}
+#setup .offline-options input {width:18px;height:18px;flex-shrink:0}
+#setup.offline-setup.devices-ready .offline-settings {margin:0}
+#setup.offline-setup.devices-ready .roster legend {color:var(--cyan)}
+#setup.offline-setup.devices-ready #roster0 legend {color:var(--gold)}
+#setup .roster-systems button:hover {background:#243b4a}
+#setup .face-options label:hover {outline:2px solid var(--cyan);outline-offset:0}
+#setup .face-options label:has(input:focus-visible) {outline:3px solid white;outline-offset:0}
+@media(prefers-reduced-motion:no-preference) {
+  #home .hero-actions {animation:enter-menu .28s ease-out}
+  @keyframes enter-menu {from{transform:translateY(8px);opacity:.75}to{transform:none;opacity:1}}
+}

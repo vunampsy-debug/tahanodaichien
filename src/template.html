@@ -80,34 +80,38 @@
 <p class="fullscreen-notice" id="fullscreen-notice" role="status"></p>
 <section id="home" class="screen hero" aria-labelledby="game-title">
   <div class="hero-copy">
-    <p class="eyebrow">Đối kháng 1 vs 1</p>
+    <p class="eyebrow">Đấu trường 1v1</p>
     <h1 id="game-title"><img src="/* BRAND BANNER */" width="1200" height="462" alt="TAHANO ĐẠI CHIẾN"></h1>
     <div class="hero-actions">
-      <div class="hero-mode"><button id="choose" class="icon-button primary" type="button" aria-label="Bắt đầu đấu với máy"><svg class="icon" aria-hidden="true"><use href="#icon-battle"/></svg><span>Bắt đầu</span></button><span aria-hidden="true">Đấu với máy</span></div>
-      <button id="choose-online" class="hero-mode hero-mode-button" type="button">
+      <div class="versus-menu">
+        <button id="choose-online" class="hero-mode hero-mode-button" type="button">
         <span class="icon-button hero-mode-face" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg></span>
-        <span>Online 1v1</span>
+        <span>Đấu Online</span>
       </button>
-      <button id="choose-tower" class="hero-mode hero-mode-button" type="button">
+        <button id="choose-offline" class="hero-mode hero-mode-button" type="button">
+        <span class="icon-button hero-mode-face" aria-hidden="true"><svg class="icon"><use href="#icon-battle"/></svg></span>
+        <span>1v1 cùng máy</span>
+      </button>
+      </div>
+      <div class="solo-menu">
+        <button id="choose" class="hero-mode hero-mode-button" type="button" aria-label="Bắt đầu đấu với máy"><svg class="icon" aria-hidden="true"><use href="#icon-battle"/></svg><span>Đấu máy</span></button>
+        <button id="choose-tower" class="hero-mode hero-mode-button" type="button">
         <span class="icon-button hero-mode-face" aria-hidden="true"><svg class="icon"><use href="#icon-tower"/></svg></span>
         <span>Leo Tháp</span>
       </button>
-      <button id="choose-frenzy" class="hero-mode hero-mode-button" type="button">
+        <button id="choose-frenzy" class="hero-mode hero-mode-button" type="button">
         <span class="icon-button hero-mode-face" aria-hidden="true"><svg class="icon"><use href="#icon-power"/></svg></span>
         <span>Cuồng Nộ</span>
       </button>
-      <button id="choose-offline" class="hero-mode hero-mode-button" type="button">
-        <span class="icon-button hero-mode-face" aria-hidden="true"><svg class="icon"><use href="#icon-battle"/></svg></span>
-        <span>Đối Kháng Offline</span>
-      </button>
-      <button id="choose-practice" class="hero-mode hero-mode-button" type="button">
+        <button id="choose-practice" class="hero-mode hero-mode-button" type="button">
         <span class="icon-button hero-mode-face" aria-hidden="true"><svg class="icon"><use href="#icon-target"/></svg></span>
         <span>Phòng tập</span>
       </button>
-      <button id="home-guide" class="hero-mode hero-mode-button" type="button" aria-haspopup="dialog" aria-controls="guide">
+        <button id="home-guide" class="hero-mode hero-mode-button" type="button" aria-haspopup="dialog" aria-controls="guide">
         <span class="icon-button hero-mode-face" aria-hidden="true"><svg class="icon"><use href="#icon-guide"/></svg></span>
         <span>Hướng dẫn</span>
       </button>
+      </div>
     </div>
   </div>
   <p class="hero-credit">Lương Vũ Nam</p>
@@ -116,24 +120,43 @@
   <div class="section-head"><div><p class="eyebrow" id="setup-mode">Đấu với máy</p><h2 id="setup-title">Chuẩn bị trận đấu</h2></div><button id="setup-back" class="icon-button" type="button" aria-label="Quay lại" title="Quay lại"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg></button></div>
   <div class="setup-grid" role="region" aria-label="Nhân vật, sân đấu và luật trận" tabindex="0">
     <fieldset id="net-panel" hidden>
-      <legend>Đối kháng Online · WebRTC</legend>
-      <div><label>Mã phòng <input id="net-code" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Để trống để tạo"></label>
-      <button id="net-copy" type="button" hidden>Sao chép mã</button>
-      <button id="net-leave" type="button" hidden>Hủy phòng</button>
-      <span id="net-status" role="status"></span></div>
-      <small>Chọn võ sĩ trước khi tạo hoặc vào phòng. Chủ phòng chọn sân và luật. Trận bắt đầu khi cả hai tải xong. Chỉ chia sẻ mã với người bạn tin cậy. PeerJS ghép phòng, hai máy kết nối trực tiếp và có thể thấy IP của nhau.</small>
+      <legend>Phòng trực tuyến</legend>
+      <div class="net-gate">
+        <div class="net-host">
+          <h3>Tạo phòng riêng</h3>
+          <p>Gửi mã cho bạn chơi. Bạn chọn sân và luật đấu.</p>
+          <button type="button" class="primary" id="net-host">Tạo phòng</button>
+        </div>
+        <div class="net-guest">
+          <label for="net-code">Nhập mã phòng</label>
+          <input id="net-code" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="8 ký tự">
+          <button id="net-join" type="button">Vào phòng</button>
+        </div>
+      </div>
+      <div class="net-room">
+        <span id="net-room-code"></span>
+        <button id="net-copy" type="button" hidden>Sao chép mã</button>
+        <button id="net-leave" type="button" hidden>Rời phòng</button>
+      </div>
+      <p id="net-status" role="status"></p>
+      <small>Chỉ gửi mã cho người bạn tin cậy. Hai máy có thể thấy IP của nhau khi kết nối trực tiếp.</small>
+      <div class="duel-picks" hidden>
+        <div><img alt=""><span><b></b><small></small></span></div>
+        <strong>VS</strong>
+        <div><img alt=""><span><b></b><small></small></span></div>
+      </div>
     </fieldset>
     <fieldset class="offline-settings" id="offline-settings" hidden aria-describedby="offline-device-status">
       <legend>Thiết bị điều khiển</legend>
       <div class="offline-options">
-        <label><input type="radio" name="offline-controls" value="mixed" checked>1 bàn phím + 1 tay cầm</label>
+        <label><input type="radio" name="offline-controls" value="mixed" checked>Bàn phím + tay cầm</label>
         <label><input type="radio" name="offline-controls" value="controllers">2 tay cầm</label>
         <label><input type="radio" name="offline-controls" value="keyboards">2 bàn phím</label>
       </div>
       <p id="offline-device-status" aria-live="polite"></p>
       <div class="offline-players">
-        <p><strong>Người 1</strong><span id="offline-player0" aria-live="polite">Chờ xác nhận</span></p>
-        <p><strong>Người 2</strong><span id="offline-player1" aria-live="polite">Chờ xác nhận</span></p>
+        <p><strong>P1</strong><span id="offline-player0" aria-live="polite">Chờ xác nhận</span></p>
+        <p><strong>P2</strong><span id="offline-player1" aria-live="polite">Chờ xác nhận</span></p>
         <button id="offline-reset-players" type="button" disabled>Ghép lại thiết bị</button>
       </div>
       <div class="offline-keyboard-map" id="offline-keyboard-map" hidden>

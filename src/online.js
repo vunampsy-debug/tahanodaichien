@@ -4,44 +4,92 @@ const netCode=document.getElementById("net-code");
 const netStatus=document.getElementById("net-status");
 const netPing=document.getElementById("net-ping");
 const netVersion=document.querySelector('meta[name="build"]').content;
-const netLimit=9;
+const netLimit=15;
+const panel=document.getElementById("net-panel");
 function onlineSetup(message=""){
+  const lobby=net?.phase==="lobby", selecting=lobby || net?.phase==="loading";
+  const setup=byId("setup");
+  setup.classList.toggle("net-active",!!net);
+  setup.classList.toggle("net-select",!!selecting);
+  setup.classList.toggle("net-guest-side",!!net?.side);
   byId("setup-mode").textContent="Online 1v1";
-  byId("setup-title").textContent="Chọn võ sĩ của bạn";
-  byId("roster1").hidden=byId("lineup1").hidden=true;
+  byId("setup-title").textContent=selecting?"Chọn võ sĩ":net?"Chờ đối thủ":"Đấu Online";
+  byId("roster1").hidden=byId("lineup1").hidden=byId("lineup0").hidden=true;
   byId("difficulty").parentElement.hidden=true;
-  netCode.readOnly=!!net;
   byId("net-leave").hidden=!net;
-  byId("net-copy").hidden=!net || !!net.side;
+  byId("net-copy").hidden=net?.phase!=="waiting";
+  byId("net-room-code").textContent=net?"Mã phòng  "+net.room:"";
   netStatus.textContent=message;
-  if(message)document.querySelector(".setup-grid").scrollTop=0;
-  const joining=netCode.value.trim()!=="";
-  byId("net-panel").classList.toggle("joining",net ? !!net.side : joining);
-  for(const id of ["stage-options","match-rules"]) byId(id).hidden=net ? !!net.side : joining;
-  for(const el of document.querySelectorAll(".setup-grid > :not(#net-panel)")) el.inert=!!net;
-  const label=net?"Đang chờ…":joining?"Vào phòng":"Tạo phòng";
+  panel.querySelector(".duel-picks").hidden=!selecting;
+  for(const id of ["stage-options","match-rules"])byId(id).hidden=!selecting||!!net?.side;
+  for(const el of document.querySelectorAll(".setup-grid > :not(#net-panel)"))el.inert=!!net?.locked;
+  const label=net?.locked?"Đã sẵn sàng":"Sẵn sàng";
+  byId("start").hidden=!selecting;
+  byId("start").disabled=!lobby||!!net?.locked||!artwork;
   byId("start").querySelector("span").textContent=label;
   labelButton(byId("start"),label);
-  byId("start").disabled=!!net || !artwork;
+  if(!selecting) document.querySelector(".setup-grid").scrollTop=0;
+  if(!net)netCode.value="";
+  byId("player-label").textContent=net?.side?"Võ sĩ của bạn · P2":"Võ sĩ của bạn · P1";
 }
-netCode.onkeydown=event=>{
-  if(event.key==="Enter" && !net && netCode.value.trim()){
-    event.preventDefault();
-    netCode.blur();
-    start();
+function updatePicks(s){
+  const picks=panel.querySelectorAll(".duel-picks > div");
+  for(const [i,id] of [s.id,s.other].entries()){
+    const side=i?1-s.side:s.side,el=picks[side];
+    const img=el.querySelector("img");
+    img.hidden=!id;
+    if(id && img.getAttribute("src")!==ASSETS.fighters[id].face)img.src=ASSETS.fighters[id].face;
+    el.querySelector("b").textContent=id?ROSTER[id].name:"Đang kết nối";
+    const ready=i?s.otherLocked:s.locked;
+    el.classList.toggle("is-ready",!!ready);
+    el.querySelector("small").textContent="P"+(side+1)+(i?"":" · Bạn")+(ready?" · Sẵn sàng":" · Đang chọn");
   }
+}
+function sendPick(s){
+  if(s.locked)return;
+  s.id=selectedFighter(0);
+  s.channel.send({pick:s.id});
+  updatePicks(s);
+}
+function lockPick(){
+  const s=net;
+  if(!s||s.phase!=="lobby"||s.locked)return;
+  s.locked=true;
+  s.channel.send({lock:s.id});
+  onlineSetup("Chờ đối thủ sẵn sàng");
+  updatePicks(s);
+  startIfReady(s);
+}
+function startIfReady(s){
+  if(!s.locked||!s.otherLocked)return;
+  s.cast=(s.side?[s.other,s.id]:[s.id,s.other]).map(id=>ASSETS.fighters[id]);
+  s.phase="rules";
+  if(!s.side){
+    const rules={stage:document.querySelector('input[name=stage]:checked').value,
+      seconds:+byId("seconds").value,bars:+byId("bars").value,bestOf:+byId("best").value,
+      seed:crypto.getRandomValues(new Uint32Array(1))[0]};
+    s.channel.send(rules);
+    loadOnline(s,rules);
+  }
+}
+document.getElementById("net-host").onclick=()=>openOnline("");
+document.getElementById("net-join").onclick=()=>openOnline(netCode.value.trim().toUpperCase()||"?");
+netCode.onkeydown=event=>{
+  if(event.key==="Enter"){event.preventDefault();netCode.blur();byId("net-join").click();}
 };
-netCode.oninput=()=>onlineSetup();
 document.getElementById("net-copy").onclick=async()=>{
-  try{await navigator.clipboard.writeText(netCode.value);netStatus.textContent="Đã sao chép mã · Chờ đối thủ";}
-  catch{netCode.select();}
+  if(!net)return;
+  try{await navigator.clipboard.writeText(net.room);netStatus.textContent="Đã sao chép mã · Chờ đối thủ";}
+  catch{netStatus.textContent="Gửi mã phía trên cho đối thủ.";}
 };
 document.getElementById("net-leave").onclick=()=>leaveOnline();
 function leaveOnline(reason=""){
   const s=net;
   if(!s)return;
   net=null;
+  if(s.channel?.open && !reason)s.channel.send({leave:true});
   clearInterval(s.timer);
+  s.socket?.close();
   s.peer?.destroy();
   byId("net-return").hidden=true;
   netCode.value="";
@@ -62,95 +110,175 @@ function loadPeer(){
   });
   return peerLibrary;
 }
-async function openOnline(){
+// A waiting host reserves the same code on the relay. Guests use it only
+// when ICE cannot connect. Ignore callbacks from the losing transport.
+function openRelay(s){
+  if(net!==s||s.socket||s.channel?.open)return;
+  if(s.side){
+    s.usingRelay=true;
+    s.peer?.destroy();
+    netStatus.textContent="Đang thử kết nối qua máy chủ…";
+  }
+  const url=new URL("/api/relay",location.href);
+  url.protocol=location.protocol==="https:"?"wss:":"ws:";
+  const ws=s.socket=new WebSocket(url);
+  ws.onopen=()=>ws.send(String(s.side)+(s.resuming?s.rejoin:s.room));
+  ws.onmessage=({data})=>{
+    if(net!==s||s.socket!==ws)return;
+    if(data==="waiting"){
+      if(s.phase==="connecting"&&!s.channel){
+        s.phase="waiting";
+        onlineSetup("Gửi mã phòng cho đối thủ");
+      }
+      return;
+    }
+    if(data==="paired"&&!s.channel?.open){
+      s.usingRelay=true;
+      s.peer?.destroy();
+      const transport={get open(){return ws.readyState===1;},send:m=>{if(ws.readyState===1)ws.send(JSON.stringify(m));}};
+      if(s.resuming){
+        s.channel=transport;
+        transport.send({resume:s.received});
+      }else acceptChannel(s,transport);
+      return;
+    }
+    if(s.usingRelay){
+      try{receiveOnline(s,JSON.parse(data));}catch{s.fail("Dữ liệu phòng không hợp lệ.");}
+    }
+  };
+  ws.onclose=()=>{
+    if(net!==s||s.socket!==ws)return;
+    s.socket=null;
+    if(s.usingRelay && s.phase==="playing" && game?.phase!=="matchEnd"){
+      s.resuming=true;
+      netPing.textContent="Đang nối lại…";
+      if(s.retries++<8)setTimeout(()=>openRelay(s),s.side?700:150);
+      else lostChannel(s);
+      return;
+    }
+    if(s.usingRelay && s.phase!=="connecting")return lostChannel(s);
+    if(s.side && s.retries++<3)setTimeout(()=>openRelay(s),650);
+    else if(s.side||s.directFailed)s.fail("Không tìm thấy phòng. Kiểm tra mã hoặc tạo phòng mới.");
+    else if(s.phase==="waiting" && s.retries++<3)setTimeout(()=>openRelay(s),1200);
+  };
+}
+function acceptChannel(s,channel){
+  s.channel=channel;
+  s.phase="hello";
+  s.last=performance.now();
+  channel.send({version:netVersion,id:s.id});
+}
+function lostChannel(s){
+  if(net!==s)return;
+  if(game?.phase==="matchEnd"){clearInterval(s.timer);netPing.textContent="Đối thủ đã rời phòng";}
+  else s.fail("Đối thủ đã rời phòng hoặc mất kết nối.");
+}
+async function openOnline(code){
   if(net||!artwork)return;
-  if(!window.RTCPeerConnection)return onlineSetup("Thiết bị chưa hỗ trợ WebRTC. Hãy cập nhật trình duyệt hoặc WebView.");
-  const code=netCode.value.trim().toUpperCase();
-  if(code&&!/^[A-Z0-9]{8}$/.test(code))return onlineSetup("Mã phòng gồm 8 chữ hoặc số.");
+  if(code&&!/^[A-Z2-9]{8}$/.test(code)){
+    netStatus.textContent="Mã phòng có 8 ký tự. Kiểm tra lại mã.";
+    netCode.focus();
+    return;
+  }
   const side=code?1:0;
   const room=code||Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[v%32]).join("");
-  const s=net={side,id:selectedFighter(0),phase:"connecting",last:performance.now()};
-  const fail=reason=>{if(net===s)leaveOnline(reason);};
-  s.fail=fail;
-  netCode.value=room;
+  const s=net={side,room,retries:0,id:selectedFighter(0),phase:"connecting",last:performance.now()};
+  const fail=s.fail=reason=>{if(net===s)leaveOnline(reason);};
   onlineSetup("Đang kết nối…");
-  byId("net-copy").hidden=true;
+  const fallback=()=>{
+    if(net!==s||s.usingRelay||s.channel?.open)return;
+    s.directFailed=true;
+    openRelay(s);
+  };
+  if(!side)openRelay(s);
   s.timer=setInterval(()=>{
     const now=performance.now();
+    if(side && s.phase==="connecting" && now-s.last>4500)fallback();
     if(s.phase==="playing" && game?.phase!=="matchEnd" && now-s.lastInput>12000)
       return fail("Không nhận được thao tác trong 12 giây. Hãy tạo lại phòng.");
-    if(now-s.last>({waiting:300000,loading:90000,playing:12000}[s.phase]??25000))return fail("Kết nối quá hạn. Hãy tạo phòng mới hoặc đổi mạng.");
-    if(s.channel?.open && s.phase==="playing")s.channel.send({ping:now});
+    if(now-s.last>({waiting:300000,lobby:300000,loading:90000,playing:12000}[s.phase]??25000))return fail("Kết nối quá hạn. Hãy tạo phòng mới hoặc đổi mạng.");
+    if(s.channel?.open && ["lobby","playing"].includes(s.phase))s.channel.send({ping:now});
   },1000);
+  if(!window.RTCPeerConnection)return fallback();
   try{
     await loadPeer();
-    if(net!==s)return;
+    if(net!==s||s.usingRelay)return;
     const target="tahano-"+room;
-    // Generate the guest ID locally too. The Android wrapper blocks third-party HTTP requests.
     const guestId="guest-"+Array.from(crypto.getRandomValues(new Uint32Array(4)),v=>v.toString(36)).join("-");
     const peer=s.peer=new Peer(side?guestId:target,{secure:true,config:{
-      iceServers:[{urls:"stun:stun.l.google.com:19302"}]
+      iceServers:[{urls:["stun:stun.l.google.com:19302","stun:stun.cloudflare.com:3478"]}]
     }});
-    peer.on("disconnected",()=>{if(!s.channel?.open)fail("Mất kết nối ghép phòng. Vui lòng thử lại.");});
-    peer.on("error",e=>{
-      if(s.channel?.open && ["network","server-error","disconnected","socket-error"].includes(e.type))return;
-      fail(e.type==="peer-unavailable"?"Không tìm thấy phòng. Kiểm tra mã và thử lại.":"Không thể kết nối trực tiếp. Thử lại hoặc đổi mạng.");
-    });
+    peer.on("disconnected",fallback);
+    peer.on("error",fallback);
     peer.on("open",()=>{
-      if(net!==s||s.channel)return;
+      if(net!==s||s.channel||s.usingRelay)return;
       if(side)bind(peer.connect(target,{serialization:"json",reliable:true}));
-      else {s.phase="waiting";onlineSetup("Phòng đã mở · Gửi mã cho đối thủ");}
+      else {s.phase="waiting";onlineSetup("Gửi mã phòng cho đối thủ");}
     });
     peer.on("connection",c=>{
-      if(side||net!==s||s.channel||c.serialization!=="json")return c.close();
+      if(side||net!==s||s.pending||s.channel||c.serialization!=="json"||s.usingRelay)return c.close();
       bind(c);
     });
     function bind(c){
-      s.channel=c;
-      s.phase="connecting";
-      s.last=performance.now();
+      s.pending=c;
       c.on("open",()=>{
-        if(net!==s)return;
-        s.phase="hello";
-        c.send({version:netVersion,id:s.id});
+        if(net!==s||s.usingRelay||s.channel)return c.close();
+        const socket=s.socket;
+        s.socket=null;
+        socket?.close();
+        acceptChannel(s,c);
       });
       c.on("data",msg=>{
-        if(net!==s)return;
+        if(net!==s||s.channel!==c)return;
         try{receiveOnline(s,msg);}
         catch{fail("Dữ liệu trận không hợp lệ. Hãy tạo lại phòng.");}
       });
-      c.on("error",()=>fail("Đường truyền bị gián đoạn."));
-      c.on("close",()=>{
-        if(net!==s)return;
-        if(game?.phase==="matchEnd"){clearInterval(s.timer);netPing.textContent="Đối thủ đã rời phòng";}
-        else fail("Đối thủ đã rời phòng hoặc mất kết nối.");
-      });
+      const disconnected=()=>{
+        if(net!==s||s.usingRelay)return;
+        if(s.channel===c)lostChannel(s);
+        else {s.pending=null;fallback();}
+      };
+      c.on("error",disconnected);
+      c.on("close",disconnected);
     }
-  }catch{fail("Không tải được WebRTC. Kiểm tra kết nối và thử lại.");}
+  }catch{fallback();}
 }
 function receiveOnline(s,m){
   const c=s.channel;
   if(!m||typeof m!=="object")throw Error();
+  if(m.leave===true)return lostChannel(s);
+  if(s.resuming && Number.isInteger(m.resume)){
+    if(m.resume<Math.max(0,s.tick-netLimit*2)||m.resume>s.tick)throw Error();
+    for(let n=m.resume;n<s.tick;n++)c.send({n,p:s.sent.get(n)});
+    s.resuming=false;
+    s.retries=0;
+    s.lastInput=performance.now();
+    return;
+  }
   if(Number.isFinite(m.ping)){c.send({pong:m.ping});return;}
   if(Number.isFinite(m.pong)){
     s.last=performance.now();
     const rtt=Math.max(0,s.last-m.pong);
     s.rtt=s.rtt==null?rtt:s.rtt*.75+rtt*.25;
-    netPing.textContent="P"+(s.side+1)+" · "+(game?.phase!=="matchEnd"&&s.last-s.lastInput>800?"Chờ đối thủ":Math.round(s.rtt)+" ms");
+    netPing.textContent=(s.usingRelay?"Máy chủ · ":"")+"P"+(s.side+1)+" · "+(game?.phase!=="matchEnd"&&s.last-s.lastInput>800?"Chờ đối thủ":Math.round(s.rtt)+" ms");
     return;
   }
   if(s.phase==="hello"){
     if(m.version!==netVersion)return s.fail("Hai máy khác phiên bản. Hãy tải lại game.");
     if(typeof m.id!=="string"||!Object.hasOwn(ASSETS.fighters,m.id))throw Error();
-    s.cast=(s.side?[m.id,s.id]:[s.id,m.id]).map(id=>ASSETS.fighters[id]);
-    s.phase="rules";
-    if(!s.side){
-      const rules={stage:document.querySelector('input[name=stage]:checked').value,
-        seconds:+byId("seconds").value,bars:+byId("bars").value,bestOf:+byId("best").value,
-        seed:crypto.getRandomValues(new Uint32Array(1))[0]};
-      c.send(rules);
-      loadOnline(s,rules);
-    }
+    s.other=m.id;
+    s.phase="lobby";
+    s.last=performance.now();
+    onlineSetup(s.side?"Chủ phòng chọn sân và luật":"Bạn chọn sân và luật");
+    document.querySelector(".setup-grid").scrollTop=0;
+    updatePicks(s);
+  }else if(s.phase==="lobby"){
+    const id=m.pick??m.lock;
+    if(s.otherLocked||typeof id!=="string"||!Object.hasOwn(ASSETS.fighters,id))throw Error();
+    s.other=id;
+    s.otherLocked=!!m.lock;
+    updatePicks(s);
+    startIfReady(s);
   }else if(s.phase==="rules"&&s.side)loadOnline(s,m);
   else if(s.phase==="loading"&&m.ready===true){s.remoteReady=true;beginOnline(s);}
   else if(s.phase==="playing"){
@@ -166,6 +294,8 @@ function loadOnline(s,{stage,seconds,bars,bestOf,seed}){
     ![1,3,5].includes(bestOf)||seed!==(seed>>>0))throw Error();
   s.settings={seconds,bars,bestOf};
   s.seed=seed;
+  // New room namespace for a replacement socket after the function lifetime.
+  s.rejoin=Array.from({length:8},(_,i)=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[(seed>>>(4*i))&15]).join("");
   s.random=()=>((s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0)/4294967296);
   s.phase="loading";
   s.last=performance.now();
@@ -187,7 +317,7 @@ function loadOnline(s,{stage,seconds,bars,bestOf,seed}){
 }
 function beginOnline(s){
   if(!s.ready||!s.remoteReady)return;
-  Object.assign(s,{phase:"playing",lastInput:performance.now(),tick:0,received:0,confirmed:0,remote:new Map(),history:new Map(),held:[],last:performance.now()});
+  Object.assign(s,{phase:"playing",sent:new Map(),queue:[],lastInput:performance.now(),tick:0,received:0,confirmed:0,remote:new Map(),history:new Map(),held:[],last:performance.now()});
   startDuel(s.cast,s.settings,s.stage);
   netPing.hidden=false;
   netPing.textContent="Online · P"+(s.side+1);
@@ -230,12 +360,20 @@ function simulateOnline(s,n,local,held){
   game.step(1000/60,pads);
   return remote[0];
 }
+// Store independent edges during a stalled tick, including repeated quick taps.
+// Do not build up seconds of stale movement while waiting for the peer.
+function bufferOnline(s){
+  if(game.phase!=="fight" || !s.queue || (!pad.tap.size&&!pad.dash&&!pad.chainInputs.length))return;
+  if(s.queue.length>=12)s.queue.shift();
+  s.queue.push(packControls(pad));
+  clearInputEdges(pad);
+}
 function onlineStep(s){
   // Ordered data channel: only speculative frames need checkpoints.
   const end=Math.min(s.received,s.tick);
   for(let n=s.confirmed;n<end;n++){
     const old=s.history.get(n),actual=s.remote.get(n);
-    if(old&&JSON.stringify(old.remote)!==JSON.stringify(actual)){
+    if(old&&(actual[1].length||actual[2]||actual[3].length||old.remote[0].length!==actual[0].length||actual[0].some((k,i)=>old.remote[0][i]!==k))){
       game=old.before;
       s.seed=old.seed;
       let held=actual[0];
@@ -251,8 +389,16 @@ function onlineStep(s){
     s.history.delete(s.confirmed);
     s.remote.delete(s.confirmed);
   }
-  if(game.phase==="matchEnd"||s.tick-s.received>=netLimit||!s.channel.open)return false;
-  const local=packControls(pad);
+  if(game.phase==="matchEnd"||s.tick-s.received>=netLimit||!s.channel.open||s.resuming)return false;
+  if(game.phase!=="fight"&&s.queue)s.queue.length=0;
+  if(s.queue?.length)bufferOnline(s);
+  const local=s.queue?.shift()??packControls(pad);
+  // Very short touches can start and end between two display callbacks.
+  for(const key of local[1])if(["left","right","block","crouch","high"].includes(key)&&!local[0].includes(key))local[0].push(key);
+  if(s.usingRelay){
+    s.sent.set(s.tick,local);
+    s.sent.delete(s.tick-netLimit*2);
+  }
   s.channel.send({n:s.tick,p:local});
   simulateOnline(s,s.tick,local,s.held);
   s.tick++;

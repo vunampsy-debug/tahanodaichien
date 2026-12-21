@@ -207,6 +207,7 @@ function showFighterSystem(side) {
   }
   for (const choices of byId("faces"+side).children) choices.hidden = choices.dataset.system !== active;
   showFighter(side);
+  if(side===0 && net?.phase==="lobby") sendPick(net);
   if (screen==="setup") warmSelection();
 }
 function rageBoostText({movement,attack,leech}) {
@@ -419,7 +420,7 @@ function show(name) {
   }
   syncMusic();
   if (from !== name) {
-    const focus = name === "setup" ? document.querySelector(mode==="offline" ? 'input[name="offline-controls"]:checked' : 'input[name="fighter0"]:checked') :
+    const focus = name==="setup" && mode==="online" ? byId("net-host") : name === "setup" ? document.querySelector(mode==="offline" ? 'input[name="offline-controls"]:checked' : 'input[name="fighter0"]:checked') :
       byId(name === "home" ? "choose" : "arena");
     focus.focus({preventScroll:name === "battle" || mode==="online"});
     if(name==="setup" && mode==="online") document.querySelector(".setup-grid").scrollTop=0;
@@ -428,6 +429,7 @@ function show(name) {
 function clearPad() {
   suppressGamepadInput();
   const captured = [...touchPointers.keys()];
+  if(net?.queue)net.queue.length=0;
   touchPointers.clear();
   for (const {pad,heldInputs,directions} of playerInputs) {
     heldInputs.clear();
@@ -453,6 +455,7 @@ function clearInputEdges(pad) {
 }
 function press(action,{pad,directions}) {
   if (pad.held.has(action)) return;
+  if(net?.queue && pad.tap.has(action)) bufferOnline(net);
   pad.held.add(action);
   pad.tap.add(action);
   if (action === "punch" || action === "kick") pad.chainInputs.push({action,held:new Set(pad.held)});
@@ -658,17 +661,21 @@ function offlineDeviceName(device) {
 function updateOfflineSetup() {
   const startButton=byId("start");
   if (mode!=="offline") {
-    startButton.disabled=!artwork || !!net;
+    startButton.disabled=!artwork || (!!net && (net.phase!=="lobby" || net.locked));
     return;
   }
   const layout=selectedOfflineLayout();
   const {hint}=offlineLayouts[layout];
   const ready=offlinePlayers.every(offlineDeviceReady);
+  byId("setup").classList.toggle("devices-ready",ready);
+  if(screen==="setup")document.querySelector(".setup-grid").scrollTop=0;
+  byId("setup-title").textContent=ready?"Chọn võ sĩ và sân đấu":"Ghép thiết bị";
   const status=byId("offline-device-status");
   const message=ready ? "Hai người đã nhận chỗ. Có thể bắt đầu trận." : hint+" Thiết bị xác nhận trước nhận Người 1.";
   if (status.textContent!==message) status.textContent=message;
   offlinePlayers.forEach((device,side)=>{
     const label=byId("offline-player"+side);
+    label.parentElement.dataset.linked=String(offlineDeviceReady(device));
     const text=offlineDeviceName(device);
     if (label.textContent!==text) label.textContent=text;
   });
@@ -701,7 +708,7 @@ function updateOfflineShortcuts() {
   if (byId("offline-shortcuts").textContent!==text) byId("offline-shortcuts").textContent=text;
 }
 function start(practiceMode) {
-  if (mode==="online" && artwork) return openOnline();
+  if (mode==="online") return lockPick();
   if (!artwork) return;
   if (TOWER_CAMPAIGNS[mode]) {
     startTower(towerOpening(TOWER_CAMPAIGNS[mode],selectedFighter(0)));
@@ -748,6 +755,7 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,pr
   const checkpoint=towerSession?.checkpoint;
   const practiceMatch=Boolean(settings.training);
   game = new Duel(cast, settings, net ? net.random : Math.random);
+  if(net)warmCombatFrames(game);
   if (checkpoint) {
     const [fighter,opponent]=game.fighters;
     Object.assign(fighter,{hp:checkpoint.hp,rage:checkpoint.rage,enraged:checkpoint.enraged});
@@ -824,12 +832,15 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,pr
 
 function chooseMode(selectedMode) {
   mode=selectedMode;
+  byId("setup").classList.toggle("online-setup",mode==="online");
+  byId("start").hidden=false;
+  byId("lineup0").hidden=false;
   byId("net-panel").hidden=mode!=="online";
   const training=mode==="practice", tower=TOWER_CAMPAIGNS[mode];
   const offline=mode==="offline";
   byId("setup").classList.toggle("offline-setup",offline);
-  byId("setup-mode").textContent=tower?.name ?? (offline ? "Đối Kháng Offline" : training ? "Phòng tập" : "Đấu với máy");
-  byId("setup-title").textContent=tower ? "Chọn võ sĩ leo tháp" : training ? "Chuẩn bị luyện tập" : "Chuẩn bị trận đấu";
+  byId("setup-mode").textContent=tower?.name ?? (offline ? "1v1 cùng máy" : training ? "Phòng tập" : "Đấu với máy");
+  byId("setup-title").textContent=tower ? "Chọn võ sĩ leo tháp" : training ? "Chuẩn bị luyện tập" : offline ? "Ghép thiết bị và chọn võ sĩ" : "Chuẩn bị trận đấu";
   byId("player-label").textContent=offline ? "Người 1" : "Người chơi";
   byId("opponent-label").textContent=offline ? "Người 2" : training ? "Đối luyện" : "Đối thủ máy";
   offlineSettings.hidden=!offline;
@@ -860,7 +871,10 @@ function resetOfflinePlayers() {
   offlinePlayers=[null,null];
   updateOfflineSetup();
 }
-offlineSettings.addEventListener("change",resetOfflinePlayers);
+offlineSettings.addEventListener("change",event=>{
+  event.target.focus({preventScroll:true});
+  resetOfflinePlayers();
+});
 byId("offline-reset-players").onclick=resetOfflinePlayers;
 byId("setup-back").onclick = () => show("home");
 byId("net-return").onclick = byId("back-setup").onclick = () => show("setup");
@@ -1425,7 +1439,7 @@ function lightFighter(image,sx,sy,w,h) {
 // Limit cached RGBA surfaces to 12 MiB, including assists and tower opponents.
 const litFrames=new Map();
 let litBytes=0;
-function drawBody(body,frame,dx,dy,alpha){
+function litSprite(body,frame){
   const cell=body.cells[frame];
   let sprite=litFrames.get(cell);
   if(!sprite){
@@ -1438,6 +1452,24 @@ function drawBody(body,frame,dx,dy,alpha){
       litFrames.delete(oldest);
     }
   }
+  return sprite;
+}
+// Spread lighting work over idle time instead of blocking the first attack.
+function warmCombatFrames(session){
+  if(!window.requestIdleCallback)return;
+  const jobs=[];
+  for(const pose of ["punch","kick","walk","block-high","hurt-light","jump","run"])
+    for(const f of session.art)for(const frame of new Set(f.clips[pose].frames))jobs.push([f.body,frame]);
+  let index=0;
+  function next(deadline){
+    if(game!==session||index>=jobs.length)return;
+    if(deadline.timeRemaining()>5)litSprite(...jobs[index++]);
+    if(index<jobs.length)requestIdleCallback(next);
+  }
+  requestIdleCallback(next);
+}
+function drawBody(body,frame,dx,dy,alpha){
+  const cell=body.cells[frame],sprite=litSprite(body,frame);
   ctx.globalAlpha=alpha;
   ctx.drawImage(sprite,dx+cell[4]-ASSETS.anchor[0],dy+cell[5]-ASSETS.anchor[1]);
   ctx.globalAlpha=1;
@@ -1682,19 +1714,19 @@ function updateHUD() {
   byId("pause").disabled=over || waiting || !!net;
 }
 function frame(now) {
-  const dt=Math.min(Math.max(0,now-last),67);
+  const dt=Math.min(Math.max(0,now-last),net ? 100 : 67);
   last=now;
   if (download.open || needsLandscape()) { requestAnimationFrame(frame); return; }
   pollGamepad();
   if(game) {
     if(!paused&&!guide.open&&!practiceDialog.open) {
       // Catch up gently when several real inputs are already queued.
-      dtCarry+=dt*(net && net.received-net.tick>2 ? 1.06 : 1); shout=Math.max(0,shout-dt);
+      dtCarry+=dt*(net && net.received-net.tick>1 ? 1.10 : 1); shout=Math.max(0,shout-dt);
       const step=1000/60;
       while(dtCarry>=step) {
         const prior=game.phase;
         if(net){
-          if(!onlineStep(net)){dtCarry=0;break;}
+          if(!onlineStep(net)){bufferOnline(net);dtCarry=step;break;}
         } else game.step(step,[pad,offlineMatch ? playerInputs[1].pad : game.cpu(step)]);
         if (game.soundEvents.length) {
           for (const [name,x] of game.soundEvents) playSound(name,x);
@@ -1811,7 +1843,7 @@ function warmSelection() {
 }
 byId("stage-picks").addEventListener("change",warmSelection);
 function loadArtwork() {
-  byId("home").style.setProperty("--cover",'url("'+new URL(ASSETS.cover,document.baseURI).href+'")');
+  byId("shell").style.setProperty("--cover",'url("'+new URL(ASSETS.cover,document.baseURI).href+'")');
 
   artwork=true;
   updateOfflineSetup();
