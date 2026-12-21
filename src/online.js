@@ -18,7 +18,7 @@ function onlineSetup(message=""){
   byId("difficulty").parentElement.hidden=true;
   byId("net-leave").hidden=!net;
   byId("net-copy").hidden=net?.phase!=="waiting";
-  byId("net-room-code").textContent=net?"Mã phòng  "+net.room:"";
+  byId("net-room-code").textContent=net && net.phase!=="connecting"?"Mã phòng  "+net.room:"";
   netStatus.textContent=message;
   panel.querySelector(".duel-picks").hidden=!selecting;
   for(const id of ["stage-options","match-rules"])byId(id).hidden=!selecting||!!net?.side;
@@ -126,7 +126,8 @@ function openRelay(s){
   ws.onmessage=({data})=>{
     if(net!==s||s.socket!==ws)return;
     if(data==="waiting"){
-      if(s.phase==="connecting"&&!s.channel){
+      s.relayReady=true;
+      if(s.phase==="connecting"&&!s.channel&&s.directFailed){
         s.phase="waiting";
         onlineSetup("Gửi mã phòng cho đối thủ");
       }
@@ -149,6 +150,7 @@ function openRelay(s){
   ws.onclose=()=>{
     if(net!==s||s.socket!==ws)return;
     s.socket=null;
+    s.relayReady=false;
     if(s.usingRelay && s.phase==="playing" && game?.phase!=="matchEnd"){
       s.resuming=true;
       netPing.textContent="Đang nối lại…";
@@ -188,12 +190,16 @@ async function openOnline(code){
   const fallback=()=>{
     if(net!==s||s.usingRelay||s.channel?.open)return;
     s.directFailed=true;
+    if(!s.side && s.relayReady && s.phase==="connecting"){
+      s.phase="waiting";
+      onlineSetup("Gửi mã phòng cho đối thủ");
+    }
     openRelay(s);
   };
   if(!side)openRelay(s);
   s.timer=setInterval(()=>{
     const now=performance.now();
-    if(side && s.phase==="connecting" && now-s.last>4500)fallback();
+    if(s.phase==="connecting" && now-s.last>5000)fallback();
     if(s.phase==="playing" && game?.phase!=="matchEnd" && now-s.lastInput>12000)
       return fail("Không nhận được thao tác trong 12 giây. Hãy tạo lại phòng.");
     if(now-s.last>({waiting:300000,lobby:300000,loading:90000,playing:12000}[s.phase]??25000))return fail("Kết nối quá hạn. Hãy tạo phòng mới hoặc đổi mạng.");
@@ -212,6 +218,7 @@ async function openOnline(code){
     peer.on("error",fallback);
     peer.on("open",()=>{
       if(net!==s||s.channel||s.usingRelay)return;
+      s.directFailed=false;
       if(side)bind(peer.connect(target,{serialization:"json",reliable:true}));
       else {s.phase="waiting";onlineSetup("Gửi mã phòng cho đối thủ");}
     });
