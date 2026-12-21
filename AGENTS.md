@@ -13,6 +13,8 @@ Cả Đời Thật và Kỳ Ảo dùng **minh họa đối kháng bán hiện th
 - **Tách nền.** Ưu tiên nguồn trong suốt. Nếu cần nền màu, chọn màu khác biệt với da, tóc, quần áo và Ki ở cả hai dạng. Lấy mẫu nền thực, giới hạn theo sắc độ và độ bão hòa. Kiểm tra khe giữa các chi, tóc tím và vùng áo tối trên nền sáng, tối và màu đối lập. So với hình nguồn để phát hiện thủng nền như trường hợp Raika. Giữ đệm trong suốt giữa các ô atlas.
 - **Nghiệm thu.** Đặt icon, chân dung, dáng chờ, đấm và ngã của cả hai dạng cạnh ít nhất hai nhân vật tham chiếu, cùng tỷ lệ game. Kiểm tra cả hai hướng quay. Chạy `node tools/build.cjs` và `python tools/verify-art.py` (Python có Pillow). Build kiểm tra tệp, kích thước và thời lượng. Bài kiểm tra giải mã đối chiếu alpha, số hình khác nhau và vòng thở. Vẫn phải xem trực tiếp trong Phòng tập để đánh giá nhận diện và chuyển động.
 
+- **Kiểm tra độ nét.** Chạy thêm `python tools/verify-art.py --quality` với Pillow, NumPy và SciPy. Xem lại các ô có chỉ số chi tiết dưới 80% trung vị của chính nhân vật hoặc có mảnh rời từ 10 pixel ở 20% dưới cùng. Đây là dấu hiệu cần xem lại bằng mắt, nhất là với tóc, tua áo và hiệu ứng. So khung trung gian với hai khung liền kề ở tỷ lệ 1:1. Khi nằm, đối chiếu chiều dài từ đầu tới chân sau khi áp dụng tỷ lệ trong game.
+
 ### Quy trình
 
 1. **Chốt hình mẫu.** Xác định chiều cao trong game, dáng người, trang phục, vũ khí và Nộ Khí theo yêu cầu của người dùng. Chọn một hình toàn thân chuẩn cho từng nhân vật. Khi dạng biến hình đổi trang phục, dùng thêm hình mẫu cùng gương mặt và tỷ lệ. Dùng ImageGen hoặc vẽ lại khi hình nguồn thiếu chi tiết. Tạo ảnh chân dung và ảnh chọn nhân vật từ cùng bộ hình mẫu.

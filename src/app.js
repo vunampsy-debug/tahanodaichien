@@ -1,6 +1,20 @@
 const byId = id => document.getElementById(id);
 const canvas = byId("arena");
 const ctx = canvas.getContext("2d");
+// Keep combat coordinates independent of the backing store. Cap fill rate on mobile.
+const arenaWidth=canvas.width, arenaHeight=canvas.height;
+let arenaScale=1;
+function resizeArena() {
+  if (!canvas.clientWidth) return;
+  const limit=touch.classList.contains("light") ? 1.5 : 2;
+  const scale=Math.min(limit,Math.max(1,Math.round(canvas.clientWidth*(window.devicePixelRatio||1)/16)/60));
+  if (scale===arenaScale) return;
+  arenaScale=scale;
+  canvas.width=Math.round(arenaWidth*scale);
+  canvas.height=Math.round(arenaHeight*scale);
+  ctx.setTransform(scale,0,0,scale,0,0);
+  ctx.imageSmoothingQuality="medium";
+}
 const healthPickupArt = {uri:canvas.dataset.healthPickup};
 const guide = byId("guide");
 const practiceDialog = byId("practice-dialog");
@@ -1156,7 +1170,7 @@ function drawGroundRing(art, id, time, x, y, scale, foreground) {
   const split=y+3;
   ctx.save();
   ctx.beginPath();
-  ctx.rect(-20,foreground ? split : 0,canvas.width+40,foreground ? canvas.height-split+20 : split);
+  ctx.rect(-20,foreground ? split : 0,arenaWidth+40,foreground ? arenaHeight-split+20 : split);
   ctx.clip();
   effect(art,id,time,x,y,scale,foreground ? .99 : .76);
   ctx.restore();
@@ -1386,12 +1400,12 @@ function lightFighter(image,sx,sy,w,h) {
     const key=1-.38*x/w-.62*y/h;
     const tone=.92+.14*key-.31*ink;
     const total=left+up+right+down;
-    const edge=total ? .14/total : 0;
+    const edge=total ? .24/total : 0;
     for(let c=0;c<3;c++){
       const j=i+c, value=source[j];
       const local=(source[j-4]||0)*left+(source[j+4]||0)*right+
         (source[j-stride]||0)*up+(source[j+stride]||0)*down;
-      const detail=Math.max(-8,Math.min(8,edge*(value*total-local)));
+      const detail=Math.max(-12,Math.min(12,edge*(value*total-local)));
       const bounce=c===0 ? 10*key : c===1 ? 4 : 12*(1-key);
       p[j]=tone*(value+detail)+bounce+rim*(.4+.6*key)*(82-23*c);
     }
@@ -1433,7 +1447,7 @@ function drawFighter(f, interpolation) {
   ctx.ellipse(x,RULES.ground+2,Math.max(4,shadowRadius),Math.max(1,8-height*.026),0,0,Math.PI*2);
   ctx.fill();
   ctx.save();
-  ctx.translate(x,y);
+  ctx.translate(Math.round(x*arenaScale)/arenaScale,Math.round(y*arenaScale)/arenaScale);
   ctx.scale(f.dir,1);
   const powered=f.enraged || f.action?.enraged;
   if (powered && (!falling || f.animTime<320)) {
@@ -1488,8 +1502,9 @@ function drawFighter(f, interpolation) {
   if (f.spirits) drawSpirits(f.spirits,x,y,f.dir);
 }
 function draw(interpolation=1) {
-  ctx.clearRect(0,0,canvas.width,canvas.height);
-  ctx.drawImage(arena.image,0,0,canvas.width,canvas.height);
+  resizeArena();
+  ctx.clearRect(0,0,arenaWidth,arenaHeight);
+  ctx.drawImage(arena.image,0,0,arenaWidth,arenaHeight);
   const tone=ctx.createLinearGradient(0,0,0,119);
   tone.addColorStop(0,"#12252091"); tone.addColorStop(1,"#12252000");
   ctx.fillStyle=tone;ctx.fillRect(0,0,960,119);
@@ -1524,7 +1539,7 @@ function draw(interpolation=1) {
   }
   ctx.globalAlpha=1;
   if (game.text.length) {
-    const scale = canvas.clientWidth / canvas.width;
+    const scale = canvas.clientWidth / arenaWidth;
     const fontSize = clamp(10 / scale, 15, 32);
     ctx.font = `${fontSize}px "JFC Minecraft", Tahoma, Arial, sans-serif`;
     ctx.textAlign = "center";
@@ -1532,7 +1547,7 @@ function draw(interpolation=1) {
     ctx.lineWidth = fontSize * .22;
     for (const label of game.text) {
       const inset = ctx.measureText(label.text).width / 2 + ctx.lineWidth + 3;
-      const x = clamp(label.x, inset, canvas.width - inset);
+      const x = clamp(label.x, inset, arenaWidth - inset);
       const y = Math.max(fontSize * 1.35, label.y - (770 - label.left) * .047);
       ctx.fillStyle = label.color;
       ctx.strokeText(label.text, x, y);
