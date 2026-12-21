@@ -14,6 +14,45 @@ const mime = {
   ".webp":"image/webp", ".png":"image/png", ".woff":"font/woff", ".wav":"audio/wav", ".m4a":"audio/mp4",
 };
 
+async function inspectSprites(id){
+  const {body,clips}=ASSETS.fighters[id];
+  const used=new Set(Object.values(clips).flatMap(clip=>clip.frames));
+  const stats={frames:body.cells.length,unique:Infinity,hd:0,empty:[],shoes:true};
+  for(const atlas of [body,body.hd].filter(Boolean)){
+    const img=new Image();
+    img.src=atlas.uri;
+    await img.decode();
+    const canvas=document.createElement("canvas");
+    canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+    const ctx=canvas.getContext("2d",{willReadFrequently:true});
+    ctx.drawImage(img,0,0);
+    const keys=new Set();
+    atlas.cells.forEach(([x,y,w,h],index)=>{
+      const data=ctx.getImageData(x,y,w,h).data;
+      let count=0,hash=2166136261;
+      for(let i=0;i<data.length;i+=4){
+        if(data[i+3]>127)count++;
+        if(data[i+3])hash=Math.imul(hash^(data[i]|data[i+1]<<8|data[i+2]<<16|data[i+3]<<24),16777619);
+      }
+      if(!count)stats.empty.push(index);
+      if(used.has(index))keys.add(w+"x"+h+"/"+hash);
+      if(atlas===body.hd && h>body.cells[index][3])stats.hd++;
+      // The old row cut ended at skin level on both planted feet.
+      if(id==="vananh" && [0,2].includes(index)){
+        const soles=[0,0];
+        for(let j=h-Math.ceil(h*.014);j<h;j++)for(let k=0;k<w;k++){
+          const i=4*(j*w+k);
+          if(data[i+3]>160 && data[i]<100)soles[Number(k>=w/2)]++;
+        }
+        if(Math.min(...soles)<12)stats.shoes=false;
+      }
+    });
+    stats.unique=Math.min(stats.unique,keys.size);
+    canvas.width=canvas.height=1;
+  }
+  return stats;
+}
+
 async function until(label, fn, ms=12000) {
   const start = Date.now();
   while (Date.now() - start < ms) {
@@ -100,7 +139,20 @@ async function run() {
   await until("game loaded",()=>evaluate("typeof window.tahanoBack==='function' && artwork"),45000);
   await pause(350);
   const click=id=>evaluate("byId('"+id+"').click()");
-  assert(await evaluate("!performance.getEntriesByType(\x27resource\x27).some(e=>e.name.includes(\x27-body.\x27))"),"no fighter sheets should load at home");
+  assert(await evaluate("!performance.getEntriesByType(\x27resource\x27).some(e=>e.name.includes(\x27-body\x27))"),"no fighter sheets should load at home");
+  if(process.argv.includes("--sprites")){
+    // Decode the deployed WebP bytes in a browser, including unused atlas cells.
+    const ids=await evaluate("Object.keys(ASSETS.fighters)");
+    for(const id of ids){
+      const stats=await evaluate("("+inspectSprites.toString()+")("+JSON.stringify(id)+")");
+      assert(stats.unique>=181,id+" too few distinct frames");
+      assert(stats.empty.length===0,id+" empty frames "+stats.empty);
+      assert(stats.shoes,id+" missing shoe sole");
+      console.log(id,stats);
+    }
+    assert.deepEqual(errors,[]);
+    return;
+  }
   await capture("after-home");
   await click("choose-practice");
   await until("stage preview",()=>evaluate("Array.from(byId('stage-picks').querySelectorAll('img')).slice(0,3).every(img=>img.naturalWidth>0)"));
@@ -180,11 +232,21 @@ async function run() {
     search.value="hoang cao minh";search.oninput();
     if(visible(0)!==1||visible(1)!==total||selectedFighter(0)!==pick)return false;
     filter.value="fantasy";filter.onchange();
-    if(visible(0)!==0)return false;
+    const random=document.querySelector("#systems0 .random-pick");
+    if(visible(0)!==0 || !random.disabled)return false;
     search.value="";search.oninput();
     if(!visible(0)||visible(0)>=total)return false;
     filter.value="";filter.onchange();
-    return visible(0)===total && selectedFighter(0)===pick;
+    if(visible(0)!==total || selectedFighter(0)!==pick)return false;
+    const other=selectedFighter(1);
+    filter.value="fantasy";filter.onchange();
+    random.click();
+    const first=selectedFighter(0);
+    random.click();
+    const second=selectedFighter(0);
+    filter.value="";filter.onchange();
+    return first!==second && fighterSystem(ROSTER[first])==="fantasy" &&
+      fighterSystem(ROSTER[second])==="fantasy" && other===selectedFighter(1);
   })()`);
   if(!rosterOk)throw Error("Roster search/filter failed");
   await evaluate("document.querySelector('#faces0 input[value=zephyr]').click()");

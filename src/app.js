@@ -6,8 +6,8 @@ const arenaWidth=canvas.width, arenaHeight=canvas.height;
 let arenaScale=1;
 function resizeArena() {
   if (!canvas.clientWidth) return;
-  const limit=touch.classList.contains("light") ? 1.5 : 2;
-  const scale=Math.min(limit,Math.max(1,Math.round(canvas.clientWidth*(window.devicePixelRatio||1)/16)/60));
+  const limit=touch.classList.contains("light") ? 1.5 : 2.5;
+  const scale=Math.min(limit,Math.max(1,Math.round(canvas.getBoundingClientRect().width*(window.devicePixelRatio||1))/arenaWidth));
   if (scale===arenaScale) return;
   arenaScale=scale;
   canvas.width=Math.round(arenaWidth*scale);
@@ -368,7 +368,13 @@ for (let side=0;side<2;side++) {
   const filter=document.createElement("select");
   filter.setAttribute("aria-label","Lọc theo hệ nhân vật");
   filter.add(new Option("Tất cả",""));
-  systems.append(search,filter);
+  const randomPick=document.createElement("button");
+  randomPick.type="button";
+  randomPick.className="random-pick";
+  randomPick.title="Chọn ngẫu nhiên trong kết quả hiện tại";
+  randomPick.innerHTML='<svg viewBox="0 0 16 16" aria-hidden="true" width="18" height="18"><path fill="currentColor" fill-rule="evenodd" d="M2 1h12v1h1v12h-1v1H2v-1H1V2h1zM3 3v3h3V3zm7 0v3h3V3zM7 7v2h2V7zm-4 3v3h3v-3zm7 0v3h3v-3z"/></svg><span>Ngẫu nhiên</span>';
+  randomPick.setAttribute("aria-label","Chọn võ sĩ ngẫu nhiên");
+  systems.append(search,filter,randomPick);
   const choices=document.createElement("div");
   choices.className="face-options";
   choices.style.setProperty("--fighter-count",roster.length);
@@ -410,11 +416,17 @@ for (let side=0;side<2;side++) {
       entry.firstElementChild.disabled=entry.hidden;
       if(!entry.hidden) count++;
     }
+    randomPick.disabled=!count;
     choices.hidden=!count;
     status.hidden=!query && !filter.value;
     status.textContent=count ? count+" võ sĩ" : "Không tìm thấy võ sĩ. Thử tên hoặc hệ khác.";
     if(choices.querySelector("input:checked").disabled) status.textContent+=" · Đã chọn "+ROSTER[selectedFighter(side)].name;
   }
+  randomPick.onclick=()=>{
+    const available=[...choices.querySelectorAll("input:enabled")];
+    const pool=available.length>1 ? available.filter(input=>!input.checked) : available;
+    pool[Math.floor(Math.random()*pool.length)]?.click();
+  };
   search.oninput=filter.onchange=refresh;
   resetFilters.push(()=>{search.value=filter.value="";refresh()});
   refresh();
@@ -611,7 +623,7 @@ function renderTowerSetup() {
   const current=checkpoint?.floor ?? 0;
   byId("tower-record").textContent=`Kỷ lục ${best}/${count}`;
   byId("tower-rules").textContent=`${rules.bars} thanh máu · ${rules.seconds} giây mỗi tầng. ` +
-    (rules.permanentRage ? "Nộ giữ đầy sau khi kích hoạt và duy trì qua các tầng. " : "Đầu mỗi tầng, võ sĩ vào trận ở dạng thường với 0 Nộ. ") +
+    (rules.permanentRage ? "Mỗi tầng bắt đầu ở dạng thường với 0 Nộ. Khi kích hoạt, Nộ giữ đầy đến hết trận. " : "Đầu mỗi tầng, võ sĩ vào trận ở dạng thường với 0 Nộ. ") +
     `Qua tầng hồi ${rules.recovery*100}% máu tối đa. Mỗi trận có ${rules.pickupChance*100}% cơ hội xuất hiện một dấu cộng hồi ${rules.pickupHeal*100}% máu tối đa. Thua hoặc hòa kết thúc lượt.`;
   const note=byId("tower-checkpoint");
   note.hidden=!checkpoint;
@@ -760,25 +772,20 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,pr
       img.src=cast[i].face;
       img.nextElementSibling.textContent=ROSTER[cast[i].id].name;
     });
-    prepareDuel(required,()=>startDuel(cast,settings,stage,{towerSession,offlineSession,practiceMode}));
+    prepareDuel(required,cast,()=>startDuel(cast,settings,stage,{towerSession,offlineSession,practiceMode}));
     return;
   }
-  if (touchScreen.matches) {
-    for (const asset of allArt) if (!required.includes(asset)) {
-      assistOutlines.delete(asset);
-      delete asset.image;
-    }
-  }
+  releaseUnusedArt(required);
   arena=stage;
   towerFight=towerSession;
   offlineMatch=offlineSession;
   const checkpoint=towerSession?.checkpoint;
   const practiceMatch=Boolean(settings.training);
   game = new Duel(cast, settings, net ? net.random : Math.random);
-  if(net)warmCombatFrames(game);
+  warmCombatFrames(game);
   if (checkpoint) {
     const [fighter,opponent]=game.fighters;
-    Object.assign(fighter,{hp:checkpoint.hp,rage:checkpoint.rage,enraged:checkpoint.enraged});
+    Object.assign(fighter,{hp:checkpoint.hp,...towerStartingRage()});
     game.play(fighter,game.formPose(fighter,"idle"),true);
     opponent.rage=towerSession.campaign.floors[checkpoint.floor].rage ?? 0;
   }
@@ -1378,7 +1385,8 @@ function drawHeldWeapon(atlas, weapon, hold, dx, dy, opacity) {
 }
 const assistOutlines = new WeakMap();
 function drawAssistOutline(atlas, frame, dx, dy, opacity) {
-  const [sx,sy,w,h,left,top] = atlas.cells[frame];
+  const [,,w,h,left,top] = atlas.cells[frame];
+  const [sx,sy,sw,sh] = (atlas.loadedCells ?? atlas.cells)[frame];
   let frames = assistOutlines.get(atlas);
   if (!frames) {
     frames = new Map();
@@ -1391,7 +1399,7 @@ function drawAssistOutline(atlas, frame, dx, dy, opacity) {
     outline.height = h+4;
     const mask = outline.getContext("2d");
     for (const [x,y] of [[0,2],[2,0],[4,2],[2,4]]) {
-      mask.drawImage(atlas.image,sx,sy,w,h,x,y,w,h);
+      mask.drawImage(atlas.image,sx,sy,sw,sh,x,y,w,h);
     }
     mask.globalCompositeOperation = "source-in";
     mask.fillStyle = "#ffdc48";
@@ -1418,7 +1426,7 @@ for (const [id,scales] of Object.entries({
 }
 // Match the portrait key light in local sprite space. Sample only this cel,
 // keeping transparent gaps, the pivot and held objects independent of the rim.
-function lightFighter(image,sx,sy,w,h) {
+function lightFighter(image,sx,sy,w,h,density=1) {
   const surface=document.createElement("canvas");
   surface.width=w;
   surface.height=h;
@@ -1443,34 +1451,74 @@ function lightFighter(image,sx,sy,w,h) {
     const key=1-.38*x/w-.62*y/h;
     const tone=.92+.14*key-.31*ink;
     const total=left+up+right+down;
-    const edge=total ? .24/total : 0;
+    // Sharpen fabric and fine hair more than high contrast outlines.
+    const edge=total ? .52/total : 0;
     for(let c=0;c<3;c++){
       const j=i+c, value=source[j];
       const local=(source[j-4]||0)*left+(source[j+4]||0)*right+
         (source[j-stride]||0)*up+(source[j+stride]||0)*down;
-      const detail=Math.max(-12,Math.min(12,edge*(value*total-local)));
+      const residual=edge*(value*total-local);
+      const detail=residual/(1+Math.abs(residual)/19);
       const bounce=c===0 ? 10*key : c===1 ? 4 : 12*(1-key);
       p[j]=tone*(value+detail)+bounce+rim*(.4+.6*key)*(82-23*c);
     }
   }
+  if(density===2){
+    // Reconstruct four subpixels from the lit cel only. Interpolate along the
+    // smoother axis near edges and leave the transparent silhouette to Canvas.
+    brush.putImageData(pixels,0,0);
+    const hd=document.createElement("canvas");
+    hd.width=w*2;
+    hd.height=h*2;
+    const output=hd.getContext("2d",{willReadFrequently:true});
+    output.drawImage(surface,0,0,w*2,h*2);
+    const result=output.getImageData(0,0,w*2,h*2), q=result.data;
+    for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++){
+      const i=y*stride+x*4;
+      if(p[i+3]!==255 || p[i-1]!==255 || p[i+7]!==255 ||
+        p[i+3-stride]!==255 || p[i+3+stride]!==255)continue;
+      const dx=Math.abs(p[i-3]-p[i+5]),dy=Math.abs(p[i-stride+1]-p[i+stride+1]);
+      const bias=(dy-dx)*.085/(dx+dy+18);
+      const j=4*i-8*x, next=j+stride*2;
+      for(let c=0;c<3;c++){
+        const k=i+c, center=p[k]*.64;
+        const left=p[k-4]*(.18+bias),right=p[k+4]*(.18+bias);
+        const top=center+p[k-stride]*(.18-bias),bottom=center+p[k+stride]*(.18-bias);
+        q[j+c]=top+left;
+        q[j+4+c]=top+right;
+        q[next+c]=bottom+left;
+        q[next+4+c]=bottom+right;
+      }
+    }
+    output.putImageData(result,0,0);
+    return hd;
+  }
   brush.putImageData(pixels,0,0);
   return surface;
 }
-// Limit cached RGBA surfaces to 12 MiB, including assists and tower opponents.
+// Bound actual RGBA bytes and keep recently drawn idle frames hot.
 const litFrames=new Map();
 let litBytes=0;
 function litSprite(body,frame){
-  const cell=body.cells[frame];
+  const cell=(body.loadedCells ?? body.cells)[frame];
+  const detailed=arenaScale>=1.25 && !touch.classList.contains("light") && (navigator.deviceMemory ?? 8)>=4;
+  const density=detailed && cell[2]===body.cells[frame][2] ? 2 : 1;
   let sprite=litFrames.get(cell);
-  if(!sprite){
-    sprite=lightFighter(body.image,...cell.slice(0,4));
-    litBytes+=sprite.width*sprite.height*4;
-    litFrames.set(cell,sprite);
-    while(litBytes>12*1024*1024){
-      const oldest=litFrames.keys().next().value;
-      litBytes-=oldest[2]*oldest[3]*4;
-      litFrames.delete(oldest);
-    }
+  if(sprite){
+    litFrames.delete(cell);
+    litBytes-=sprite.width*sprite.height*4;
+  }
+  if(!sprite || sprite.width!==cell[2]*density){
+    sprite=lightFighter(body.image,...cell.slice(0,4),density);
+  }
+  const limit=(detailed ? 36 : 12)*1024*1024;
+  litBytes+=sprite.width*sprite.height*4;
+  litFrames.set(cell,sprite);
+  while(litBytes>limit){
+    const oldest=litFrames.keys().next().value;
+    const old=litFrames.get(oldest);
+    litBytes-=old.width*old.height*4;
+    litFrames.delete(oldest);
   }
   return sprite;
 }
@@ -1478,12 +1526,15 @@ function litSprite(body,frame){
 function warmCombatFrames(session){
   if(!window.requestIdleCallback)return;
   const jobs=[];
-  for(const pose of ["punch","kick","walk","block-high","hurt-light","jump","run"])
+  for(const pose of ["idle","punch","kick","walk","block-high","hurt-light","jump","run"])
     for(const f of session.art)for(const frame of new Set(f.clips[pose].frames))jobs.push([f.body,frame]);
   let index=0;
   function next(deadline){
-    if(game!==session||index>=jobs.length)return;
-    if(deadline.timeRemaining()>5)litSprite(...jobs[index++]);
+    if(game!==session || screen!=="battle" || index>=jobs.length)return;
+    if(deadline.timeRemaining()>5){
+      const [body,frame]=jobs[index++];
+      if(body.image)litSprite(body,frame);
+    }
     if(index<jobs.length)requestIdleCallback(next);
   }
   requestIdleCallback(next);
@@ -1491,7 +1542,11 @@ function warmCombatFrames(session){
 function drawBody(body,frame,dx,dy,alpha){
   const cell=body.cells[frame],sprite=litSprite(body,frame);
   ctx.globalAlpha=alpha;
-  ctx.drawImage(sprite,dx+cell[4]-ASSETS.anchor[0],dy+cell[5]-ASSETS.anchor[1]);
+  // Avoid browser mipmaps blurring the reconstructed detail when shrinking by less than 2x.
+  const smoothing=ctx.imageSmoothingQuality;
+  ctx.imageSmoothingQuality="low";
+  ctx.drawImage(sprite,dx+cell[4]-ASSETS.anchor[0],dy+cell[5]-ASSETS.anchor[1],cell[2],cell[3]);
+  ctx.imageSmoothingQuality=smoothing;
   ctx.globalAlpha=1;
 }
 function drawFighter(f, interpolation) {
@@ -1776,6 +1831,13 @@ function frame(now) {
 }
 const allArt=[...ASSETS.stages,...Object.values(ASSETS.fighters).flatMap(f=>[f.body,f.fx]),healthPickupArt];
 const pendingArt=new Map();
+function releaseUnusedArt(required) {
+  for (const asset of allArt) if (!required.includes(asset)) {
+    assistOutlines.delete(asset);
+    delete asset.image;
+    delete asset.loadedCells;
+  }
+}
 function cancelUnused(required) {
   for (const [asset,request] of pendingArt) if (!required.includes(asset)) {
     pendingArt.delete(asset);
@@ -1786,15 +1848,37 @@ function duelArt(cast,stage) {
   const ids=new Set(cast.flatMap(f=>[f.id,...(ROSTER[f.id].assists ?? [])]));
   return [stage,healthPickupArt,...Array.from(ids,id=>ASSETS.fighters[id]).flatMap(f=>[f.body,f.fx])];
 }
-function decodeArt(asset) {
+// Select a single atlas per fighter. Low-memory devices and metered connections
+// retain the compact atlas. The logical cell dimensions never change.
+function preferHD(){
+  const connection=navigator.connection;
+  return !touch.classList.contains("light") && !connection?.saveData &&
+    !["slow-2g","2g","3g"].includes(connection?.effectiveType) &&
+    (navigator.deviceMemory ?? 8)>=4 &&
+    Math.min(innerWidth,innerHeight*16/9)*(devicePixelRatio||1)>=1200;
+}
+function decodeArt(asset,cast) {
   if (asset.image) return Promise.resolve();
   if (pendingArt.has(asset)) return pendingArt.get(asset).task;
   const image=new Image();
   image.fetchPriority="high";
-  image.src=asset.uri;
-  const timeout=setTimeout(()=>image.removeAttribute("src"),45000);
-  const task=image.decode().then(()=>{
-    if (pendingArt.get(asset)?.image===image) asset.image=image;
+  const hd=asset.hd && cast.some(f=>f.body===asset) && preferHD() ? asset.hd : null;
+  image.src=hd?.uri ?? asset.uri;
+  const expire=()=>image.removeAttribute("src");
+  let timeout=setTimeout(expire,hd ? 15000 : 45000);
+  let source=hd;
+  const task=image.decode().catch(error=>{
+    if (!hd || pendingArt.get(asset)?.image!==image) throw error;
+    source=null;
+    clearTimeout(timeout);
+    timeout=setTimeout(expire,45000);
+    image.src=asset.uri;
+    return image.decode();
+  }).then(()=>{
+    if (pendingArt.get(asset)?.image===image) {
+      if(asset.hd) asset.loadedCells=source?.cells;
+      asset.image=image;
+    }
   }).finally(()=>{
     clearTimeout(timeout);
     if (pendingArt.get(asset)?.image===image) pendingArt.delete(asset);
@@ -1812,7 +1896,8 @@ byId("cancel-art").onclick=()=>{
   download.close();
   if (game) show("setup");
 };
-async function prepareDuel(assets,done) {
+async function prepareDuel(assets,cast,done) {
+  if(screen!=="battle")releaseUnusedArt(assets);
   const seq=++loadSequence, status=download.querySelector("p"), retry=byId("retry-art");
   if (!download.open) download.showModal();
   retry.hidden=true;
@@ -1826,7 +1911,7 @@ async function prepareDuel(assets,done) {
   progress();
   try {
     await Promise.all(assets.map(async asset=>{
-      await decodeArt(asset);
+      await decodeArt(asset,cast);
       if (seq===loadSequence) progress();
     }));
   } catch {
@@ -1835,7 +1920,7 @@ async function prepareDuel(assets,done) {
     cancelUnused([]);
     status.textContent="Tải hình thất bại. Kiểm tra kết nối mạng.";
     retry.hidden=false;
-    retry.onclick=()=>prepareDuel(assets,done);
+    retry.onclick=()=>prepareDuel(assets,cast,done);
     return;
   }
   if (seq!==loadSequence) return;
@@ -1854,11 +1939,8 @@ function warmSelection() {
     const required=duelArt(cast,stage);
     cancelUnused(required);
     // Share in-flight decodes with Start. Keep only the current selection in memory.
-    for (const asset of allArt) if (!required.includes(asset)) {
-      assistOutlines.delete(asset);
-      delete asset.image;
-    }
-    Promise.allSettled(required.map(decodeArt));
+    releaseUnusedArt(required);
+    Promise.allSettled(required.map(asset=>decodeArt(asset,cast)));
   },180);
 }
 byId("stage-picks").addEventListener("change",warmSelection);

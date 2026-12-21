@@ -314,7 +314,7 @@ function loadOnline(s,{stage,seconds,bars,bestOf,seed}){
     img.src=s.cast[i].face;
     img.nextElementSibling.textContent=ROSTER[s.cast[i].id].name;
   });
-  prepareDuel(assets,()=>{
+  prepareDuel(assets,s.cast,()=>{
     if(net!==s)return;
     s.ready=true;
     netStatus.textContent="Đã tải xong · Chờ đối thủ tải trận";
