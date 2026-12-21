@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "",
+  "installCommand": "npm ci --ignore-scripts",
   "buildCommand": "node tools/build.cjs",
   "outputDirectory": "dist",
   "headers": [
@@ -41,5 +41,13 @@
         }
       ]
     }
-  ]
+  ],
+  "regions": [
+    "sin1"
+  ],
+  "functions": {
+    "api/relay.js": {
+      "maxDuration": 300
+    }
+  }
 }
