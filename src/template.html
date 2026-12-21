@@ -40,25 +40,19 @@
     boot.querySelector("span").textContent="Không thể mở game";
     retry.hidden=false;
   }
-  function loaded(e){
-    if (!e.target.matches?.("script[defer]")) return;
-    if (e.type==="error") return failed();
-    bar.max=document.querySelectorAll("script[defer]").length;
+  bar.max=__BOOT_COUNT__;
+  boot.advance=()=>{
     bar.value++;
     boot.querySelector("b").textContent=Math.round(100*bar.value/bar.max)+"%";
-    if(bar.value===bar.max) {
-      if(!window.tahanoBack) return failed();
-      if(url.searchParams.has("bootRetry")){
-        url.searchParams.delete("bootRetry");
-        try { history.replaceState(history.state,"",url.href); } catch {}
-      }
-      boot.remove();
-      document.removeEventListener("load",loaded,true);
-      document.removeEventListener("error",loaded,true);
+  };
+  document.addEventListener("DOMContentLoaded",()=>{
+    if(bar.value!==bar.max || !window.tahanoBack) return failed();
+    if(url.searchParams.has("bootRetry")){
+      url.searchParams.delete("bootRetry");
+      try { history.replaceState(history.state,"",url.href); } catch {}
     }
-  }
-  document.addEventListener("load",loaded,true);
-  document.addEventListener("error",loaded,true);
+    boot.remove();
+  },{once:true});
 })();
 </script>
 <svg class="icon-library" aria-hidden="true" width="0" height="0">

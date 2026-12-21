@@ -71,23 +71,21 @@ function asset(pattern) {
   return "./media/" + name;
 }
 
-function versionedFile(name, contents, extension) {
-  const digest = createHash("sha256").update(contents).digest("hex").slice(0, 12);
-  const filename = [name, digest, extension].join(".");
-  fs.writeFileSync(path.join(media, filename), contents);
-  return "./media/" + filename;
-}
-
 const icon = asset(/^brand-icon\.[a-f0-9]+\.png$/);
 const banner = asset(/^brand-banner\.[a-f0-9]+\.webp$/);
 const healthPickup = asset(/^health-pickup-jade\.[a-f0-9]+\.webp$/);
 const font = asset(/^minecraft-f2d\.[a-f0-9]+\.woff$/);
 const css = readSource("style.css").replace("/* FONT */", font);
-const scripts = [["assets", "assets.js"], ["fight", "engine.js"], ["tower", "tower.js"], ["gamepad", "gamepad.js"], ["online", "online.js"], ["app", "app.js"], ["mobile", "mobile.js"]]
-  .map(([name, source]) => versionedFile(name, source === "assets.js" ? assetSource : readSource(source), "js"))
-  .map(src => `<script defer src="${src}"></script>`).join("\n");
+// Keep classic-script scopes and load order, but ship one atomic HTML response.
+const modules = ["assets.js","engine.js","tower.js","gamepad.js","online.js","app.js","mobile.js"];
+const scripts = modules.map(source => {
+  const code = source === "assets.js" ? assetSource : readSource(source);
+  if (/<\/script\b/i.test(code)) throw new Error("Unsafe inline script: " + source);
+  return '<script>\n' + code + '\n;document.getElementById("boot").advance();\n</script>';
+}).join("\n");
 
 const html = readSource("template.html")
+  .replace("__BOOT_COUNT__",String(modules.length))
   .replaceAll("/* BRAND ICON */", icon)
   .replaceAll("/* BRAND BANNER */", banner)
   .replaceAll("/* HEALTH PICKUP */", healthPickup)
