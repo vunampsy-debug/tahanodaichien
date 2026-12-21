@@ -1853,6 +1853,7 @@ function duelArt(cast,stage) {
 function preferHD(){
   const connection=navigator.connection;
   return !touch.classList.contains("light") && !connection?.saveData &&
+    (connection?.downlink ?? 10)>=7 &&
     !["slow-2g","2g","3g"].includes(connection?.effectiveType) &&
     (navigator.deviceMemory ?? 8)>=4 &&
     Math.min(innerWidth,innerHeight*16/9)*(devicePixelRatio||1)>=1200;
@@ -1865,13 +1866,16 @@ function decodeArt(asset,cast) {
   const hd=asset.hd && cast.some(f=>f.body===asset) && preferHD() ? asset.hd : null;
   image.src=hd?.uri ?? asset.uri;
   const expire=()=>image.removeAttribute("src");
-  let timeout=setTimeout(expire,hd ? 15000 : 45000);
+  // Two lossless sheets share bandwidth. Do not discard a nearly complete
+  // download just because a second fighter was selected.
+  const wait=asset.cells ? 90000 : 45000;
+  let timeout=setTimeout(expire,wait);
   let source=hd;
   const task=image.decode().catch(error=>{
     if (!hd || pendingArt.get(asset)?.image!==image) throw error;
     source=null;
     clearTimeout(timeout);
-    timeout=setTimeout(expire,45000);
+    timeout=setTimeout(expire,wait);
     image.src=asset.uri;
     return image.decode();
   }).then(()=>{
