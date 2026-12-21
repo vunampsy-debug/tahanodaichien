@@ -401,6 +401,7 @@ for (let side=0;side<2;side++) {
 }
 
 function show(name) {
+  if (name!=="battle" && net) leaveOnline();
   const from = screen;
   screen = name;
   if (name==="setup") warmSelection();
@@ -420,7 +421,8 @@ function show(name) {
   if (from !== name) {
     const focus = name === "setup" ? document.querySelector(mode==="offline" ? 'input[name="offline-controls"]:checked' : 'input[name="fighter0"]:checked') :
       byId(name === "home" ? "choose" : "arena");
-    focus.focus({preventScroll:name === "battle"});
+    focus.focus({preventScroll:name === "battle" || mode==="online"});
+    if(name==="setup" && mode==="online") document.querySelector(".setup-grid").scrollTop=0;
   }
 }
 function clearPad() {
@@ -433,7 +435,7 @@ function clearPad() {
     clearInputEdges(pad);
     directions.clear();
   }
-  for (const fighter of game?.fighters ?? []) {
+  for (const fighter of net ? [] : game?.fighters ?? []) {
     fighter.pending = blankPad();
     fighter.powerAt = null;
     fighter.chainDirections.length = 0;
@@ -560,6 +562,7 @@ function updatePauseButton(value) {
   labelButton(button,label);
 }
 function setPause(value) {
+  if (net) return;
   if (!value && needsLandscape()) return;
   if (!game || game.phase === "matchEnd" || !value && waitingForOfflineGamepads()) return;
   paused = value;
@@ -655,7 +658,7 @@ function offlineDeviceName(device) {
 function updateOfflineSetup() {
   const startButton=byId("start");
   if (mode!=="offline") {
-    startButton.disabled=!artwork;
+    startButton.disabled=!artwork || !!net;
     return;
   }
   const layout=selectedOfflineLayout();
@@ -698,6 +701,7 @@ function updateOfflineShortcuts() {
   if (byId("offline-shortcuts").textContent!==text) byId("offline-shortcuts").textContent=text;
 }
 function start(practiceMode) {
+  if (mode==="online" && artwork) return openOnline();
   if (!artwork) return;
   if (TOWER_CAMPAIGNS[mode]) {
     startTower(towerOpening(TOWER_CAMPAIGNS[mode],selectedFighter(0)));
@@ -743,7 +747,7 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,pr
   offlineMatch=offlineSession;
   const checkpoint=towerSession?.checkpoint;
   const practiceMatch=Boolean(settings.training);
-  game = new Duel(cast, settings);
+  game = new Duel(cast, settings, net ? net.random : Math.random);
   if (checkpoint) {
     const [fighter,opponent]=game.fighters;
     Object.assign(fighter,{hp:checkpoint.hp,rage:checkpoint.rage,enraged:checkpoint.enraged});
@@ -757,7 +761,7 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,pr
   canvas.setAttribute("aria-label",names[0]+" đấu "+names[1]);
   if (checkpoint) byId("round").setAttribute("aria-label",towerFloorLabel(towerSession.campaign,checkpoint.floor));
   else byId("round").removeAttribute("aria-label");
-  const player=ROSTER[cast[0].id];
+  const player=ROSTER[cast[net?.side ?? 0].id];
   const hasPassive=hasRagePassive(player);
   const passiveBlast=hasPassiveBlast(player);
   byId("key-punch").textContent=passiveBlast ? "Đấm / Chưởng nước khi Nộ Khí" :
@@ -796,7 +800,8 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,pr
   byId("battle-practice").hidden=!practiceMatch;
   byId("practice-guard").value=practiceMode ?? "idle";
   if (practiceMatch && practiceMode) game.setPracticeMode(practiceMode);
-  byId("cpu-label").textContent=offlineMatch ? "Người 2" : practiceMatch ? "Tập" : "Máy";
+  byId("cpu-label").textContent=net ? "P2" : offlineMatch ? "Người 2" : practiceMatch ? "Tập" : "Máy";
+  byId("local-player-label").textContent="Người 1";
   byId("local-player-label").hidden=!offlineMatch;
   byId("battle").classList.toggle("offline-battle",Boolean(offlineMatch));
   touch.hidden=Boolean(offlineMatch);
@@ -819,6 +824,7 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,pr
 
 function chooseMode(selectedMode) {
   mode=selectedMode;
+  byId("net-panel").hidden=mode!=="online";
   const training=mode==="practice", tower=TOWER_CAMPAIGNS[mode];
   const offline=mode==="offline";
   byId("setup").classList.toggle("offline-setup",offline);
@@ -839,6 +845,7 @@ function chooseMode(selectedMode) {
   byId("start").classList.add("primary");
   labelButton(byId("start"),offline ? "Bắt đầu đối kháng offline" : training ? "Bắt đầu luyện tập" : "Bắt đầu đấu với máy");
   labelButton(byId("back-setup"),tower ? "Về tháp" : training ? "Chọn lại" : "Chọn lại luật");
+  if(mode==="online") onlineSetup();
   playSound("menu");
   show("setup");
 }
@@ -847,6 +854,7 @@ byId("choose").onclick = () => chooseMode("duel");
 byId("choose-practice").onclick = () => chooseMode("practice");
 byId("choose-tower").onclick = () => chooseMode("tower");
 byId("choose-frenzy").onclick = () => chooseMode("frenzy");
+byId("choose-online").onclick=()=>chooseMode("online");
 byId("choose-offline").onclick = () => chooseMode("offline");
 function resetOfflinePlayers() {
   offlinePlayers=[null,null];
@@ -855,7 +863,7 @@ function resetOfflinePlayers() {
 offlineSettings.addEventListener("change",resetOfflinePlayers);
 byId("offline-reset-players").onclick=resetOfflinePlayers;
 byId("setup-back").onclick = () => show("home");
-byId("back-setup").onclick = () => show("setup");
+byId("net-return").onclick = byId("back-setup").onclick = () => show("setup");
 byId("match-settings").onsubmit = event => { event.preventDefault(); start(); };
 byId("pause").onclick = () => setPause(!paused);
 byId("resume").onclick = () => setPause(false);
@@ -918,6 +926,7 @@ byId("practice-reset").onclick = () => {
   canvas.focus({preventScroll:true});
 };
 byId("help").onclick = byId("battle-help").onclick = byId("home-guide").onclick = event => {
+  if (net && game) return;
   if (game && !paused) setPause(true);
   if (!game) event.currentTarget.focus({preventScroll:true});
   guide.showModal();
@@ -1615,7 +1624,7 @@ function updateHUD() {
       f.fireRing ? "LỬA ĐỊA NGỤC" : weakened ? "SUY YẾU" : f.balance ? "CÂN BẰNG" :
       f.enraged ? (game.permanentRage ? "CUỒNG NỘ" : "ĐANG NỘ") : f.rage>=RULES.rageMax ? "NỘ KHÍ ĐẦY" : "NỘ KHÍ");
   }
-  const [player,opponent]=game.fighters;
+  const [player,opponent]=net?.side ? [game.fighters[1],game.fighters[0]] : game.fighters;
   const profile=ROSTER[player.data.id];
   const hasPassive=hasRagePassive(profile);
   const copyingFire=profile.copyBlast && ROSTER[opponent.data.id].fire;
@@ -1641,7 +1650,7 @@ function updateHUD() {
     hudText(byId("practice-best"),`Dài nhất ${best} đòn`);
   }
   const result=game.roundWinner==null ? "Hòa" : offlineMatch ? `Người ${game.roundWinner+1} thắng` :
-    game.roundWinner===0 ? "Bạn thắng" : "Máy thắng";
+    game.roundWinner===(net?.side ?? 0) ? "Bạn thắng" : net ? "Đối thủ thắng" : "Máy thắng";
   const roundTitle=floor!==undefined ? `Tầng ${floor+1}` : "Hiệp "+game.round;
   const title=game.phase==="ready"?roundTitle:game.phase==="roundEnd"?game.decidedBy:shout>0?"Đấu!":"";
   byId("banner").hidden=!title || paused || game.phase==="matchEnd";
@@ -1665,12 +1674,12 @@ function updateHUD() {
   }
   byId("resume").hidden=over;
   byId("resume").disabled=waiting;
-  byId("rematch").hidden=Boolean(towerFight);
+  byId("rematch").hidden=Boolean(towerFight || net);
   byId("rematch").disabled=waiting;
   towerNext.hidden=!towerResult?.next;
   towerRestart.hidden=!towerResult || Boolean(towerResult.next);
   towerReturn.hidden=!towerResult;
-  byId("pause").disabled=over || waiting;
+  byId("pause").disabled=over || waiting || !!net;
 }
 function frame(now) {
   const dt=Math.min(Math.max(0,now-last),67);
@@ -1679,11 +1688,14 @@ function frame(now) {
   pollGamepad();
   if(game) {
     if(!paused&&!guide.open&&!practiceDialog.open) {
-      dtCarry+=dt; shout=Math.max(0,shout-dt);
+      // Catch up gently when several real inputs are already queued.
+      dtCarry+=dt*(net && net.received-net.tick>2 ? 1.06 : 1); shout=Math.max(0,shout-dt);
       const step=1000/60;
       while(dtCarry>=step) {
         const prior=game.phase;
-        game.step(step,[pad,offlineMatch ? playerInputs[1].pad : game.cpu(step)]);
+        if(net){
+          if(!onlineStep(net)){dtCarry=0;break;}
+        } else game.step(step,[pad,offlineMatch ? playerInputs[1].pad : game.cpu(step)]);
         if (game.soundEvents.length) {
           for (const [name,x] of game.soundEvents) playSound(name,x);
           game.soundEvents.length=0;
@@ -1696,7 +1708,7 @@ function frame(now) {
         if(prior!=="matchEnd"&&game.phase==="matchEnd") {
           syncMusic();
           updateHUD();
-          const nextButton=towerFight ? towerFight.result?.next ? towerNext : towerRestart : byId("rematch");
+          const nextButton=net ? byId("net-return") : towerFight ? towerFight.result?.next ? towerNext : towerRestart : byId("rematch");
           nextButton.focus({preventScroll:true});
         }
         for (const input of playerInputs) clearInputEdges(input.pad);
@@ -1742,6 +1754,7 @@ const download=byId("download");
 let loadSequence=0;
 download.oncancel=event=>{event.preventDefault();byId("cancel-art").click()};
 byId("cancel-art").onclick=()=>{
+  if(net) leaveOnline();
   loadSequence++;
   cancelUnused([]);
   download.close();
@@ -1781,7 +1794,7 @@ let warmTimer;
 function warmSelection() {
   clearTimeout(warmTimer);
   warmTimer=setTimeout(()=>{
-    if (screen!=="setup" || download.open) return;
+    if (screen!=="setup" || download.open || mode==="online") return;
     const floor=TOWER_CAMPAIGNS[mode]?.floors[0];
     const stageId=floor?.stage ?? document.querySelector("input[name=stage]:checked")?.value;
     const stage=ASSETS.stages.find(s=>s.id===stageId) ?? ASSETS.stages[0];

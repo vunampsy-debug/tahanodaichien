@@ -84,6 +84,10 @@
     <h1 id="game-title"><img src="/* BRAND BANNER */" width="1200" height="462" alt="TAHANO ĐẠI CHIẾN"></h1>
     <div class="hero-actions">
       <div class="hero-mode"><button id="choose" class="icon-button primary" type="button" aria-label="Bắt đầu đấu với máy"><svg class="icon" aria-hidden="true"><use href="#icon-battle"/></svg><span>Bắt đầu</span></button><span aria-hidden="true">Đấu với máy</span></div>
+      <button id="choose-online" class="hero-mode hero-mode-button" type="button">
+        <span class="icon-button hero-mode-face" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg></span>
+        <span>Online 1v1</span>
+      </button>
       <button id="choose-tower" class="hero-mode hero-mode-button" type="button">
         <span class="icon-button hero-mode-face" aria-hidden="true"><svg class="icon"><use href="#icon-tower"/></svg></span>
         <span>Leo Tháp</span>
@@ -111,6 +115,14 @@
 <section id="setup" class="screen panel" hidden aria-labelledby="setup-title">
   <div class="section-head"><div><p class="eyebrow" id="setup-mode">Đấu với máy</p><h2 id="setup-title">Chuẩn bị trận đấu</h2></div><button id="setup-back" class="icon-button" type="button" aria-label="Quay lại" title="Quay lại"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg></button></div>
   <div class="setup-grid" role="region" aria-label="Nhân vật, sân đấu và luật trận" tabindex="0">
+    <fieldset id="net-panel" hidden>
+      <legend>Đối kháng Online · WebRTC</legend>
+      <div><label>Mã phòng <input id="net-code" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Để trống để tạo"></label>
+      <button id="net-copy" type="button" hidden>Sao chép mã</button>
+      <button id="net-leave" type="button" hidden>Hủy phòng</button>
+      <span id="net-status" role="status"></span></div>
+      <small>Chọn võ sĩ trước khi tạo hoặc vào phòng. Chủ phòng chọn sân và luật. Trận bắt đầu khi cả hai tải xong. Chỉ chia sẻ mã với người bạn tin cậy. PeerJS ghép phòng, hai máy kết nối trực tiếp và có thể thấy IP của nhau.</small>
+    </fieldset>
     <fieldset class="offline-settings" id="offline-settings" hidden aria-describedby="offline-device-status">
       <legend>Thiết bị điều khiển</legend>
       <div class="offline-options">
@@ -173,7 +185,7 @@
 </section>
 <section id="battle" class="screen" hidden aria-label="Sàn đấu">
   <div class="battlebar">
-    <span id="arena-name"></span>
+    <span id="arena-name"></span><span id="net-ping" hidden></span>
     <nav class="battle-tools" aria-label="Điều khiển trận đấu">
       <button id="battle-home" class="icon-button battle-tool" type="button" aria-label="Trang chủ" title="Trang chủ"><svg class="icon" aria-hidden="true"><use href="#icon-home"/></svg></button>
       <button id="back-setup" class="icon-button battle-tool" type="button" aria-label="Chọn lại luật" title="Chọn lại luật"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg></button>
@@ -222,6 +234,7 @@
           <p id="overlay-detail"></p>
           <div class="overlay-actions">
             <button id="resume" class="icon-button primary" type="button" aria-label="Tiếp tục" title="Tiếp tục"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg></button>
+            <button id="net-return" type="button" class="primary" hidden>Về phòng Online</button>
             <button id="rematch" class="icon-button" type="button" aria-label="Đấu lại" title="Đấu lại"><svg class="icon" aria-hidden="true"><use href="#icon-reset"/></svg></button>
             <button id="tower-next" class="tower-action primary" type="button" hidden>Tầng tiếp theo</button>
             <button id="tower-restart" class="tower-action primary" type="button" hidden>Leo lại từ đầu</button>

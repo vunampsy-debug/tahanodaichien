@@ -73,7 +73,7 @@ window.tahanoBack=()=>{
   if (download.open) byId("cancel-art").click();
   else if (dialog) dialog.close();
   else if (screen==="setup") show("home");
-  else if (game?.phase==="matchEnd") show("setup");
+  else if (net || game?.phase==="matchEnd") show("setup");
   else if (game) setPause(!paused);
   else return false;
   return true;

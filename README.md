@@ -63,3 +63,11 @@ Dùng JDK 17 hoặc 21, Android SDK Platform 35 và Build Tools 35. Cấu hình 
 Bản chính có applicationId app.vercel.tahanodaichien. Chỉ cần phát hành lại APK khi thay đổi phần Android, ví dụ quyền, biểu tượng, địa chỉ máy chủ hoặc tính năng native. Tăng versionCode, đổi versionName trong android/build.gradle và ký bằng khóa cũ. Không thay khóa khi nâng cấp.
 
 Khóa ký được lưu ngoài repo trong thư mục .android/tahano-release của tài khoản Windows tạo bản đầu. Sao lưu tahano.p12 vào kho riêng được mã hóa và lưu mật khẩu trong trình quản lý mật khẩu an toàn. password.dpapi chỉ dùng được với tài khoản và máy đã mã hóa. Dùng PowerShell 7 trên máy gốc để chuyển mật khẩu trực tiếp vào kho bí mật, tránh ghi ra màn hình, lịch sử lệnh hay log. Khi chuyển máy, khôi phục khóa trước khi chạy script và cung cấp đường dẫn khóa cùng mật khẩu bằng TAHANO_STORE và TAHANO_PASSWORD cho Gradle assembleRelease. Alias là tahano. Kiểm tra dấu vân tay chứng chỉ giống bản trước. Không commit khóa, mật khẩu hay APK.
+
+## Đối kháng Online 1v1
+
+Mở **Online 1v1** rồi chọn võ sĩ. Chủ phòng để trống mã, chọn sân và luật rồi bấm **Tạo phòng**. Người còn lại nhập mã 8 ký tự, chọn võ sĩ và bấm **Vào phòng**. Mã chờ tối đa 5 phút. Hai máy phải cùng phiên bản. Giữ game ở phía trước và xoay ngang khi chơi trên điện thoại. Trở về màn hình chọn sẽ ngắt kết nối. Muốn chơi lại thì tạo phòng mới.
+
+- Chỉ tải PeerJS 1.5.5 khi vào phòng. Thư viện lưu trong public cùng giấy phép MIT. Dịch vụ công khai của PeerJS ghép phòng. WebRTC dùng STUN của Google và kênh dữ liệu trực tiếp, không có máy chủ TURN dự phòng. Người cùng phòng có thể biết IP của bạn. Chỉ đưa mã cho người tin cậy. Thử đổi mạng nếu không ghép được.
+- Mô phỏng chạy 60 bước/giây với cùng hạt giống ngẫu nhiên. Mỗi bên gửi thao tác theo số bước, dự đoán phím đang giữ tối đa 9 bước và tính lại khi dự đoán sai. Khi vượt giới hạn, game đợi đầu vào. Số ms hiển thị là thời gian khứ hồi đã làm mượt. Đây là chế độ giao hữu, không có máy chủ trọng tài hoặc chống gian lận.
+- Chạy `node tools/verify-online.cjs` để đối chiếu 21 võ sĩ từ hai phía với 8 bước trễ. Kiểm tra thực tế bằng hai trình duyệt trên cùng bản dựng, đối chiếu máu và kết quả, sau đó thoát một phía để xác nhận phía còn lại về màn hình ghép phòng.

@@ -913,7 +913,7 @@ dialog::backdrop { background: #050b19d9; }
 }
 @media (pointer:coarse) and (orientation:landscape) {
   .hero-copy { width:100%; padding:8px 3%; }
-  .hero-actions { display:grid; grid-template-columns:1.32fr 1fr 1fr 1.36fr 1fr 1fr; gap:4px; max-width:810px; }
+  .hero-actions { display:grid; grid-template-columns:1.32fr 1fr 1fr 1fr 1.36fr 1fr 1fr; gap:4px; max-width:810px; }
   .hero-actions .hero-mode,.hero-actions .primary { min-width:0; }
   .hero-actions .primary { padding:4px 7px; font-size:clamp(12px,2vw,17px); }
   .hero-mode > span:not(.hero-mode-face) { font-size:clamp(10px,1.54vw,14px); }
@@ -1001,3 +1001,29 @@ dialog::backdrop { background: #050b19d9; }
 .load-versus img { max-width:100%; width:min(25vw,32dvh,144px); aspect-ratio:1; object-fit:contain; background:linear-gradient(transparent,#ffc94735); border-bottom:3px solid var(--gold); }
 .load-versus figure:last-child img { transform:scaleX(-1); background:linear-gradient(transparent,#53dffc35); border-color:var(--cyan); }
 .load-versus strong { font:italic 700 clamp(30px,7vh,54px)/1 Arial,sans-serif; color:var(--gold); text-shadow:0 4px #843d16; }
+
+#choose-online .hero-mode-face,#net-ping,#net-panel legend {color:#6ae7ef}
+#net-panel {grid-column:1/-1;min-width:0;border:1px solid var(--line);padding:10px}
+#net-panel div,#net-panel label {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#net-panel input {width:164px;padding:8px;background:#08192b;border:1px solid #4c7991;color:white;font:bold 18px monospace;text-transform:uppercase}
+#net-panel input::placeholder {font:14px sans-serif;text-transform:none}
+#net-panel small {display:block;margin-top:8px;color:#bfd6e7;line-height:1.5}
+#net-status {color:#ffce60}
+#net-ping {white-space:nowrap;font-size:.85rem}
+#battle:has(#net-ping:not([hidden])) #arena-name {display:none}
+.setup-grid:has(#net-panel:not([hidden])) [inert] {opacity:.65}
+
+#net-panel.joining ~ .lineup {grid-column:1/-1}
+#net-panel.joining ~ #match-settings {display:none}
+#net-panel input:read-only {color:#ffce60;letter-spacing:3px}
+@media (max-height:500px) and (orientation:landscape) {
+  .hero-copy {width:100%;padding:8px 3%}
+  .hero-actions {display:grid;grid-template-columns:1.32fr 1fr 1fr 1fr 1.36fr 1fr 1fr;gap:4px}
+  .hero-actions .hero-mode,.hero-actions .primary {min-width:0}
+  .hero-actions .primary {padding:4px;font-size:clamp(12px,2vw,17px)}
+  .hero-mode > span:not(.hero-mode-face) {font-size:clamp(10px,1.54vw,14px)}
+  #net-panel {padding:6px;font-size:13px;margin:0}
+  #net-panel small {line-height:1.3;font-family:system-ui,sans-serif;font-size:12px}
+}
+
+#setup:has(#net-panel:not([hidden])) #mobile-lineup #lineup0::before {content:"Bạn"}
