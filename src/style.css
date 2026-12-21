@@ -475,7 +475,7 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
 .clock { align-self: start; padding: clamp(4px, .65cqi, 8px) 3px; text-align: center; }
 .clock b { display: block; color: var(--gold); font-size: clamp(16px, 3cqi, 34px); line-height: 1.5; }
 .clock span { display: block; color: var(--soft); font-size: clamp(9px, 1.18cqi, 13px); line-height: 1.4; white-space: nowrap; }
-.score { color: var(--gold); font-family: Tahoma, Arial, sans-serif; letter-spacing: .08em; }
+.score { color: var(--gold); font-family: var(--arcade); letter-spacing: .08em; }
 .cpu .score { color: var(--cyan); }
 .meter { position: relative; display: flex; overflow: hidden; border: 1px solid #42617c; background: #030d1a; }
 .meter > span { display: block; width: 100%; height: 100%; }
@@ -1000,13 +1000,13 @@ dialog::backdrop { background: #050b19d9; }
 .load-versus figure:last-child figcaption { color:var(--cyan); }
 .load-versus img { max-width:100%; width:min(25vw,32dvh,144px); aspect-ratio:1; object-fit:contain; background:linear-gradient(transparent,#ffc94735); border-bottom:3px solid var(--gold); }
 .load-versus figure:last-child img { transform:scaleX(-1); background:linear-gradient(transparent,#53dffc35); border-color:var(--cyan); }
-.load-versus strong { font:italic 700 clamp(30px,7vh,54px)/1 Arial,sans-serif; color:var(--gold); text-shadow:0 4px #843d16; }
+.load-versus strong { font:italic 700 clamp(30px,7vh,54px)/1 var(--arcade); color:var(--gold); text-shadow:0 4px #843d16; }
 
 /* Tahano — sàn đấu */
 :root {
   --bg:#070f16; --panel:#0d1a23; --well:#07131d; --line:#304755;
   --gold:#ffb632; --cyan:#59e6d7; --fg:#f5f7f4; --soft:#bed0db;
-  --rim:none; --ui:"Segoe UI",Tahoma,Arial,sans-serif;
+  --rim:none; --ui:var(--arcade);
   scrollbar-color:#577480 var(--well);
 }
 body {background:#070f16}
@@ -1089,11 +1089,11 @@ dialog::backdrop {background:#020914cf}
 .net-host p,#net-panel>small {color:var(--soft);line-height:1.55}
 .net-gate button {min-height:50px;font-size:18px}
 #net-join {background:var(--cyan);color:var(--ink)}
-#net-code {min-width:0;width:100%;background:#071520;border:1px solid #587180;padding:8px 14px;font:bold 21px monospace;letter-spacing:.12em;text-transform:uppercase}
+#net-code {min-width:0;width:100%;background:#071520;border:1px solid #587180;padding:8px 14px;font:21px var(--arcade);letter-spacing:.12em;text-transform:uppercase}
 #net-code::placeholder {color:#aec5ce;font:16px var(--ui);letter-spacing:0;text-transform:none}
 #net-panel>small {display:block;margin-top:12px}
 .net-room {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-#net-room-code {font:bold 17px monospace;color:var(--cyan);letter-spacing:.07em}
+#net-room-code {font:17px var(--arcade);color:var(--cyan);letter-spacing:.07em}
 #net-leave {margin-left:auto}
 #net-status {color:#ffd07b;margin-top:8px}
 #net-status:empty {display:none}
@@ -1203,4 +1203,55 @@ dialog::backdrop {background:#020914cf}
 @media(prefers-reduced-motion:no-preference) {
   #home .hero-actions {animation:enter-menu .28s ease-out}
   @keyframes enter-menu {from{transform:translateY(8px);opacity:.75}to{transform:none;opacity:1}}
+}
+
+/* Pixel arcade. Keep artwork and text in separate layers for side changes. */
+.duel-picks > div:last-child img,
+#roster1 :is(.face-options img,.fighter-card img,.fighter-card canvas),
+#setup.online-setup.net-guest-side #roster0 :is(.face-options img,.fighter-card img,.fighter-card canvas),
+#lineup1 img { transform:scaleX(-1) }
+
+:root {
+  --step:polygon(0 6px,3px 6px,3px 3px,6px 3px,6px 0,calc(100% - 6px) 0,calc(100% - 6px) 3px,calc(100% - 3px) 3px,calc(100% - 3px) 6px,100% 6px,100% calc(100% - 6px),calc(100% - 3px) calc(100% - 6px),calc(100% - 3px) calc(100% - 3px),calc(100% - 6px) calc(100% - 3px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 3px),3px calc(100% - 3px),3px calc(100% - 6px),0 calc(100% - 6px));
+  --bevel:inset 0 3px #ffffff36,inset 3px 0 #ffffff12,inset -3px 0 #04102342,inset 0 -5px #020e2366;
+}
+body :is(button,select,input,dialog,kbd,.fighter-card,.duel-picks,.face-options label,.offline-options label,.net-gate,.load-inner progress) {border-radius:0}
+#shell :is(button,select,h1,h2,h3,strong,b,legend,label,span,small,dd,dt),dialog * {
+  font-weight:400;font-style:normal;letter-spacing:normal
+}
+#home .hero-mode .pixel-icon {width:24px;height:24px;stroke:none;shape-rendering:crispEdges;filter:drop-shadow(0 2px #08142c66)}
+#home .versus-menu .pixel-icon {width:36px;height:36px}
+#home .hero-mode,#home .versus-menu .hero-mode,
+#setup button:not(.roster-systems button),dialog button,.topbar button,.battlebar button {
+  clip-path:var(--step);box-shadow:var(--bevel)
+}
+#home .hero-mode {background:#173350;border-color:#6588aa}
+#home .solo-menu .hero-mode span {text-shadow:2px 2px #041324}
+#home .hero-mode:hover:not(:disabled) {filter:brightness(1.18)}
+#home .hero-mode:focus-visible,#setup button:focus-visible,dialog button:focus-visible,.topbar button:focus-visible,.battlebar button:focus-visible {
+  box-shadow:inset 0 0 0 3px white,inset 0 0 0 5px #14233c
+}
+#shell button:active:not(:disabled) {box-shadow:inset 0 4px #0005}
+#setup .offline-options label,.net-gate>div,.duel-picks>div,dialog {box-shadow:var(--bevel)}
+#setup .offline-options input {appearance:none;background:#081527;border:2px solid #92adc1;border-radius:0}
+#setup .offline-options input:checked {background:var(--gold);box-shadow:inset 0 0 0 3px #231820;border-color:var(--gold)}
+#setup .offline-options label:focus-within {outline:2px solid white}
+#setup .face-options label:has(input:checked) {outline:2px solid var(--gold);outline-offset:-2px}
+#setup #roster1 .face-options label:has(input:checked),#setup.net-guest-side #roster0 .face-options label:has(input:checked) {outline-color:var(--cyan);background:#13575a}
+#net-code {box-shadow:inset 3px 3px #020c18}
+.hero::after {content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 3px,#01092424 3px 4px);z-index:0}
+.hero-actions,.hero-credit {z-index:1}
+@media(max-height:540px),(max-width:900px){
+  #home .hero-mode .pixel-icon {width:18px;height:18px}
+  #home .versus-menu .pixel-icon {width:24px;height:24px}
+  #home .solo-menu .hero-mode span {font-size:clamp(10px,1.5vw,12px)}
+  #setup .offline-options label {gap:4px}
+  #setup .offline-options input {width:14px;height:14px}
+}
+@media (max-height:480px) and (orientation:landscape) {
+  #setup.net-select .setup-grid {row-gap:4px}
+  #setup.net-select #player-label {position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+  #setup.net-select .duel-picks img {width:38px}
+  #setup.net-select .roster-systems {margin:0 0 4px}
+  #setup.net-select .face-options {margin-top:0}
 }

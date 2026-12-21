@@ -1,7 +1,7 @@
 # Tahano Đại Chiến
 
 ## Trải nghiệm
-Vào trận bằng hai nút lớn Đấu Online và 1v1 cùng máy. Năm chế độ và tiện ích còn lại nằm thành hàng phía dưới. Giữ logo pixel và tranh sân trường, dùng chữ hệ thống cho hướng dẫn và luật dài.
+Vào trận bằng hai nút lớn Đấu Online và 1v1 cùng máy. Năm chế độ và tiện ích còn lại nằm thành hàng phía dưới. Giữ logo pixel và tranh sân trường, dùng JFC Minecraft cho cả menu, hướng dẫn và luật. Biểu tượng vẽ theo lưới pixel, viền bậc thang, bóng cứng. Ảnh P1 nhìn sang phải và P2 nhìn sang trái, kể cả khi khách Online dùng khung chọn thứ nhất.
 
 ## Màu và tỷ lệ
 Nền xanh mực #07131D, chữ #F5F7F4. Vàng #FFB632 đánh dấu P1 và thao tác chính. Xanh ngọc #59E6D7 đánh dấu P2. Trạng thái có chữ đi kèm màu. Thứ tự P1 phía trái, P2 phía phải trên cả hai máy. Tối đa 8 võ sĩ một hàng trên máy tính. Nút chính nằm ngoài phần nội dung cuộn.
