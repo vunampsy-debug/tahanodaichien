@@ -34,6 +34,9 @@ const FRENZY_FLOORS = [
   {...TOWER_FLOORS[7],difficulty:"nightmare",rage:60,boss:true},
   {...TOWER_FLOORS[8],rage:75,boss:true},
   {...TOWER_FLOORS[9],rage:RULES.rageMax},
+  {fighter:"manhhung",stage:"stadium",difficulty:"nightmare",rage:100,boss:true},
+  {fighter:"huongly",stage:"park",difficulty:"nightmare",rage:100,boss:true},
+  {fighter:"thuhien",stage:"campus",difficulty:"nightmare",rage:100,boss:true},
 ];
 const TOWER_CAMPAIGNS = {
   tower:{name:"Leo Tháp",saveKey:"tahano.tower.v1",rules:TOWER_RULES,floors:TOWER_FLOORS},

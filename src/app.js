@@ -65,6 +65,18 @@ const hud = [0, 1].map(i => Object.fromEntries(
   ["name","hp","rage","rage-meter","guard","form","score","vital"].map(id => [id,byId(id+i)])
 ));
 const elementDescriptions={
+  manhhung:{
+    skill:"Khi Nộ, giảm 20% sát thương và phản 25% sát thương trực tiếp thực nhận. Đỡ hoặc trúng đòn tích tối đa 5 Động năng. Mỗi điểm tăng 5% sát thương thường và giảm 10% lực đẩy.",
+    blast:"Thả táo sau 0,5 giây trong tầm 500 px. Gây 45 + 8% máu tối đa và 10 mỗi điểm đã tích. Đủ 5 điểm tăng bán kính từ 100 lên 150 px và choáng 1 giây."
+  },
+  huongly:{
+    skill:"Nộ bắt đầu với 20 ngân sách. Đấm +10, đá +15, đỡ +5, mỗi giây +3. Mốc 20/40/60/80 lần lượt thêm 15% tốc đánh, 15% di chuyển, 15% hút máu và 20% sát thương thường.",
+    blast:"5 nốt × 8 và sóng âm 25 + 5% máu tối đa, tầm 650 px. Tiêu hết ngân sách, mỗi 10 điểm thêm 4 sát thương. Đủ 100, sóng trúng hồi 10% HP tối đa và choáng 1,5 giây."
+  },
+  thuhien:{
+    skill:"Khi Nộ, giao nhiệm vụ mỗi 3 giây. Trễ mất 10 + 2% HP tối đa, giảm 10% tốc chạy, 10% tốc đánh và 5% sát thương mỗi lần, tối đa 3. Đạt giảm một lần trễ.",
+    blast:"Đóng dấu sau 0,45 giây trong tầm 600 px. Gây 40 + 5% HP tối đa, cộng 25 + 2% mỗi lần trễ rồi xóa tích lũy. Trễ 2/3 lần choáng 1/1,5 giây. Đủ 3 trừ thêm 20 Nộ."
+  },
   raika:{
     skill:"Khi Nộ, mỗi đòn thường trúng đích tích 1 điện, tối đa 4. Mỗi điện tăng 5% tốc độ đánh.",
     blast:"Khóa vị trí địch trong tầm 500 px. Sau 0,5 giây, sét đánh trong bán kính 85 px gây 36 sát thương cộng 10 mỗi điện. Tiêu hết điện, đủ 4 điện sẽ gây choáng."
@@ -244,7 +256,7 @@ function showFighter(side) {
   const percent=(fraction,health="máu tối đa")=>`${(fraction*100).toLocaleString("vi-VN")}% ${health}`;
   const time=ms=>(ms/1000).toLocaleString("vi-VN");
   function special(action) {
-    if (profile.element) return profile[action]+" · "+elementDescriptions[profile.element][action];
+    if (elementDescriptions[id]) return profile[action]+" · "+elementDescriptions[id][action];
     if (profile.healingZone && action==="blast") {
       const {radius,duration,heal,maxHpFraction,interval,enemyDamageScale}=profile.healingZone;
       return `${profile.blast} · Vùng bán kính ${radius} px trong ${time(duration)} giây hoặc đến khi hết Nộ. Hồi cho người thi triển ${heal} HP + ${percent(maxHpFraction)} mỗi ${time(interval)} giây ở trong vùng. Cả hai giữ ít nhất 1 HP trong vùng và đối thủ gây ít hơn ${Math.round((1-enemyDamageScale)*100)}% sát thương khi ở trong vùng.`;
@@ -324,7 +336,7 @@ function showFighter(side) {
   }
   for (const [label, value] of [
     ["Sát thương", `Đấm ${profile.damage.punch} · Đá ${profile.damage.kick}`],
-    profile.element ? ["Nội tại",special("skill")] :
+    elementDescriptions[id] ? ["Nội tại",special("skill")] :
       profile.recovery ? ["Nội tại", `${profile.skill} · ${recoveryText(profile.recovery)}`] :
       profile.meow ? ["Nội tại", `${profile.skill} · ${meowText(profile.meow)}`] :
       profile.rageWard ? ["Nội tại", `${profile.skill} · ${rageWardText(profile.rageWard)}`] :
@@ -814,10 +826,11 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,pr
   byId("guide-pickle").hidden=!player.punchPassive || passiveBlast;
   byId("guide-kim").hidden=!player.rageNormalMultiplier;
   const passiveGuide=byId("guide-rage-passive");
-  passiveGuide.hidden=!player.element && !player.rageBoost && !player.rageWard && !player.meow && !player.recovery && !passiveBlast;
+  const description=elementDescriptions[cast[net?.side ?? 0].id];
+  passiveGuide.hidden=!description && !player.rageBoost && !player.rageWard && !player.meow && !player.recovery && !passiveBlast;
   if (!passiveGuide.hidden) {
     passiveGuide.querySelector("dt").textContent=passiveBlast ? player.blast : player.skill;
-    passiveGuide.querySelector("dd").textContent=player.element ? elementDescriptions[player.element].skill :
+    passiveGuide.querySelector("dd").textContent=description ? description.skill :
       passiveBlast ? waterPunchText(player.punchPassive) :
       player.recovery ? recoveryText(player.recovery) : player.meow ? meowText(player.meow) :
       player.rageWard ? rageWardText(player.rageWard) : `Khi Nộ Khí, ${rageBoostText(player.rageBoost)}`;
@@ -1247,6 +1260,21 @@ function drawArenaRings(interpolation, foreground) {
     if (foreground && f.enraged && f.data.id==="lumen" && f.block) {
       effect(f.data,"ward",f.now,x+f.dir*59,y-(f.crouch?62:103),f.crouch?.66:1,.76);
     }
+    if (a?.drop && !foreground) {
+      const progress=clamp(a.time/a.at,0,1), fade=clamp(1-(a.time-a.at)/185,0,1);
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(a.targetX,RULES.ground,a.radius,14,0,0,Math.PI*2);
+      ctx.fillStyle="rgba(213,24,45,.28)";
+      ctx.strokeStyle="#ffce69";
+      ctx.lineWidth=3;
+      ctx.globalAlpha=fade;
+      ctx.fill();
+      ctx.stroke();
+      const size=a.drop==="apple" && a.radius>100 ? 1.35 : 1;
+      effect(a.art,a.drop,a.time,a.targetX,RULES.ground-72*size-310*(1-progress**3),size,fade);
+      ctx.restore();
+    }
     if (a?.element==="raika" && !foreground) {
       if (a.time<500) effect(a.art,"aim",a.time,a.targetX,RULES.ground,1);
       else if (a.time<740) effect(a.art,"bolt",a.time-500,a.targetX,RULES.ground,1,Math.min(1,(740-a.time)/95));
@@ -1568,7 +1596,7 @@ function drawFighter(f, interpolation) {
   const powered=f.enraged || f.action?.enraged;
   if (powered && (!falling || f.animTime<320)) {
     effect(a,"ki-aura",f.now,falling?-25:0,a.auraOffsetY ?? 6,
-      falling?.73:(a.auraScale ?? .86),falling?.64*(1-f.animTime/320):.74);
+      falling?.73:(a.auraScale ?? .86)*(a.id==="thuhien" || a.id==="huongly" ? 1+.03*Math.sin(f.now/145) : 1),falling?.64*(1-f.animTime/320):.74);
   }
   const pose=bodyPose(f);
   const [dx,dy]=a.offsets[pose.frame];
@@ -1641,7 +1669,7 @@ function draw(interpolation=1) {
     ctx.translate(p.x,p.y);
     ctx.scale(flight.upright ? 1 : p.dir,1);
     const travel=p.shot?.maxHpFraction ? flight.accent ?? flight.travel : flight.travel;
-    effect(a,p.burst?flight.impact:travel,p.burst?166-p.left:p.elapsed,0,0,flight.scale,p.burst?clamp(p.left/125,0,1):1);
+    effect(a,p.burst?flight.impact:travel,p.burst?166-p.left:p.elapsed,0,0,flight.scale*(p.shot?.finale ? 1.5 : 1),p.burst?clamp(p.left/125,0,1):1);
     ctx.restore();
   }
   if (!touch.classList.contains("light")) for(const p of game.particles) {
@@ -1710,6 +1738,19 @@ function updateHUD() {
   for(const f of game.fighters) {
     const h=hud[f.i];
     updateElementMeter(h,f);
+    const t=f.assignment;
+    if (t) {
+      if (!h.task) {
+        h.task=document.createElement("span");
+        h.task.className="task";
+        h.vital.after(h.task);
+      }
+      const [label,goal,progress]=assignments[t.index];
+      const done=progress(t)>=goal;
+      h.task.hidden=false;
+      h.task.classList.toggle("done",done);
+      hudText(h.task,(done?"Đạt":label+" "+progress(t)+"/"+goal)+" · "+Math.ceil((t.until-f.now)/1000)+"s · Trễ "+f.late);
+    } else if (h.task) h.task.hidden=true;
     h.hp.style.width=(100*f.hp/f.maxHp)+"%";
     const meter=h["rage-meter"];
     const amount=Math.round(f.rage);
@@ -1724,7 +1765,9 @@ function updateHUD() {
     h.form.classList.toggle("weakened",weakened);
     const releaseAt=f.fireRing?.releaseAt;
     const zone=f.healingZone;
-    hudText(h.form,f.rootUntil>f.now ? "BỊ TRÓI" :
+    hudText(h.form,f.enraged && f.data.id==="manhhung" ? "ĐỘNG NĂNG "+f.kinetic+"/5" :
+      f.enraged && f.data.id==="huongly" ? "QUỸ "+Math.floor(f.budget)+"/100" :
+      f.rootUntil>f.now ? "BỊ TRÓI" :
       f.garden ? "VƯỜN "+Math.ceil((f.garden.expiresAt-f.now)/1000)+"s" :
       zone ? `CHÚ TÂM ${Math.max(1,Math.ceil((zone.endsAt-f.now)/1000))}s` :
       releaseAt!=null ? `FLAME ON! ${Math.max(1,Math.ceil((releaseAt-f.now)/1000))}s` :

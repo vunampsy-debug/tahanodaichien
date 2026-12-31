@@ -1281,3 +1281,32 @@ body :is(button,select,input,dialog,kbd,.fighter-card,.duel-picks,.face-options 
 @container(max-width:390px){
   #setup .random-pick span {display:none}
 }
+
+/* Keep full names readable in both player slots, even with honorifics. */
+#setup .fighter-card :is(h3,dd),.fighter-name,.load-versus figcaption,
+.duel-picks b,#setup #mobile-lineup button,.tower-floors b {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  max-width: 100%;
+  min-width: 0;
+  height: auto;
+}
+.duel-picks {grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+.duel-picks>div,.duel-picks>div>div,.fighter-card>div {min-width:0}
+#setup #mobile-lineup button {flex:1 1 0;line-height:1.25;gap:4px}
+.fighter-details:has(.task:not([hidden])) :is(.score,.cpu-label) {display:none}
+.fighter-details:has(.task:not([hidden])) {white-space:normal;line-height:1.15}
+.fighter-hud .task {
+  background:#101a2bf2;color:#ffdf82;text-align:center;
+  font:700 clamp(9px,1.38cqi,15px)/1.2 var(--ui);
+  border:1px solid currentColor;padding:2px;overflow-wrap:anywhere;
+}
+.fighter-hud .task.done {color:#92ffbb}
+@container (max-width: 590px) {
+  .fighter-hud .fighter-name {font-size:clamp(10px,1.95cqi,12px)}
+}
+
+.practice-fighters select {max-width:100%;min-width:0}
+
+.fighter-details:has(.task:not([hidden])) > [id^="vital"] {white-space:nowrap}
