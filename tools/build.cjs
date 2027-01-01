@@ -95,9 +95,15 @@ const healthPickup = asset(/^health-pickup-jade\.[a-f0-9]+\.webp$/);
 const font = asset(/^minecraft-f2d\.[a-f0-9]+\.woff$/);
 const css = readSource("style.css").replace("/* FONT */", font);
 // Keep classic-script scopes and load order, but ship one atomic HTML response.
-const modules = ["assets.js","engine.js","tower.js","story-content.js","story.js","story-combat.js","gamepad.js","online.js","app.js","mobile.js"];
+const modules = ["assets.js","engine.js","tower.js","story-content.js","story.js","story-combat.js","gamepad.js","controls.js","online.js","economy.js","account.js","app.js","mobile.js"];
+const web=JSON.parse(process.env.FIREBASE_WEB_CONFIG||"null");
+if(web && (web.projectId!=="balowellbeing"||web.authDomain!=="balowellbeing.firebaseapp.com"||
+  web.appId!=="1:342232674057:web:43e64be45ff34963cb2dd8" || !web.apiKey))throw Error("Sai cấu hình Job Fighters Classic");
+if(!web && process.env.VERCEL_ENV==="production")throw Error("Thiếu FIREBASE_WEB_CONFIG");
+const clientConfig=web && Object.fromEntries(["apiKey","projectId","authDomain","appId","messagingSenderId"].map(k=>[k,web[k]]));
 const scripts = modules.map(source => {
-  const code = source === "assets.js" ? webAssets : readSource(source);
+  const code = source === "assets.js" ? webAssets : source==="account.js" ?
+    "const JFC_WEB="+JSON.stringify(clientConfig).replaceAll("<","\\u003c")+";\n"+readSource(source) : readSource(source);
   if (/<\/script\b/i.test(code)) throw new Error("Unsafe inline script: " + source);
   return '<script>\n' + code + '\n;document.getElementById("boot").advance();\n</script>';
 }).join("\n");

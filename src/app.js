@@ -460,22 +460,35 @@ for (let side=0;side<2;side++) {
       entry.dataset.system=system;
       entry.dataset.key=searchKey(profile.name);
       entry.append(input,face);
+      entry.addEventListener("click",event=>{
+        if(permitted(id,side)||net||clubBusy)return;
+        event.preventDefault();
+        showClub("store");
+        fighterPanel(id);
+      });
       choices.append(entry);
     }
   }
   // Filtering never changes a player's pick or sends a network event.
   function refresh(){
     const query=searchKey(search.value);
-    let count=0;
+    let count=0,available=0;
+    const checked=choices.querySelector("input:checked");
+    if(checked && !permitted(checked.value,side))choices.querySelector('input[value="nam"]').checked=true;
     for(const entry of choices.children){
       entry.hidden=!!filter.value && filter.value!==entry.dataset.system || !entry.dataset.key.includes(query);
-      entry.firstElementChild.disabled=entry.hidden;
+      const input=entry.firstElementChild,locked=!permitted(input.value,side);
+      entry.classList.toggle("needs-unlock",locked);
+      entry.title=ROSTER[input.value].name+(locked?" · Mở trong Cửa hàng":"");
+      input.disabled=entry.hidden||locked;
       if(!entry.hidden) count++;
+      if(!input.disabled)available++;
     }
-    randomPick.disabled=!count;
+    randomPick.disabled=!available;
     choices.hidden=!count;
-    status.hidden=!query && !filter.value;
+    status.hidden=!query && !filter.value && !restrictedPick(side);
     status.textContent=count ? count+" võ sĩ" : "Không tìm thấy võ sĩ. Thử tên hoặc hệ khác.";
+    if(restrictedPick(side)&&count)status.textContent=available+"/"+count+" đã có · Mở thêm ở Cửa hàng";
     if(choices.querySelector("input:checked").disabled) status.textContent+=" · Đã chọn "+ROSTER[selectedFighter(side)].name;
   }
   randomPick.onclick=()=>{
@@ -493,7 +506,7 @@ function show(name) {
   if (name!=="battle" && net) leaveOnline();
   const from = screen;
   screen = name;
-  if (name==="setup") {resetFilters.forEach(reset=>reset());warmSelection();}
+  if (name==="setup") {resetFilters.forEach(reset=>reset());updateFighterPick(0);warmSelection();}
   if (name==="home") window.checkTahanoVersion?.();
   screens.forEach(id => { byId(id).hidden = id !== name; });
   if (name === "home") pageHome.setAttribute("aria-current","page");
@@ -718,6 +731,10 @@ function renderTowerSetup() {
 }
 function startTower(checkpoint) {
   if (!artwork || !checkpoint) return;
+  if (!permitted(checkpoint.fighter)) {
+    if (!clubBusy) {showClub("store");fighterPanel(checkpoint.fighter)}
+    return;
+  }
   const campaign=TOWER_CAMPAIGNS[mode], progress=towerProgress[mode];
   const floor=campaign.floors[checkpoint.floor];
   if (selectedFighter(0)!==checkpoint.fighter) {
@@ -799,6 +816,7 @@ function updateOfflineShortcuts() {
 function start(practiceOptions=null) {
   if (mode==="online") return lockPick();
   if (!artwork) return;
+  if (!permitted(selectedFighter(0)))return;
   if (mode==="story") return startRoots();
   if (TOWER_CAMPAIGNS[mode]) {
     startTower(towerOpening(TOWER_CAMPAIGNS[mode],selectedFighter(0)));
@@ -839,11 +857,13 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,pr
   offlineMatch=offlineSession;
   const checkpoint=towerSession?.checkpoint;
   const practiceMatch=Boolean(settings.training);
-  game = new Duel(cast, settings, net ? net.random : Math.random);
+  const rng=storyGenerator(settings);
+  game = new Duel(cast, settings, net ? net.random : rng);
   if (settings.storyIndex!==undefined) {
     game.story=settings.storyIndex<3 ? new RootsBattle(settings.storyIndex,settings.challenge) :
       new ChronicleBattle(settings.storyIndex,settings.challenge,roots.bits===63);
     if (settings.challenge) game.fighters[1].rage=RULES.rageMax;
+    beginProof(game,settings,cast[0].id);
   }
   warmCombatFrames(game);
   if (checkpoint) {
@@ -1176,6 +1196,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) window.tahanoPause();
 });
 window.addEventListener("keydown", event => {
+  if(club.open)return;
   if (screen==="setup" && mode==="offline" && !guide.open && !event.repeat &&
       !event.target?.matches?.('input[name="offline-controls"]:not(:checked),select')) {
     const enter=event.code==="Enter" || event.code==="NumpadEnter";
@@ -2130,6 +2151,7 @@ function frame(now) {
       const step=1000/60;
       while(dtCarry>=step) {
         const prior=game.phase;
+        if(game.proof && (prior==="ready"||prior==="fight"))recordControls(game.proof,pad);
         if(net){
           if(!onlineStep(net)){bufferOnline(net);dtCarry=step;break;}
         } else game.step(step,[pad,offlineMatch ? playerInputs[1].pad : game.cpu(step)]);
@@ -2141,7 +2163,7 @@ function frame(now) {
         if(prior==="fight"&&game.phase==="roundEnd") {
           if(game.decidedBy==="K.O.") playSound("ko");
           if(towerFight) settleTowerFloor();
-          if(game.story) settleRoots(game);
+          if(game.story){settleRoots(game);claimStory(game)}
         }
         if(prior!=="matchEnd"&&game.phase==="matchEnd") {
           syncMusic();
@@ -2288,4 +2310,5 @@ function loadArtwork() {
   byId("loading").textContent="";
 }
 loadArtwork();
+setupClub();
 requestAnimationFrame(frame);

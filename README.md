@@ -25,6 +25,20 @@ Kết nối tay cầm theo bố cục chuẩn Xbox hoặc PlayStation, mở game
 
 **Đối Kháng Offline** cho hai người chơi trên cùng máy. Thiết bị xác nhận trước nhận Người 1. Bấm **A / ✕** trên từng tay cầm, hoặc **Enter** trên bàn phím trong chế độ bàn phím và tay cầm. Với **2 bàn phím**, cắm bàn phím ngoài rồi dùng **Space** để đăng ký cụm **WASD** và **Enter** để đăng ký cụm **phím hướng**. Trình duyệt phân lượt theo cụm phím đã chọn. Dùng **Ghép lại thiết bị** để đổi thứ tự trước khi vào trận.
 
+## Tài khoản và bộ sưu tập
+
+Chọn **Đăng nhập** bằng tài khoản [Job Fighters Classic](https://job-fighters-classic.vercel.app/) qua email và mật khẩu hoặc Google. Mỗi tên miền giữ phiên đăng nhập riêng. Đăng ký và đặt lại mật khẩu áp dụng cho cả hai game. Tahano dùng chung danh tính, có ví FP và kho võ sĩ riêng. Lộ trình cốt truyện và bản lưu leo tháp vẫn nằm trên thiết bị.
+
+- Khách và tài khoản mới có 5 võ sĩ khởi đầu. Đấu với máy, Online, Leo Tháp và Cuồng Nộ dùng những võ sĩ đã có. Phòng tập, Cốt truyện và 1v1 cùng máy cho thử đủ 27 võ sĩ.
+- Tài khoản mới nhận 300 FP. Vào **Tài khoản** để điểm danh nhận 100 FP mỗi ngày theo giờ Việt Nam. Đăng nhập trước khi vào màn cốt truyện. Lần đầu thắng mỗi màn nhận 100 FP hoặc 200 FP ở màn trùm, kèm đối thủ nếu chưa có. Từ ngày sau, mỗi màn có thể nhận thêm 20 FP một lần mỗi ngày. Máy chủ phát lại thao tác để kiểm tra chiến thắng trong tối đa 10 phút thi đấu.
+- **Cửa hàng** bán trực tiếp võ sĩ và hai loại hộp. Hộp thường giá 100 FP, hộp đặc biệt giá 1.000 FP chỉ gồm S trở lên. Xem tỷ lệ trước khi mua và mở ở **Kho đồ**. Hộp bỏ qua võ sĩ đã có, tính lại tỷ lệ theo nhóm còn lại và hoàn đủ FP khi hết lựa chọn.
+
+### Cấu hình và kiểm tra tài khoản
+
+Dùng `FIREBASE_WEB_CONFIG` dạng JSON của ứng dụng web Job Fighters Classic thuộc dự án `balowellbeing`. Chỉ các trường Web SDK công khai được nhúng lúc build. Cho phép tên miền triển khai trong Firebase Authentication. Máy chủ gọi `accountInit` và `accountRefresh` của Job Fighters với Firebase ID token, dùng UID đã xác minh để truy cập dữ liệu Tahano ở Vercel Blob riêng tư qua `BLOB_READ_WRITE_TOKEN`. Giữ token Blob trên máy chủ. Build cục bộ thiếu cấu hình Firebase vẫn chơi được dưới dạng khách.
+
+Chạy `node tools/verify-account.cjs` để kiểm tra ví, tranh chấp giao dịch và phần thưởng. Sau khi build, chạy `node tools/verify-mobile.cjs --account` với Chrome để kiểm tra giao diện bằng kho tạm. Thêm `--emulator` nếu Firebase Auth Emulator dự án `demo-tahano` đang chạy ở cổng 9099. Dùng `--firebase` để kiểm tra tải Web SDK thật mà không đăng nhập.
+
 ## Cốt truyện · Hồi chuông thứ mười ba
 
 Chọn **Cốt truyện** để tiếp tục từ màn đã mở trên thiết bị. Có 6 chương, mỗi chương gồm 3 trận với đối thủ Kỳ Ảo. Chọn một trong 27 võ sĩ trước từng trận. Mỗi trận có một hiệp, không giới hạn thời gian, hồi đầy máu và về dạng thường. Sau khi đỡ chuẩn, bấm Nộ trong 500 ms để Bẻ nhịp một lần mỗi trận.

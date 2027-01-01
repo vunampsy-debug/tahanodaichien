@@ -7,6 +7,7 @@ const netVersion=document.querySelector('meta[name="build"]').content;
 const netLimit=15;
 const panel=document.getElementById("net-panel");
 function onlineSetup(message=""){
+  byId("wallet").hidden=!!net;
   const lobby=net?.phase==="lobby", selecting=lobby || net?.phase==="loading";
   const setup=byId("setup");
   setup.classList.toggle("net-active",!!net);
@@ -51,17 +52,33 @@ function sendPick(s){
   s.channel.send({pick:s.id});
   updatePicks(s);
 }
-function lockPick(){
+async function checkPick(body) {
+  const reply=await fetch("/api/account",{method:"POST",headers:body.op==="pick"?await bankHeaders():{"Content-Type":"application/json"},
+    body:JSON.stringify(body),signal:AbortSignal.timeout(12000)});
+  if(!reply.ok)throw Error();
+  return reply.json();
+}
+async function lockPick(){
   const s=net;
-  if(!s||s.phase!=="lobby"||s.locked)return;
+  if(!s||s.phase!=="lobby"||s.locked||!permitted(s.id))return;
   s.locked=true;
-  s.channel.send({lock:s.id});
+  onlineSetup("Đang xác nhận võ sĩ…");
+  try {
+    const ticket=STARTERS.includes(s.id)?null:(await checkPick({op:"pick",challenge:s.peerChallenge,id:s.id})).ticket;
+    if(net!==s)return;
+    s.channel.send({lock:s.id,ticket});
+  } catch {
+    if(net!==s)return;
+    s.locked=false;
+    onlineSetup("Chưa xác nhận được võ sĩ. Kiểm tra tài khoản hoặc chọn võ sĩ khởi đầu.");
+    return;
+  }
   onlineSetup("Chờ đối thủ sẵn sàng");
   updatePicks(s);
   startIfReady(s);
 }
 function startIfReady(s){
-  if(!s.locked||!s.otherLocked)return;
+  if(s.phase!=="lobby"||!s.locked||!s.otherLocked||!s.accepted)return;
   s.cast=(s.side?[s.other,s.id]:[s.id,s.other]).map(id=>ASSETS.fighters[id]);
   s.phase="rules";
   if(!s.side){
@@ -168,7 +185,8 @@ function acceptChannel(s,channel){
   s.channel=channel;
   s.phase="hello";
   s.last=performance.now();
-  channel.send({version:netVersion,id:s.id});
+  s.challenge=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,"0")).join("");
+  channel.send({version:netVersion,id:s.id,challenge:s.challenge});
 }
 function lostChannel(s){
   if(net!==s)return;
@@ -273,6 +291,8 @@ function receiveOnline(s,m){
   if(s.phase==="hello"){
     if(m.version!==netVersion)return s.fail("Hai máy khác phiên bản. Hãy tải lại game.");
     if(typeof m.id!=="string"||!Object.hasOwn(ASSETS.fighters,m.id))throw Error();
+    if(typeof m.challenge!=="string"||!/^[a-f0-9]{32}$/.test(m.challenge))throw Error();
+    s.peerChallenge=m.challenge;
     s.other=m.id;
     s.phase="lobby";
     s.last=performance.now();
@@ -280,12 +300,31 @@ function receiveOnline(s,m){
     document.querySelector(".setup-grid").scrollTop=0;
     updatePicks(s);
   }else if(s.phase==="lobby"){
+    if(m.accepted===true){
+      if(!s.locked||s.accepted)throw Error();
+      s.accepted=true;
+      return startIfReady(s);
+    }
     const id=m.pick??m.lock;
-    if(s.otherLocked||typeof id!=="string"||!Object.hasOwn(ASSETS.fighters,id))throw Error();
+    if(s.checking||s.otherLocked||typeof id!=="string"||!Object.hasOwn(ASSETS.fighters,id))throw Error();
     s.other=id;
-    s.otherLocked=!!m.lock;
     updatePicks(s);
-    startIfReady(s);
+    if(!m.lock)return;
+    if(m.pick!==undefined)throw Error();
+    s.checking=true;
+    const accept=()=>{
+      if(net!==s)return;
+      s.checking=false;
+      s.otherLocked=true;
+      s.channel.send({accepted:true});
+      updatePicks(s);
+      startIfReady(s);
+    };
+    if(STARTERS.includes(id))accept();
+    else checkPick({op:"verify",id,ticket:m.ticket,challenge:s.challenge}).then(result=>{
+      if(!result.valid)throw Error();
+      accept();
+    }).catch(()=>s.fail("Không xác minh được võ sĩ của đối thủ."));
   }else if(s.phase==="rules"&&s.side)loadOnline(s,m);
   else if(s.phase==="loading"&&m.ready===true){s.remoteReady=true;beginOnline(s);}
   else if(s.phase==="playing"){
@@ -335,19 +374,6 @@ function beginOnline(s){
   byId("cpu-label").textContent=s.side?"P2 · Bạn":"P2";
 }
 
-const netKeys=["left","right","high","crouch","jump","punch","kick","power","block","skill","blast","rage-skill","rage-blast","throw"];
-function validControls(p){
-  const keys=v=>Array.isArray(v)&&v.length<=netKeys.length&&v.every(k=>netKeys.includes(k));
-  return Array.isArray(p)&&p.length===4&&keys(p[0])&&keys(p[1])&&[-1,0,1].includes(p[2])&&
-    Array.isArray(p[3])&&p[3].length<=32&&p[3].every(v=>Array.isArray(v)&&netKeys.includes(v[0])&&keys(v[1]));
-}
-function packControls(input){
-  return [[...input.held],[...input.tap],input.dash,input.chainInputs.slice(0,32).map(v=>[v.action,[...v.held??[]]])];
-}
-function unpackControls([held,tap,dash,chain]){
-  return {held:new Set(held),tap:new Set(tap),dash,chainInputs:chain.map(([action,h])=>
-    action==="punch"||action==="kick"?{action,held:new Set(h)}:{action})};
-}
 // Preserve cycles between fighters, assists and effects. Decoded atlases stay shared.
 const netArt=new Set(Object.values(ASSETS.fighters));
 function copySimulation(value,seen=new Map()){

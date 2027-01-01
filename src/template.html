@@ -84,6 +84,11 @@
 <main id="shell">
 <header class="topbar">
   <div class="brand"><img src="/* BRAND ICON */" width="36" height="36" alt="">Tahano Đại Chiến</div>
+  <nav id="wallet" aria-label="Sưu tập võ sĩ">
+    <button type="button" data-hub="store"><span class="coin" aria-hidden="true"></span><span id="wallet-fp">Cửa hàng</span></button>
+    <button type="button" data-hub="bag"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="#ffc04b" d="M5 1h6v2h2v3H3V3h2zM2 6h12v8H2z"/><path fill="#67301d" d="M6 2h4v2H6zM1 8h14v2H1z"/><path fill="#fff6ba" d="M7 8h2v3H7zM4 5h8v1H4z"/></svg>Kho đồ</button>
+    <button type="button" data-hub="profile"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="#6cebdd" d="M5 1h6v6H5zM4 9h8v2h2v4H2v-4h2z"/></svg><span id="wallet-user">Đăng nhập</span></button>
+  </nav>
   <nav aria-label="Điều khiển trang">
     <button id="page-home" class="icon-button" type="button" aria-label="Trang chủ" title="Trang chủ" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#icon-home"/></svg></button>
     <button id="help" class="icon-button" type="button" aria-label="Điều khiển" title="Điều khiển" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#icon-guide"/></svg></button>
@@ -401,6 +406,14 @@
     <button id="practice-reset" type="button">Đặt lại</button>
     <button id="practice-resume" class="primary" type="button">Tiếp tục</button>
   </div>
+</dialog>
+<dialog id="club" aria-label="Hội quán võ sĩ">
+  <header><div><span class="coin" aria-hidden="true"></span><b id="club-fp">Khách</b></div>
+    <nav aria-label="Hội quán"><button data-hub="store">Cửa hàng</button><button data-hub="bag">Kho đồ</button><button data-hub="profile">Tài khoản</button></nav>
+    <button id="club-close" aria-label="Đóng hội quán">×</button>
+  </header>
+  <div id="club-view"></div>
+  <div id="club-note" role="status"></div>
 </dialog>
 <dialog id="guide" aria-labelledby="guide-title">
   <div class="section-head">

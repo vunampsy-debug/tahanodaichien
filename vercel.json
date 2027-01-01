@@ -46,6 +46,7 @@
     "sin1"
   ],
   "functions": {
+    "api/account.js": {"includeFiles":"src/*.js","maxDuration":30},
     "api/relay.js": {
       "maxDuration": 300
     }

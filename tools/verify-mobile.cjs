@@ -63,7 +63,27 @@ async function until(label, fn, ms=12000) {
   throw Error("Timed out waiting for " + label);
 }
 
-const server = http.createServer((req,res) => {
+const accounts=process.argv.includes("--account");
+const emulator=accounts&&process.argv.includes("--emulator");
+const testStore=accounts && require("./verify-account.cjs").memoryStore();
+const server = http.createServer(async (req,res) => {
+  if(accounts && req.url==="/api/account"){
+    let raw="";
+    for await(const chunk of req)raw+=chunk;
+    res.setHeader("Content-Type","application/json");
+    try {
+      let user;
+      if(emulator){
+        const result=await fetch("http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:lookup?key=fake-api-key",{
+          method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken:req.headers.authorization?.slice(7)})});
+        const record=(await result.json()).users?.[0];
+        if(record)user={uid:record.localId,name:record.displayName};
+      } else if(req.headers.authorization==="Bearer test-local")user={uid:"uid-test",name:"Võ sĩ <QA>"};
+      const data=await require("../lib/player.cjs").account(testStore,JSON.parse(raw),user,"test");
+      res.end(JSON.stringify(data));
+    } catch(e) {res.writeHead(e.publicStatus||500).end(JSON.stringify({error:e.message}))}
+    return;
+  }
   const uri = decodeURIComponent(new URL(req.url,"http://localhost").pathname);
   if(uri==="/version.json" && staged) return res.end(JSON.stringify({version:staged}));
   const file = path.join(dist,uri === "/" ? "index.html" : uri);
@@ -140,6 +160,85 @@ async function run() {
   await pause(350);
   const click=id=>evaluate("byId('"+id+"').click()");
   assert(await evaluate("!performance.getEntriesByType(\x27resource\x27).some(e=>e.name.includes(\x27-body\x27)||e.name.includes(\x27-play.\x27))"),"no fighter sheets should load at home");
+  if(process.argv.includes("--firebase")){
+    await evaluate("document.querySelector('[data-hub=profile]').click()");
+    assert(await evaluate("loadAuth().then(a=>a.auth.app.options.projectId==='balowellbeing' && !!a.sdk.signInWithPopup)"));
+    await capture("club-firebase");
+    if(process.env.TAHANO_TEST_URL){
+      assert.equal(await evaluate("fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'me'})}).then(r=>r.status)"),401);
+    }
+    console.log("Job Fighters Firebase SDK ready",await evaluate("currentBuild"));
+    return;
+  }
+  if(accounts){
+    const tap=selector=>evaluate("document.querySelector("+JSON.stringify(selector)+").click()");
+    const button=attr=>tap("#club-view [data-"+attr+"]");
+    const tab=name=>tap("[data-hub="+name+"]");
+    const settled=()=>until("account",()=>evaluate("!clubBusy"),30000);
+    assert(!process.env.TAHANO_TEST_URL,"Account tests require local mock storage");
+    await settled();
+    if(emulator)await evaluate(`authTask=(async()=>{
+      const base="https://www.gstatic.com/firebasejs/13.0.0/";
+      const [app,sdk]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-auth.js")]);
+      const auth=sdk.getAuth(app.initializeApp({projectId:"demo-tahano",apiKey:"fake-api-key",authDomain:"demo-tahano.firebaseapp.com"}));
+      sdk.connectAuthEmulator(auth,"http://127.0.0.1:9099",{disableWarnings:true});
+      await auth.authStateReady();return {sdk,auth}
+    })();true`);
+    else await evaluate(`loadAuth=async()=>({sdk:{
+      async createUserWithEmailAndPassword(a,email,password){a.currentUser={getIdToken:async()=>"test-local"};return {user:a.currentUser}},
+      async signInWithEmailAndPassword(a,email,password){a.currentUser={getIdToken:async()=>"test-local"}},
+      async signOut(a){a.currentUser=null},async updateProfile(){}
+    },auth:window.testAuth??={currentUser:null}});true`);
+    await viewport(568,320);
+    assert(await evaluate("document.querySelector('.topbar').scrollWidth<=document.querySelector('.topbar').clientWidth+1"));
+    await tab("profile");
+    await capture("club-login");
+    await button("do=signup");
+    const name="qa_"+require("node:crypto").randomBytes(6).toString("hex");
+    const pw=require("node:crypto").randomBytes(16).toString("hex");
+    const login=async()=>{
+      await evaluate("for(const field of byId('join-form').querySelectorAll('input'))field.value=field.name==='email'?'test@example.invalid':field.name==='nickname'?"+JSON.stringify(name)+":"+JSON.stringify(pw)+";byId('join-form').requestSubmit()");
+      await settled();
+      assert(await evaluate("!!player"),await evaluate("byId('club-note').textContent"));
+    };
+    await login();
+    if(emulator)assert.equal(await evaluate("player.name"),name);
+    assert(await evaluate("player.fp===300 && player.owned.length===5"));
+    await button("do=daily");await settled();
+    await capture("club-profile");
+    await viewport(1366,768,false);
+    await tab("store");
+    await capture("club-store");
+    await button("crate=standard");
+    await viewport(844,390);
+    await capture("club-odds");
+    await button("box=standard");await settled();
+    assert(await evaluate("player.fp===300 && player.boxes.standard===1"),await evaluate("byId('club-note').textContent"));
+    await button("crate=standard");await button("open=standard");await settled();
+    await pause(600);
+    await capture("club-reveal");
+    assert(await evaluate("player.owned.length===6"));
+    await tab("store");
+    const id=await evaluate("['aria','sylvia'].find(id=>!player.owned.includes(id))");
+    await button("fighter="+id);await button("buy="+id);await settled();
+    await tab("profile");await button("do=logout");await settled();
+    assert(await evaluate("player===null"));
+    await login();
+    assert(await evaluate("player.fp===0 && player.owned.length===7"));
+    await click("club-close");
+    await click("choose");
+    assert.equal(await evaluate("byId('faces0').querySelectorAll('input:enabled').length"),7);
+    await capture("club-picks");
+    await click("setup-back");await click("choose-story");
+    assert.equal(await evaluate("byId('faces0').querySelectorAll('input:enabled').length"),27);
+    await click("start");await click("story-skip");
+    await until("fight",()=>evaluate("game?.phase==='fight'"),40000);
+    await evaluate("for(let i=0;i<8000 && game.phase==='fight';i++){const controls=blankPad(),[p,q]=game.fighters;if(Math.abs(p.x-q.x)>86)controls.held.add(q.x>p.x?'right':'left');if(i%6===0)controls.tap.add('kick');recordControls(game.proof,controls);game.step(1000/60,[controls,game.cpu(1000/60)])}settleRoots(game);claimStory(game)");
+    assert(await evaluate("player.fp===100"),await evaluate("game.story.prize"));
+    assert.deepEqual(errors,[]);
+    console.log("Club UI, purchases, login, roster and campaign passed",await evaluate("currentBuild"));
+    return;
+  }
   if(process.argv.includes("--sprites")){
     // Decode the deployed WebP bytes in a browser, including unused atlas cells.
     const ids=await evaluate("Object.keys(ASSETS.fighters)");

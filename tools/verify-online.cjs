@@ -64,5 +64,5 @@ function verify(){
   assert(sent.at(-1)[0].includes("block"));
   console.log(ids.length+" fighters: both sides match at 8 and 15 frames; stalled taps preserved");
 }
-const src=["assets","engine","online"].map(name=>fs.readFileSync(path.join(__dirname,"../src/"+name+".js"),"utf8")).join("\n");
+const src=["assets","engine","controls","online"].map(name=>fs.readFileSync(path.join(__dirname,"../src/"+name+".js"),"utf8")).join("\n");
 vm.runInNewContext(src+"\nlet game,pad; function clearInputEdges(p){p.tap.clear();p.dash=0;p.chainInputs.length=0}\n("+verify+")()",{assert,console,document:{getElementById:()=>({}),querySelector:()=>({})}});
