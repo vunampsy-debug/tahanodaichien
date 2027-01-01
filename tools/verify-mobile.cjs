@@ -79,7 +79,10 @@ const server = http.createServer(async (req,res) => {
         const record=(await result.json()).users?.[0];
         if(record)user={uid:record.localId,name:record.displayName};
       } else if(req.headers.authorization==="Bearer test-local")user={uid:"uid-test",name:"Võ sĩ <QA>"};
-      const data=await require("../lib/player.cjs").account(testStore,JSON.parse(raw),user,"test");
+      const target={uid:"sample",name:"Người chơi <QA>",email:"qa@example.invalid"};
+      if(user && process.argv.includes("--admin"))user.admin=true;
+      const data=await require("../lib/player.cjs").account(testStore,JSON.parse(raw),user,"test",{
+        list:async()=>({users:[target],total:1}),find:async()=>target});
       res.end(JSON.stringify(data));
     } catch(e) {res.writeHead(e.publicStatus||500).end(JSON.stringify({error:e.message}))}
     return;
@@ -221,13 +224,25 @@ async function run() {
     await tab("store");
     const id=await evaluate("['aria','sylvia'].find(id=>!player.owned.includes(id))");
     await button("fighter="+id);await button("buy="+id);await settled();
-    await tab("profile");await button("do=logout");await settled();
+    await tab("profile");
+    if(process.argv.includes("--admin")){
+      await viewport(844,390);
+      await click("open-admin");await settled();await capture("club-directory");
+      await tap(".admin-user");await settled();
+      await evaluate("document.querySelector('.admin-form input[type=number]').value=500;document.querySelector('.admin-form input[required]:not([type=number])').value='Quà sự kiện';document.querySelector('.admin-form').requestSubmit()");
+      await capture("club-grant");
+      await tap(".admin-review .gold");await settled();
+      assert(await evaluate("adminState.detail.fp===800 && player.fp===0 && adminState.detail.audit.length===1"));
+      await capture("club-admin");
+      await tab("profile");
+    }else assert(await evaluate("!byId('open-admin')"));
+    await button("do=logout");await settled();
     assert(await evaluate("player===null"));
     await login();
     assert(await evaluate("player.fp===0 && player.owned.length===7"));
     await click("club-close");
     await click("choose");
-    assert.equal(await evaluate("byId('faces0').querySelectorAll('input:enabled').length"),7);
+    assert.equal(await evaluate("byId('faces0').querySelectorAll('input:enabled').length"),process.argv.includes("--admin")?27:7);
     await capture("club-picks");
     await click("setup-back");await click("choose-story");
     assert.equal(await evaluate("byId('faces0').querySelectorAll('input:enabled').length"),27);

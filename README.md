@@ -33,6 +33,12 @@ Chọn **Đăng nhập** bằng tài khoản [Job Fighters Classic](https://job-
 - Tài khoản mới nhận 300 FP. Vào **Tài khoản** để điểm danh nhận 100 FP mỗi ngày theo giờ Việt Nam. Đăng nhập trước khi vào màn cốt truyện. Lần đầu thắng mỗi màn nhận 100 FP hoặc 200 FP ở màn trùm, kèm đối thủ nếu chưa có. Từ ngày sau, mỗi màn có thể nhận thêm 20 FP một lần mỗi ngày. Máy chủ phát lại thao tác để kiểm tra chiến thắng trong tối đa 10 phút thi đấu.
 - **Cửa hàng** bán trực tiếp võ sĩ và hai loại hộp. Hộp thường giá 100 FP, hộp đặc biệt giá 1.000 FP chỉ gồm S trở lên. Xem tỷ lệ trước khi mua và mở ở **Kho đồ**. Hộp bỏ qua võ sĩ đã có, tính lại tỷ lệ theo nhóm còn lại và hoàn đủ FP khi hết lựa chọn.
 
+### Quản trị
+
+Đăng nhập bằng tài khoản có quyền `admin` do Job Fighters Classic xác nhận, rồi chọn **Tài khoản → Quản lý tài khoản**. Có thể xem danh sách phân trang, tìm bằng email đầy đủ, UID hoặc đầu tên, kiểm tra ví và kho, cấp FP, điều chỉnh số hộp, mở võ sĩ, tạo gói và cấp gói. Chọn gói **Toàn bộ võ sĩ** để mở hết. Quyền quản trị cũng cho phép chọn mọi võ sĩ khi chơi.
+
+Máy chủ kiểm tra lại quyền với Job Fighters trước từng yêu cầu quản lý. Các thay đổi có lý do và nhật ký trong hồ sơ Tahano của người nhận. Xem hồ sơ chưa chơi không tạo ví. Lần cấp đầu tiên cho tài khoản đó sẽ khởi tạo ví kèm quà tân thủ một lần. Quyền quản trị không dựa vào email nhập trong trình duyệt. Các thao tác này không sửa ví, kho hoặc quyền của Job Fighters Classic.
+
 ### Cấu hình và kiểm tra tài khoản
 
 Dùng `FIREBASE_WEB_CONFIG` dạng JSON của ứng dụng web Job Fighters Classic thuộc dự án `balowellbeing`. Chỉ các trường Web SDK công khai được nhúng lúc build. Cho phép tên miền triển khai trong Firebase Authentication. Máy chủ gọi `accountInit` và `accountRefresh` của Job Fighters với Firebase ID token, dùng UID đã xác minh để truy cập dữ liệu Tahano ở Vercel Blob riêng tư qua `BLOB_READ_WRITE_TOKEN`. Giữ token Blob trên máy chủ. Build cục bộ thiếu cấu hình Firebase vẫn chơi được dưới dạng khách.

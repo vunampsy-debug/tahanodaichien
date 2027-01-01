@@ -1,5 +1,5 @@
 const {get,put,BlobPreconditionFailedError}=require("@vercel/blob");
-const {identify}=require("../lib/identity.cjs");
+const {identify,directory}=require("../lib/identity.cjs");
 const {account,check}=require("../lib/player.cjs");
 const store={
   async read(path) {
@@ -27,8 +27,9 @@ module.exports=async function handler(req,res) {
     const body=req.body;
     check(body && typeof body.op==="string" && JSON.stringify(body).length<850000,"Dữ liệu không hợp lệ.");
     const ip=req.headers["x-vercel-forwarded-for"]||req.headers["x-forwarded-for"]||req.socket.remoteAddress;
-    const identity=body.op==="verify"?null:await identify(req.headers.authorization,body.op==="me");
-    const reply=await account(store,body,identity,ip);
+    const header=req.headers.authorization;
+    const identity=body.op==="verify"?null:await identify(header,body.op==="me",fetch,body.op==="admin"||body.op==="pick");
+    const reply=await account(store,body,identity,ip,directory(header));
     res.end(JSON.stringify(reply));
   } catch(error) {
     if(!error.publicStatus)console.error("account storage",error.name,error.code);

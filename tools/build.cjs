@@ -95,7 +95,7 @@ const healthPickup = asset(/^health-pickup-jade\.[a-f0-9]+\.webp$/);
 const font = asset(/^minecraft-f2d\.[a-f0-9]+\.woff$/);
 const css = readSource("style.css").replace("/* FONT */", font);
 // Keep classic-script scopes and load order, but ship one atomic HTML response.
-const modules = ["assets.js","engine.js","tower.js","story-content.js","story.js","story-combat.js","gamepad.js","controls.js","online.js","economy.js","account.js","app.js","mobile.js"];
+const modules = ["assets.js","engine.js","tower.js","story-content.js","story.js","story-combat.js","gamepad.js","controls.js","online.js","economy.js","account.js","admin.js","app.js","mobile.js"];
 const web=JSON.parse(process.env.FIREBASE_WEB_CONFIG||"null");
 if(web && (web.projectId!=="balowellbeing"||web.authDomain!=="balowellbeing.firebaseapp.com"||
   web.appId!=="1:342232674057:web:43e64be45ff34963cb2dd8" || !web.apiKey))throw Error("Sai cấu hình Job Fighters Classic");

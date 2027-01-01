@@ -69,7 +69,7 @@ function restrictedPick(side) {
   return !side && ["tower","frenzy","duel","online"].includes(mode);
 }
 function permitted(id,side=0) {
-  return !restrictedPick(side)||ownedIds().includes(id);
+  return !restrictedPick(side)||player?.admin===true||ownedIds().includes(id);
 }
 function refreshWallet() {
   byId("wallet-fp").parentElement.title="Cửa hàng";
@@ -93,6 +93,7 @@ async function requestAccount(body) {
     const data=await r.json();
     if(!r.ok)throw Object.assign(Error(data.error),{status:r.status});
     if(auth.currentUser?.uid!==uid)throw Object.assign(Error("Tài khoản đã thay đổi. Hãy đăng nhập lại."),{status:409});
+    if(body.op==="admin")return data;
     if(player && player.id===data.player.id && player.version>data.player.version)return player;
     sessionUid=uid;
     player=data.player;
@@ -110,6 +111,7 @@ function avatarMarkup(id) {
   return '<img width="72" height="72" data-grade="'+ROSTER[id].grade+'" src="'+ASSETS.fighters[id].face+'" alt="">';
 }
 function clubTab(tab) {
+  adminState=null;
   clubPage=tab;
   for(const b of club.querySelectorAll("[data-hub]"))b.setAttribute("aria-pressed",String(b.dataset.hub===tab));
   clubView.scrollTop=0;
@@ -154,6 +156,14 @@ function showClub(tab) {
       '<p>Điểm danh mỗi ngày theo giờ Việt Nam. Thắng lần đầu mỗi màn nhận 100 FP, màn trùm nhận 200 FP. Thắng lại từ ngày sau nhận 20 FP mỗi màn mỗi ngày.</p>'+
       '<h3>Giao dịch gần đây</h3>'+p.history.map(h=>'<div class="ledger"><time>'+new Date(h.at).toLocaleDateString("vi-VN")+'</time><span>'+h.label+'</span><b>'+(h.delta>0?"+":"")+h.delta+' FP</b><small>'+h.balance+' FP</small></div>').join("");
     byId("club-name").textContent=p.name;
+    if(p.admin){
+      const manage=document.createElement("button");
+      manage.className="gold";
+      manage.id="open-admin";
+      manage.textContent="Quản lý tài khoản";
+      manage.onclick=()=>adminDirectory();
+      clubView.querySelector(".club-row").after(manage);
+    }
     return;
   }
   const store=tab==="store";
@@ -240,7 +250,7 @@ function setupClub(){
     if(d.box)perform({op:"box",kind:d.box});
     if(d.open)perform({op:"open",kind:d.open});
   };
-  club.onclose=()=>{clubView.replaceChildren()};
+  club.onclose=()=>{clubView.replaceChildren();adminState=null};
   try {
     if(localStorage.getItem("tahano.jfc")==="1"){
       clubBusy=true;

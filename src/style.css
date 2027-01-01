@@ -1565,3 +1565,31 @@ img[data-grade]:not([data-grade="B"]) {
   #club #join-form label {grid-template-columns:26% 74%}
   #club #join-form input,#club #join-form button {min-height:32px;padding:4px}
 }
+
+/* Quản lý tài khoản */
+#club .admin {overflow-wrap:anywhere}
+#club .admin .club-row {margin-bottom:10px;flex-wrap:wrap}
+#club .admin h2,#club .admin p {margin-bottom:6px}
+#club .admin input:not([type=checkbox]),#club .admin select {
+  min-width:0;max-width:100%;font:inherit;color:#edf7ff;background:#071728;
+  border:1px solid #557695;min-height:40px;padding:6px 10px
+}
+#club .admin [hidden] {display:none}
+#club .admin-search,#club .admin-form {display:grid;gap:8px;margin:10px 0}
+#club .admin-search {grid-template-columns:1fr auto auto}
+#club .admin-form {grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+#club .admin-form small {grid-column:1/-1;color:#b1cfe1}
+#club .admin-user {display:grid;width:100%;grid-template-columns:1fr 1.3fr 1.4fr;align-items:center;text-align:left;gap:10px;margin:4px 0;white-space:normal}
+#club .admin-summary,#club .admin-user span,#club .admin summary {color:#75f1e0}
+#club .admin-user small {color:#c3d5e2}
+#club .admin summary {cursor:pointer;border-top:1px solid #375470;padding:10px 0}
+#club .admin-review {background:#06162a;padding:12px;border-left:4px solid #ffcd52;margin-bottom:10px}
+#club .admin-review button {margin-right:8px}
+#club .admin-pack {display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:5px;margin-top:10px}
+#club .admin-pack label {display:flex;align-items:center;gap:7px;cursor:pointer;background:#112c46;padding:6px}
+#club .admin-pack input[type=checkbox] {appearance:auto;position:static;opacity:1;width:19px;min-height:19px;accent-color:#ffcd52}
+#open-admin {margin:0 0 12px}
+@media(max-width:680px){
+  #club .admin-user {grid-template-columns:1fr 1fr;gap:4px}
+  #club .admin-user small {grid-column:1/-1}
+}
