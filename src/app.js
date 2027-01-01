@@ -64,7 +64,24 @@ let inputs;
 const hud = [0, 1].map(i => Object.fromEntries(
   ["name","hp","rage","rage-meter","guard","form","score","vital"].map(id => [id,byId(id+i)])
 ));
+function setAvatar(img,id) {
+  const uri=ASSETS.fighters[id].face;
+  if(img.getAttribute("src")!==uri) img.src=uri;
+  img.dataset.grade=ROSTER[id].grade;
+}
 const elementDescriptions={
+  boreas:{
+    skill:"Khi Nộ, đấm hoặc đá trúng làm địch giảm 35% tốc chạy và 15% tốc đánh trong 2,5 giây.",
+    blast:"Phóng thương băng tầm 570 px, gây 42 + 5% máu tối đa. Nếu mục tiêu còn lạnh, thay hiệu ứng làm chậm bằng đóng băng 1,25 giây."
+  },
+  vesper:{
+    skill:"Khi Nộ, đấm hoặc đá trúng tẩm độc trong 5 giây. Mỗi liều rút 0,5% máu tối đa mỗi giây, tối đa 3 liều.",
+    blast:"Ném bình thuốc tầm 490 px gây 38 sát thương. Trúng đích sẽ kích nổ toàn bộ độc, cộng 16 sát thương mỗi liều."
+  },
+  aria:{
+    skill:"Khi Nộ, trên 50% máu được 18% hút máu. Từ 50% trở xuống, đổi sang tăng 30% tốc đánh và 20% tốc chạy.",
+    blast:"Phóng trái tim tầm 560 px gây 48 sát thương. Khi tung chiêu trên nửa máu, đánh trúng hồi 8% máu tối đa. Nếu không, gây thêm 18% máu đã mất của địch."
+  },
   manhhung:{
     skill:"Khi Nộ, giảm 20% sát thương và phản 25% sát thương trực tiếp thực nhận. Đỡ hoặc trúng đòn tích tối đa 5 Động năng. Mỗi điểm tăng 5% sát thương thường và giảm 10% lực đẩy.",
     blast:"Thả táo sau 0,5 giây trong tầm 500 px. Gây 45 + 8% máu tối đa và 10 mỗi điểm đã tích. Đủ 5 điểm tăng bán kính từ 100 lên 150 px và choáng 1 giây."
@@ -409,7 +426,7 @@ for (let side=0;side<2;side++) {
       input.onchange=()=>{refresh();updateFighterPick(side)};
       const face=document.createElement("img");
       face.loading="lazy";
-      face.src=ASSETS.fighters[id].face;
+      setAvatar(face,id);
       face.alt="";
       face.width=72; face.height=72;
       entry.title=profile.name;
@@ -657,7 +674,7 @@ function renderTowerSetup() {
     number.className="tower-floor-number";
     number.textContent=String(index+1).padStart(2,"0");
     const portrait=document.createElement("img");
-    portrait.src=ASSETS.fighters[floor.fighter].face;
+    setAvatar(portrait,floor.fighter);
     portrait.alt="";
     portrait.width=36;
     portrait.height=36;
@@ -781,7 +798,7 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,pr
   if (required.some(asset=>!asset.image)) {
     byId("duel-load-title").textContent="Sàn đấu · "+stage.name;
     download.querySelectorAll("img").forEach((img,i)=>{
-      img.src=cast[i].face;
+      setAvatar(img,cast[i].id);
       img.nextElementSibling.textContent=ROSTER[cast[i].id].name;
     });
     prepareDuel(required,cast,()=>startDuel(cast,settings,stage,{towerSession,offlineSession,practiceMode}));
@@ -1596,7 +1613,7 @@ function drawFighter(f, interpolation) {
   const powered=f.enraged || f.action?.enraged;
   if (powered && (!falling || f.animTime<320)) {
     effect(a,"ki-aura",f.now,falling?-25:0,a.auraOffsetY ?? 6,
-      falling?.73:(a.auraScale ?? .86)*(a.id==="thuhien" || a.id==="huongly" ? 1+.03*Math.sin(f.now/145) : 1),falling?.64*(1-f.animTime/320):.74);
+      falling?.73:(a.auraScale ?? .86)*(a.effects["ki-aura"].frames.length===1 ? 1+.03*Math.sin(f.now/145) : 1),falling?.64*(1-f.animTime/320):.74);
   }
   const pose=bodyPose(f);
   const [dx,dy]=a.offsets[pose.frame];
@@ -1765,7 +1782,12 @@ function updateHUD() {
     h.form.classList.toggle("weakened",weakened);
     const releaseAt=f.fireRing?.releaseAt;
     const zone=f.healingZone;
-    hudText(h.form,f.enraged && f.data.id==="manhhung" ? "ĐỘNG NĂNG "+f.kinetic+"/5" :
+    const rival=game.fighters[1-f.i];
+    const doses=ROSTER[rival.data.id].venom ? game.venomCount(rival) : 0;
+    hudText(h.form,doses ? "TRÚNG ĐỘC "+doses+"/3" :
+      f.weakened?.frost && f.weakened.until>f.now ? "SƯƠNG GIÁ" :
+      f.enraged && f.data.id==="aria" ? (isCalm(f) ? "BÌNH TÂM" : "PHẪN NỘ") :
+      f.enraged && f.data.id==="manhhung" ? "ĐỘNG NĂNG "+f.kinetic+"/5" :
       f.enraged && f.data.id==="huongly" ? "QUỸ "+Math.floor(f.budget)+"/100" :
       f.rootUntil>f.now ? "BỊ TRÓI" :
       f.garden ? "VƯỜN "+Math.ceil((f.garden.expiresAt-f.now)/1000)+"s" :

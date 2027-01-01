@@ -2,15 +2,20 @@
 
 Game đối kháng 2D trên trình duyệt. Chọn võ sĩ và sân để đấu với máy. Máy tính dùng bàn phím. Trên điện thoại, cụm bên trái dùng phím hướng hoặc joystick và cụm bên phải chứa các nút hành động. Mở **Điều khiển** để xem hướng dẫn và đổi kiểu di chuyển.
 
-Người chơi và đối thủ có thể chọn từ hai hệ **Nhân Vật Đời Thật** và **Nhân Vật Kỳ Ảo**. Cùng với Blackhole, Hỏa Viên và Aquamarine, hệ Kỳ Ảo có thêm ba võ sĩ nguyên tố.
+Người chơi và đối thủ có thể chọn từ hai hệ **Nhân Vật Đời Thật** và **Nhân Vật Kỳ Ảo**. Có 15 võ sĩ đời thật và 12 võ sĩ kỳ ảo. Phẩm chất chỉ đổi màu nền avatar, không cộng chỉ số. B giữ nền cũ, A xanh lá, S tím, SS đỏ, SSS vàng kim. Bốn nền từ A trở lên có ánh kim.
+
+Mốc phân hạng dựa trên phần trăm thắng mô phỏng làm tròn, hòa tính nửa điểm. Từ 35% là A, 45% là S, 55% là SS và 75% là SSS. Có thể chạy lại bằng `node tools/rate-fighters.cjs`. Đây là kết quả đấu máy ở hai mức máu và hai thiết lập độ khó, không dự đoán trực tiếp kết quả PvP.
 
 | Võ sĩ | Chiêu 1 khi Nộ | Chiêu 2 |
 | --- | --- | --- |
+| **Boreas · Băng** | **Sương giá** làm chậm di chuyển 35% và tốc đánh 15% trong 2,5 giây khi đấm hoặc đá trúng. | **Thương băng** gây 42 + 5% máu tối đa, đóng băng mục tiêu còn lạnh 1,25 giây. |
+| **Vesper · Độc Dược** | **Tẩm độc** tích tối đa 3 liều, mỗi liều gây 0,5% máu tối đa mỗi giây trong 5 giây. | **Phản ứng độc** gây 38 sát thương rồi kích nổ mỗi liều thêm 16 sát thương. |
+| **Aria · Cảm xúc** | **Nhịp tim** cho 18% hút máu khi trên nửa máu, chuyển sang tăng 30% tốc đánh và 20% tốc chạy khi còn nửa máu trở xuống. | **Cộng hưởng** gây 48 sát thương. Bình tâm hồi 8% máu tối đa khi trúng, Phẫn nộ gây thêm 18% máu đã mất của địch. |
 | **Titan · Đất** | **Thạch Giáp Bất Diệt** giảm 30% sát thương nhận vào và 60% lực đẩy lùi. Mỗi tầng giáp tăng 5% sát thương đòn thường. Tích đủ 5 tầng để đánh ngã đối thủ. | **Địa Chấn** dựng ba trụ đá liên tiếp gây 15, 20 và 30 sát thương. Trụ cuối gây thêm 5% máu tối đa của mục tiêu. |
 | **Sylvia · Thực vật** | **Hạt Giống Ký Sinh** gieo tối đa 5 hạt, mỗi hạt hút 0,4% máu tối đa mỗi giây trong 8 giây. Sylvia hồi một nửa sát thương này. | **Vườn Địa Đàng** tạo vùng bán kính 180 px trong 6 giây, làm chậm 35% và gây 8 sát thương mỗi giây. Mỗi hạt tiêu thụ gây thêm 8 sát thương và trói chân 0,25 giây. |
 | **Zephyr · Khí** | **Bước Chân Của Gió** tăng 25% tốc độ di chuyển và 20% sát thương đá trên không. Nhảy lần hai tốn 3 Nộ, lướt trên không tốn 5 Nộ. | **Bão Tố Thiên Không** tung chuỗi 5 cú đá gây tổng cộng 70 sát thương cộng 5% máu tối đa của đối thủ. |
 
-Trong **Leo Tháp**, chọn một võ sĩ để vượt 10 tầng với 5 thanh máu. Mỗi tầng bắt đầu ở dạng thường với 0 Nộ. **Cuồng Nộ** có 10 thanh máu và 24 tầng, gặp toàn bộ dàn võ sĩ. Từ tầng 13, người chơi lần lượt gặp Sylvia, Titan, Zephyr, Raika, Lumen, Noctis, Hỏa Viên, Aquamarine, Blackhole, Mr. Mạnh Hùng, Ms. Hương Ly và Ms. Thu Hiền. Mỗi tầng bắt đầu ở dạng thường với 0 Nộ, kể cả khi tiếp tục bản lưu. Sau khi kích hoạt, Nộ giữ đầy đến hết trận. Nút xúc xắc chọn ngẫu nhiên trong danh sách đang lọc và ưu tiên đổi võ sĩ. Bản lưu cũ giữ nguyên số tầng và kỷ lục, nên đối thủ tại tầng 16–18 sẽ thay đổi.
+Trong **Leo Tháp**, chọn một võ sĩ để vượt 10 tầng với 5 thanh máu. Mỗi tầng bắt đầu ở dạng thường với 0 Nộ. **Cuồng Nộ** có 10 thanh máu và 27 tầng, gặp toàn bộ dàn võ sĩ. Từ tầng 13, người chơi lần lượt gặp Sylvia, Titan, Zephyr, Raika, Lumen, Noctis, Hỏa Viên, Aquamarine, Blackhole, Boreas, Vesper, Aria, Mr. Mạnh Hùng, Ms. Hương Ly và Ms. Thu Hiền. Mỗi tầng bắt đầu ở dạng thường với 0 Nộ, kể cả khi tiếp tục bản lưu. Sau khi kích hoạt, Nộ giữ đầy đến hết trận. Nút xúc xắc chọn ngẫu nhiên trong danh sách đang lọc và ưu tiên đổi võ sĩ. Bản lưu cũ giữ nguyên số tầng và kỷ lục, nên đối thủ tại tầng 22–24 sẽ thay đổi.
 
 Mỗi tầng có một trận 90 giây. Thắng hồi 35% máu tối đa. Mỗi trận có 30% cơ hội xuất hiện một dấu cộng xanh. Người chơi chạm vào khi đang thiếu máu để hồi 35% máu tối đa. Thua hoặc hòa kết thúc lượt. Tiến độ đầu tầng và kỷ lục được lưu riêng cho từng chế độ trong trình duyệt.
 

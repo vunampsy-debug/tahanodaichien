@@ -20,19 +20,19 @@ const PDP_LIFETIME = 5000;
 const PDP_DAMAGE = .5;
 const HEALTH_ABSORPTION_MS = 420;
 const ROSTER = {
-  nam: { name: "Thầy Lương Vũ Nam", speed: 216, skill: "Dịch chuyển tức thời", blast: "Kamehahaha",
+  nam: {grade:"B", name: "Thầy Lương Vũ Nam", speed: 216, skill: "Dịch chuyển tức thời", blast: "Kamehahaha",
     damage: {punch:14, kick:24, blast:50},
     teleport:{vanish:250,duration:3000,boost:.50,comboWindow:1000,comboDamage:.50},
     specials:{blast:{maxHpFraction:.10,charge:500,fixedCharge:true,reaction:"knockdown",hitRadius:27,sweepLaunch:true}} },
-  ha: { name: "Cô Đỗ Phương Hà", speed: 231, skill: "Chưởng Ngọc", blast: "Chưởng Ki Đỏ",
+  ha: {grade:"B", name: "Cô Đỗ Phương Hà", speed: 231, skill: "Chưởng Ngọc", blast: "Chưởng Ki Đỏ",
     damage: {punch:12, kick:22, skill:40, blast:50},
     specials: {skill:{maxHpFraction:.05, push:750, reaction:"hurt-heavy"},
       blast:{maxHpFraction:.05, push:1140, reaction:"hurt-heavy"}} },
-  duong: { name: "Cô Bùi Thùy Dương", speed: 224, skill: "Chọc đinh ba", blast: "Phi đinh ba",
+  duong: {grade:"B", name: "Cô Bùi Thùy Dương", speed: 224, skill: "Chọc đinh ba", blast: "Phi đinh ba",
     damage: {punch:13, kick:23, skill:45, blast:45}, fixedSpecialDamage: true,
     blastDot: {fraction:.01, interval:500, duration:3500},
     sounds: {skill:"swing-heavy", blast:"throw"} },
-  dat: { name: "Thầy Bùi Văn Đạt", speed: 227, skill: "Khóa Sol", blast: "Nốt nhạc du dương",
+  dat: {grade:"A", name: "Thầy Bùi Văn Đạt", speed: 227, skill: "Khóa Sol", blast: "Nốt nhạc du dương",
     damage: {punch:13, kick:23},
     projectiles: {
       skill: {speed:620, shots:[{damage:30, maxHpFraction:.08}]},
@@ -41,16 +41,16 @@ const ROSTER = {
         {damage:8}, {damage:9}, {damage:10, maxHpFraction:.05},
       ]},
     } },
-  an: { name: "Thầy Đỗ Kiều Đức An", speed: 220, skill: "Pick thủ", blast: "Forehand Drive",
+  an: {grade:"B", name: "Thầy Đỗ Kiều Đức An", speed: 220, skill: "Pick thủ", blast: "Forehand Drive",
     hurtbox: {standing:210, crouch:124}, damage: {punch:14, kick:24},
     punchPassive: {bonus:.03, speed:680, lifetime:1050, hitstop:66},
     projectiles: {blast:{speed:780, shots:[{damage:50, maxHpFraction:.10, stun:1000}]}} },
-  kim: { name:"Thầy Nguyễn Kim", speed:228, skill:"Bậc thầy võ thuật", blast:"Cú đá nghiêm túc",
+  kim: {grade:"SS", name:"Thầy Nguyễn Kim", speed:228, skill:"Bậc thầy võ thuật", blast:"Cú đá nghiêm túc",
     damage:{punch:14,kick:24,blast:60}, rageNormalMultiplier:2,
     specials:{blast:{missingHpFraction:.20, push:1300, reaction:"knockdown", melee:true,
       range:175, band:[38,110], jump:485, lunge:480}},
     sounds:{blast:"swing-heavy"} },
-  quang: { name:"Thầy Nghiêm Xuân Quang", speed:220, skill:"Chiến lược số 1", blast:"Chiến lược số 4",
+  quang: {grade:"S", name:"Thầy Nghiêm Xuân Quang", speed:220, skill:"Chiến lược số 1", blast:"Chiến lược số 4",
     hurtbox:{standing:210,crouch:124}, damage:{punch:14,kick:24},
     specials:{
       skill:{melee:true, description:"Thủ đinh tấn, đấm liên hoàn", hits:[
@@ -64,60 +64,69 @@ const ROSTER = {
         {damage:30, maxHpFraction:.10, range:175, band:[74,147], push:1000, reaction:"knockdown", sound:"swing-heavy"},
       ]},
     } },
-  khiem: { name:"Thầy Hồ Ngọc Bảo Khiêm", speed:219, skill:"Kịch Nghệ Ứng Tác", blast:"Anh em PDP",
+  khiem: {grade:"SS", name:"Thầy Hồ Ngọc Bảo Khiêm", speed:219, skill:"Kịch Nghệ Ứng Tác", blast:"Anh em PDP",
     hurtbox:{standing:202,crouch:117}, damage:{punch:14,kick:24}, copyBlast:true,
     assists:["nam","duong","dat","kim","quang"] },
-  vananh: { name:"Cô Lê Thị Vân Anh", speed:224, skill:"Khỏe mạnh và cân bằng", blast:"Dâu Dứa Tấn Công",
+  vananh: {grade:"A", name:"Cô Lê Thị Vân Anh", speed:224, skill:"Khỏe mạnh và cân bằng", blast:"Dâu Dứa Tấn Công",
     hurtbox:{standing:194,crouch:112}, damage:{punch:13,kick:23},
     balance:{cost:4,damage:.10,speed:.10,leech:.10},
     spirits:{duration:5000,damage:.30,leech:.15} },
-  minh: { name:"Thầy Hoàng Cao Minh", speed:220, skill:"Youtuber nổi tiếng", blast:"Sự kiện tuyệt vời",
+  minh: {grade:"SSS", name:"Thầy Hoàng Cao Minh", speed:220, skill:"Youtuber nổi tiếng", blast:"Sự kiện tuyệt vời",
     hurtbox:{standing:215,crouch:125}, damage:{punch:14,kick:24},
     rageBoost:{movement:.20,attack:.20,leech:.10},
     projectiles:{blast:{speed:740,lifetime:1300,light:true,sound:"blast-an",shots:[
       {damage:30,weaken:{duration:3000,movement:.30,attack:.20,damage:.10}},
     ]}} },
-  huong: { name:"Cô Nguyễn Thị Diệu Hương", speed:226, skill:"Meow", blast:"Meow Meow",
+  huong: {grade:"SS", name:"Cô Nguyễn Thị Diệu Hương", speed:226, skill:"Meow", blast:"Meow Meow",
     hurtbox:{standing:197,crouch:113}, damage:{punch:13,kick:23},
     meow:{duration:10000,interval:1000,totalFraction:.01,limit:10},
     specials:{blast:{melee:true, rush:{range:500,gap:78}, hits:Array.from({length:10},(_,i)=>({
       damage:8,maxHpFraction:.01,range:112,band:[21,205],push:i===9 ? 165 : 21,
       reaction:"hurt-heavy",sound:i===9 ? "swing-heavy" : "swing-light",hitstop:i===9 ? 68 : 28,
     }))}} },
-  huyentrang: { name:"Cô Huyền Trang", speed:224, skill:"Chữa lành", blast:"Chú tâm",
+  huyentrang: {grade:"SSS", name:"Cô Huyền Trang", speed:224, skill:"Chữa lành", blast:"Chú tâm",
     hurtbox:{standing:196,crouch:113}, damage:{punch:13,kick:23},
     recovery:{interval:10000,heal:10,missingHpFraction:.10},
     healingZone:{radius:250,duration:10000,interval:1000,heal:2,maxHpFraction:.02,enemyDamageScale:.50} },
-  manhhung: {name:"Mr. Mạnh Hùng",speed:218,skill:"Định luật III Newton",blast:"Gia tốc trọng trường",
+  manhhung: {grade:"SS", name:"Mr. Mạnh Hùng",speed:218,skill:"Định luật III Newton",blast:"Gia tốc trọng trường",
     hurtbox:{standing:212,crouch:125},damage:{punch:14,kick:24},newton:true,dropRange:500},
-  huongly: {name:"Ms. Hương Ly",speed:225,skill:"Cân đối ngân sách",blast:"Nốt cao",
+  huongly: {grade:"SS", name:"Ms. Hương Ly",speed:225,skill:"Cân đối ngân sách",blast:"Nốt cao",
     hurtbox:{standing:202,crouch:120},damage:{punch:13,kick:23},finance:true},
-  thuhien: {name:"Ms. Thu Hiền",speed:222,skill:"Giao việc",blast:"Đánh giá OKR",
+  thuhien: {grade:"S", name:"Ms. Thu Hiền",speed:222,skill:"Giao việc",blast:"Đánh giá OKR",
     hurtbox:{standing:202,crouch:120},damage:{punch:14,kick:24},okr:true,dropRange:600},
-  raika: {name:"Raika",system:"fantasy",speed:253,skill:"Tích Điện",blast:"Thiên Lôi",element:"raika",
+  boreas: {grade:"A", name:"Boreas",system:"fantasy",speed:204,skill:"Sương giá",blast:"Thương băng",
+    hurtbox:{standing:216,crouch:126},damage:{punch:16,kick:25},frost:true,
+    projectiles:{blast:{speed:730,range:570,hitRadius:20,sound:"blast-an",shots:[{damage:42,maxHpFraction:.05,ice:true}]}}},
+  vesper: {grade:"A", name:"Vesper",system:"fantasy",speed:241,skill:"Tẩm độc",blast:"Phản ứng độc",
+    hurtbox:{standing:200,crouch:116},damage:{punch:12,kick:21},venom:{fraction:.005,interval:1000,duration:5000},
+    projectiles:{blast:{speed:650,range:490,hitRadius:24,sound:"throw",shots:[{damage:38,catalyst:true}]}}},
+  aria: {grade:"A", name:"Aria",system:"fantasy",speed:225,skill:"Nhịp tim",blast:"Cộng hưởng",
+    hurtbox:{standing:201,crouch:117},damage:{punch:13,kick:22},empathy:true,
+    projectiles:{blast:{speed:720,range:560,hitRadius:26,sound:"blast-an",shots:[{damage:48}]}}},
+  raika: {grade:"B", name:"Raika",system:"fantasy",speed:253,skill:"Tích Điện",blast:"Thiên Lôi",element:"raika",
     hurtbox:{standing:198,crouch:115},damage:{punch:12,kick:21}},
-  lumen: {name:"Lumen",system:"fantasy",speed:215,skill:"Quang Thuẫn",blast:"Nhật Thực",element:"lumen",
+  lumen: {grade:"S", name:"Lumen",system:"fantasy",speed:215,skill:"Quang Thuẫn",blast:"Nhật Thực",element:"lumen",
     hurtbox:{standing:202,crouch:117},damage:{punch:14,kick:22}},
-  noctis: {name:"Noctis",system:"fantasy",speed:243,skill:"Ám Ảnh",blast:"Song Trùng",element:"noctis",
+  noctis: {grade:"S", name:"Noctis",system:"fantasy",speed:243,skill:"Ám Ảnh",blast:"Song Trùng",element:"noctis",
     hurtbox:{standing:212,crouch:123},damage:{punch:14,kick:23}},
-  titan: { name:"Titan", system:"fantasy", speed:185, attackRate:.9, skill:"Thạch Giáp Bất Diệt", blast:"Địa Chấn",
+  titan: {grade:"A", name:"Titan", system:"fantasy", speed:185, attackRate:.9, skill:"Thạch Giáp Bất Diệt", blast:"Địa Chấn",
     hurtbox:{standing:223,crouch:130}, damage:{punch:18,kick:28}, element:"titan" },
-  sylvia: { name:"Sylvia", system:"fantasy", speed:225, skill:"Hạt Giống Ký Sinh", blast:"Vườn Địa Đàng",
+  sylvia: {grade:"S", name:"Sylvia", system:"fantasy", speed:225, skill:"Hạt Giống Ký Sinh", blast:"Vườn Địa Đàng",
     hurtbox:{standing:195,crouch:113}, damage:{punch:13,kick:21}, element:"sylvia" },
-  zephyr: { name:"Zephyr", system:"fantasy", speed:265, attackRate:1.1, skill:"Bước Chân Của Gió", blast:"Bão Tố Thiên Không",
+  zephyr: {grade:"S", name:"Zephyr", system:"fantasy", speed:265, attackRate:1.1, skill:"Bước Chân Của Gió", blast:"Bão Tố Thiên Không",
     hurtbox:{standing:205,crouch:119}, damage:{punch:12,kick:20}, element:"zephyr",
     rageBoost:{movement:.25} },
-  go: { name:"Blackhole", system:"fantasy", speed:220, skill:"Màn Trọng Lực", blast:"Hố Đen Tím",
+  go: {grade:"SSS", name:"Blackhole", system:"fantasy", speed:220, skill:"Màn Trọng Lực", blast:"Hố Đen Tím",
     hurtbox:{standing:212,crouch:123}, damage:{punch:14,kick:24},
     rageWard:{full:.10,empty:.90},
     projectiles:{blast:{speed:460,lifetime:1850,hitRadius:63,sound:"blast-an",shots:[
       {damage:10,missingHpFraction:.35},
     ]}} },
-  hoavien: { name:"Hỏa Viên", system:"fantasy", speed:225, skill:"Lửa địa ngục", blast:"Flame on!",
+  hoavien: {grade:"SS", name:"Hỏa Viên", system:"fantasy", speed:225, skill:"Lửa địa ngục", blast:"Flame on!",
     hurtbox:{standing:200,crouch:117}, damage:{punch:13,kick:23},
     fire:{radius:150,interval:1000,damage:5,maxHpFraction:.01,
       burst:{radius:300,delay:5000,damage:50,maxHpFraction:.10}} },
-  aquamarine: { name:"Aquamarine", system:"fantasy", speed:223, skill:"Dịch chuyển", blast:"Dòng nước bất tận",
+  aquamarine: {grade:"SSS", name:"Aquamarine", system:"fantasy", speed:223, skill:"Dịch chuyển", blast:"Dòng nước bất tận",
     hurtbox:{standing:201,crouch:117}, damage:{punch:13,kick:23},
     teleport:{vanish:250,retreatRange:600,boost:.50,untilRage:true},
     punchPassive:{ability:"blast",range:500,bonus:0,cost:3,damageOnly:true,speed:710,lifetime:1080,hitstop:0,sound:"blast-an"} },
@@ -128,9 +137,12 @@ const CPU = { easy: [335, 245, .20, .35], normal: [190, 160, .43, .62],
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const hasPassiveBlast = profile => profile.punchPassive?.ability==="blast";
 const hasRagePassive = profile => Boolean(profile.punchPassive && !hasPassiveBlast(profile) || profile.rageNormalMultiplier ||
-  profile.dropRange || profile.finance || profile.element || profile.rageBoost || profile.rageWard || profile.meow || profile.recovery);
+  profile.dropRange || profile.finance || profile.element || profile.rageBoost || profile.rageWard || profile.meow || profile.recovery ||
+  profile.frost || profile.venom || profile.empathy);
+const isCalm = f => f.hp > f.maxHp / 2;
 const rageBoost = f => !f.enraged ? null : ROSTER[f.data.id].finance ?
-  {attack:f.budget>=20 ? .15:0,movement:f.budget>=40 ? .15:0,leech:f.budget>=60 ? .15:0} : ROSTER[f.data.id].rageBoost;
+  {attack:f.budget>=20 ? .15:0,movement:f.budget>=40 ? .15:0,leech:f.budget>=60 ? .15:0} :
+  ROSTER[f.data.id].empathy ? (isCalm(f) ? {leech:.18} : {attack:.30,movement:.20}) : ROSTER[f.data.id].rageBoost;
 const assignments = [
   ["Trúng",2,t=>t.hits],["Gây ST",30,t=>Math.floor(t.damage)],
   ["Đi",250,t=>Math.floor(t.distance)],["Đấm + đá",2,t=>Number(t.punch)+Number(t.kick)],
@@ -505,6 +517,10 @@ class Duel {
       landed:0,
     };
     let projectile = profile.projectiles?.[name];
+    if (name==="blast" && profile.empathy) {
+      const echo=isCalm(f) ? {heal:f.maxHp*.08} : {missingHpFraction:.18};
+      projectile={...projectile,shots:[{...projectile.shots[0],...echo}]};
+    }
     if (profile.punchPassive && ((f.enraged && name==="punch" && (!chain || !chain.index && chain.command.token==="P")) ||
         copied && hasPassiveBlast(profile))) {
       const passive = profile.punchPassive;
@@ -742,7 +758,9 @@ class Duel {
     const credit = attacker.assistOwner ?? attacker;
     const special = profile.specials?.[name];
     const bonus = step ?? shot ?? special;
-    const directDamage = (step?.damage ?? shot?.damage ?? baseDamage(profile, name))
+    const frozen=shot?.ice && defender.weakened?.frost && defender.weakened.until>defender.now;
+    const doses=shot?.catalyst ? this.venomCount(attacker) : 0;
+    const directDamage = (step?.damage ?? shot?.damage ?? baseDamage(profile, name)) + 16*doses
       + defender.maxHp * (bonus?.maxHpFraction ?? 0)
       + (defender.maxHp - defender.hp) * (bonus?.missingHpFraction ?? 0);
     const fixed = bonus || profile.fixedSpecialDamage && m.cost > 0;
@@ -815,6 +833,22 @@ class Duel {
     const boostedDamage = originalDamage * ordinaryBoost * (ambush ? 1.3 : 1) * (1+rockCount*.05) * (airKick ? 1.2 : 1) + (smash ? 25 : 0);
     const damage = boostedDamage * damageScale * (1 + (balance?.damage ?? 0)) * (1 + fruitDamage) * outgoing;
     const lost = this.loseHp(defender,damage);
+    if (lost && frozen) {
+      defender.weakened=null;
+      this.notify("ĐÓNG BĂNG",defender,"#a5edff","ability");
+    }
+    if (lost && doses) {
+      this.damageOverTime=this.damageOverTime.filter(s=>!s.venom || s.attacker!==attacker);
+      this.notify("BỘC ĐỘC ×"+doses,defender,"#efadff","ability");
+    }
+    if (lost && basic && attacker.enraged && defender.hp) {
+      if (profile.frost) defender.weakened={frost:true,until:defender.now+2500,movement:.35,attack:.15,damage:0};
+      if (profile.venom && this.venomCount(attacker)<3) {
+        const spec=profile.venom;
+        this.damageOverTime.push({venom:true,attacker,defender,direction,enragedHit,spec,damageScale,
+          nextTick:defender.now+spec.interval,ticks:spec.duration/spec.interval});
+      }
+    }
     if (lost && basic && attacker.enraged && attacker.data.id==="raika") attacker.volts=Math.min(4,attacker.volts+1);
     if (lost && credit.assignment) {
       const t=credit.assignment;
@@ -866,7 +900,7 @@ class Duel {
       const signature = attacker === credit && !chainStep ? credit.comboMoves.slice(-3).join("") : "";
       const route = ["PPP","PKP"].includes(signature) ? "push" :
         ["KKK","KKP","KPK"].includes(signature) ? "lift" : signature === "PPK" ? "slam" : "";
-      const forcedStun = style?.stun ?? bonus?.stun;
+      const forcedStun = frozen ? 1250 : style?.stun ?? bonus?.stun;
       const launched = ((!lightShot && !forcedStun) || !defender.hp) &&
         (name === "throw" || m.reaction === "air-fall" || defender.y > 12 || route === "lift" || route === "slam");
       const stuns = forcedStun || (!lightShot && (credit.combo+1)%5 === 0);
@@ -1413,6 +1447,11 @@ class Duel {
     }
     this.projectiles = this.projectiles.filter(p => p.left > 0);
   }
+  venomCount(owner) {
+    let count=0;
+    for (const s of this.damageOverTime) if (s.venom && s.attacker===owner) count++;
+    return count;
+  }
   updateDamageOverTime() {
     const meowDamage = new Map();
     this.damageOverTime = this.damageOverTime.filter(status => {
@@ -1726,6 +1765,9 @@ class Duel {
         (f.now-f.teleportedAt <= (profile.teleport?.comboWindow ?? 0) || (fire ? fireReleaseReady(f) && gap<=fire.burst.radius :
           profile.dropRange ? gap<=profile.dropRange && (f.rage<52 || f.kinetic>=3 || opponent.late>=2 || this.random()<.09) :
           profile.finance ? gap<=650 && (f.budget>=80 || f.rage<52 || this.random()<.08) :
+          profile.frost ? gap<=570 && (opponent.weakened?.until>opponent.now || gap>230 || f.rage<52) :
+          profile.venom ? gap<=490 && (this.venomCount(f)>=2 || gap>230 || f.rage<52) :
+          profile.empathy ? gap<=560 && (!isCalm(f) || f.hp<f.maxHp*.94 || gap>165) :
           profile.element==="titan" ? opponent.y<=.1 && gap<420 && (f.rocks<5 || gap>162) :
           profile.element==="sylvia" ? !f.garden && gap<=450 && (f.seeds.length>=3 || f.rage<52) :
           profile.element==="raika" ? gap<=500 && (f.volts>=3 || gap>180 || f.rage<52) :

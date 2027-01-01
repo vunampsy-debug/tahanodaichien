@@ -7,8 +7,8 @@ function verify(assert) {
   const {tower,frenzy}=TOWER_CAMPAIGNS;
   assert.equal(tower.floors.length,10);
   assert.equal(frenzy.floors.length,Object.keys(ROSTER).length);
-  assert.equal(frenzy.floors.length,24);
-  const bosses=["sylvia","titan","zephyr","raika","lumen","noctis","hoavien","aquamarine","go","manhhung","huongly","thuhien"];
+  assert.equal(frenzy.floors.length,27);
+  const bosses=["sylvia","titan","zephyr","raika","lumen","noctis","hoavien","aquamarine","go","boreas","vesper","aria","manhhung","huongly","thuhien"];
   assert.deepEqual(frenzy.floors.slice(-bosses.length).map(floor=>floor.fighter),bosses);
   assert.deepEqual(frenzy.floors.filter(floor=>floor.boss).map(floor=>floor.fighter),bosses);
   const ranks=["easy","normal","hard","nightmare"];
@@ -60,7 +60,7 @@ function verify(assert) {
   assert.deepEqual(resumed,legacy);
   assert.equal(frenzy.floors[resumed.checkpoint.floor].fighter,"zephyr");
   assert.equal(towerOutcome(frenzy,resumed.checkpoint,player,true,noDrop).next.floor,15);
-  assert.deepEqual(towerOutcome(frenzy,{...frenzyNext,floor:23},player,true),{won:true,cleared:24,complete:true,next:null});
+  assert.deepEqual(towerOutcome(frenzy,{...frenzyNext,floor:26},player,true),{won:true,cleared:27,complete:true,next:null});
   localStorage.setItem(tower.saveKey,'{"best":7,"checkpoint":{"fighter":"an","floor":3,"hp":212,"rage":44,"enraged":true}}');
   assert.deepEqual(readTowerProgress(tower,drop),{best:7,checkpoint:{fighter:"an",floor:3,hp:212,rage:0,enraged:false,pickupX:448}});
   localStorage.setItem(tower.saveKey,'{"best":7,"checkpoint":{"fighter":"toString","floor":99}}');

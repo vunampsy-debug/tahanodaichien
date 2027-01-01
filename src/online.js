@@ -38,7 +38,7 @@ function updatePicks(s){
     const side=i?1-s.side:s.side,el=picks[side];
     const img=el.querySelector("img");
     img.hidden=!id;
-    if(id && img.getAttribute("src")!==ASSETS.fighters[id].face)img.src=ASSETS.fighters[id].face;
+    if(id) setAvatar(img,id);
     el.querySelector("b").textContent=id?ROSTER[id].name:"Đang kết nối";
     const ready=i?s.otherLocked:s.locked;
     el.classList.toggle("is-ready",!!ready);
@@ -311,7 +311,7 @@ function loadOnline(s,{stage,seconds,bars,bestOf,seed}){
   cancelUnused(assets);
   byId("duel-load-title").textContent="Online · "+s.stage.name;
   download.querySelectorAll("img").forEach((img,i)=>{
-    img.src=s.cast[i].face;
+    setAvatar(img,s.cast[i].id);
     img.nextElementSibling.textContent=ROSTER[s.cast[i].id].name;
   });
   prepareDuel(assets,s.cast,()=>{

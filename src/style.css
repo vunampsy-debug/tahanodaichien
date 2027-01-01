@@ -1310,3 +1310,18 @@ body :is(button,select,input,dialog,kbd,.fighter-card,.duel-picks,.face-options 
 .practice-fighters select {max-width:100%;min-width:0}
 
 .fighter-details:has(.task:not([hidden])) > [id^="vital"] {white-space:nowrap}
+
+/* Avatar finishes sit behind the cutout. The selection ring stays player-specific. */
+img[data-grade="B"] { background:linear-gradient(135deg,#344f5d,#11202d) }
+img[data-grade="A"] { --deep:#073729; --mid:#11934e; --light:#54e287; --shine:#d7ffd7 }
+img[data-grade="S"] { --deep:#2b105b; --mid:#833ac0; --light:#c272ff; --shine:#fae2ff }
+img[data-grade="SS"] { --deep:#52071a; --mid:#bf1329; --light:#ff5250; --shine:#ffd3b4 }
+img[data-grade="SSS"] { --deep:#643406; --mid:#d59213; --light:#ffda47; --shine:#ffffce }
+img[data-grade]:not([data-grade="B"]) {
+  background:
+    linear-gradient(126deg,transparent 13%,#ffffff52 13% 15%,transparent 15% 70%,#ffffff40 70% 76%,transparent 76%),
+    radial-gradient(ellipse at 50% 83%,var(--deep),transparent 65%),
+    linear-gradient(135deg,var(--deep),var(--mid) 14%,var(--light) 26%,var(--shine) 31%,
+      var(--light) 36%,var(--mid) 51%,var(--deep) 64%,var(--mid) 81%,var(--light));
+  box-shadow:inset 0 1px 0 var(--shine),inset 0 -2px 0 var(--deep);
+}
