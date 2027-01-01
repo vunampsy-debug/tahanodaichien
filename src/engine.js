@@ -32,15 +32,9 @@ const ROSTER = {
     damage: {punch:13, kick:23, skill:45, blast:45}, fixedSpecialDamage: true,
     blastDot: {fraction:.01, interval:500, duration:3500},
     sounds: {skill:"swing-heavy", blast:"throw"} },
-  dat: {grade:"A", name: "Thầy Bùi Văn Đạt", speed: 227, skill: "Khóa Sol", blast: "Nốt nhạc du dương",
+  dat: {grade:"A", name: "Thầy Bùi Văn Đạt", speed: 227, skill: "Trống điện", blast: "Hợp âm piano",
     damage: {punch:13, kick:23},
-    projectiles: {
-      skill: {speed:620, shots:[{damage:30, maxHpFraction:.08}]},
-      blast: {speed:650, interval:118, light:true, shots:[
-        {damage:5}, {damage:5}, {damage:6, maxHpFraction:.05}, {damage:7},
-        {damage:8}, {damage:9}, {damage:10, maxHpFraction:.05},
-      ]},
-    } },
+    rhythm:{radius:215, duration:4000, range:480} },
   an: {grade:"B", name: "Thầy Đỗ Kiều Đức An", speed: 220, skill: "Pick thủ", blast: "Forehand Drive",
     hurtbox: {standing:210, crouch:124}, damage: {punch:14, kick:24},
     punchPassive: {bonus:.03, speed:680, lifetime:1050, hitstop:66},
@@ -87,9 +81,9 @@ const ROSTER = {
   huyentrang: {grade:"SSS", name:"Cô Huyền Trang", speed:224, skill:"Chữa lành", blast:"Chú tâm",
     hurtbox:{standing:196,crouch:113}, damage:{punch:13,kick:23},
     recovery:{interval:10000,heal:10,missingHpFraction:.10},
-    healingZone:{radius:250,duration:10000,interval:1000,heal:2,maxHpFraction:.02,enemyDamageScale:.50} },
-  manhhung: {grade:"SS", name:"Mr. Mạnh Hùng",speed:218,skill:"Định luật III Newton",blast:"Gia tốc trọng trường",
-    hurtbox:{standing:212,crouch:125},damage:{punch:14,kick:24},newton:true,dropRange:500},
+    healingZone:{radius:250,duration:10000,interval:1000,heal:4/3,maxHpFraction:.04/3,enemyDamageScale:.50} },
+  manhhung: {grade:"SS", name:"Mr. Mạnh Hùng",speed:218,skill:"Lực phản tác dụng",blast:"Cú sút Magnus",
+    hurtbox:{standing:212,crouch:125},damage:{punch:14,kick:24},newton:true,ballRange:620},
   huongly: {grade:"SS", name:"Ms. Hương Ly",speed:225,skill:"Cân đối ngân sách",blast:"Nốt cao",
     hurtbox:{standing:202,crouch:120},damage:{punch:13,kick:23},finance:true},
   thuhien: {grade:"S", name:"Ms. Thu Hiền",speed:222,skill:"Giao việc",blast:"Đánh giá OKR",
@@ -137,7 +131,7 @@ const CPU = { easy: [335, 245, .20, .35], normal: [190, 160, .43, .62],
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const hasPassiveBlast = profile => profile.punchPassive?.ability==="blast";
 const hasRagePassive = profile => Boolean(profile.punchPassive && !hasPassiveBlast(profile) || profile.rageNormalMultiplier ||
-  profile.dropRange || profile.finance || profile.element || profile.rageBoost || profile.rageWard || profile.meow || profile.recovery ||
+  profile.newton || profile.okr || profile.finance || profile.element || profile.rageBoost || profile.rageWard || profile.meow || profile.recovery ||
   profile.frost || profile.venom || profile.empathy);
 const isCalm = f => f.hp > f.maxHp / 2;
 const rageBoost = f => !f.enraged ? null : ROSTER[f.data.id].finance ?
@@ -346,7 +340,7 @@ class Duel {
       data, i, x, y: 0, prevX:x, prevY:0, vy:0, vx:0, dir,
       hp: this.maxHp, maxHp: this.maxHp, rage: 0, guard: 0, guardAt: -500,
       block: false, crouch: false, dash: 0, action: null, reaction: null, enraged: false, invul: 0,
-      kinetic:0, budget:0, late:0, assignment:null,
+      beats:0, beatsUntil:0, kinetic:0, budget:0, late:0, assignment:null,
       volts:0, prisms:0, ambushUntil:0, rocks:0, seeds:[], garden:null, rootUntil:0, airJumpUsed:false, airDashUsed:false, airDashUntil:0,
       balance:false, spirits:null, fireRing:null, healingZone:null, recoveryAt:profile.recovery?.interval,
       powerAt:null, weakened:null, teleportedAt:-Infinity,
@@ -383,7 +377,7 @@ class Duel {
     this.addRage(f,-amount);
     if (f.rage === 0) {
       f.enraged = false;
-      f.kinetic=f.budget=0;
+      f.beats=f.beatsUntil=f.kinetic=f.budget=0;
       if (ROSTER[f.data.id].okr) {
         const other=this.fighters[1-f.i];
         other.assignment=null;
@@ -497,7 +491,7 @@ class Duel {
     const role = copied && !summon && !spirits ? special?.melee && f.data.clips[this.formPose(f,copyPose)] ? copyPose : "skill" : name;
     const balance = f.enraged && f.balance && f.rage>=actor.balance?.cost &&
       (normalFamily(name) || name==="throw") ? actor.balance : null;
-    const pose = this.formPose(f, role);
+    const pose = this.formPose(f, profile.newton && role==="blast" ? "kick" : role);
     const clip = f.data.clips[pose];
     const sequenceClip = copied && role === "skill" && special?.hits ? art.clips[art.forms[name] ?? name] : clip;
     const move = MOVES[name];
@@ -538,25 +532,47 @@ class Duel {
       summon, spirits, healingZone, balance, teleport, fire, fixedCharge:special?.fixedCharge, meow:f.enraged ? f.meow : null,
     };
     this.play(f, lead ? this.formPose(f,style.lead) : pose, true);
-    if (name==="blast" && profile.dropRange) {
-      const a=f.action, target=this.fighters[1-f.i];
-      const count=copied ? 0 : profile.newton ? f.kinetic : target.late;
-      const apple=profile.newton;
-      a.drop=apple?"apple":"stamp";
-      a.radius=apple ? (count===5 ? 150 : 100) : 120;
+    if (profile.rhythm && (name==="skill" || name==="blast")) {
+      const a=f.action, drum=name==="skill", {radius,range}=profile.rhythm;
+      a.instrument=drum?"drum":"piano";
+      a.beats=drum || copied ? 0 : f.beats;
+      if (!drum && !copied) f.beats=f.beatsUntil=0;
+      a.at=drum ? 210 : 300;
+      a.hold=drum ? 320 : 0;
+      a.duration=drum ? 810 : 1180;
+      f.vx=0;
+      const hits=drum ? [10,12,16].map((damage,i)=>({
+        at:a.at+160*i, damage, range:radius, band:[0,95], push:0, light:true,
+        reaction:i===2?"stun":"hurt-light", stun:i===2?650:0, sound:"drum-pad", hitstop:32
+      })) : [
+        {at:a.at, damage:20, range, band:[0,85], light:true, reaction:"hurt-heavy", push:0, sound:"piano-key"},
+        {at:720, damage:30+10*a.beats, maxHpFraction:.06, range, band:[0,135],
+          reaction:a.beats===3?"air-fall":"knockdown", push:190, sound:"piano-chord"}
+      ];
+      a.sequence={hits,next:0,landed:0};
+    } else if (name==="blast" && profile.newton) {
+      const a=f.action, charge=copied ? 0 : f.kinetic;
+      a.at=320;
+      a.duration=670;
+      a.ball=true;
+      a.projectile={speed:810+charge*60,range:profile.ballRange,lifetime:1800,hitRadius:22,sound:"swing-heavy",
+        shots:[{damage:45+10*charge,maxHpFraction:.08,stun:charge===5?1000:0,reaction:charge===5?"stun":"knockdown"}]};
+      if (!copied) f.kinetic=0;
+      f.vx=0;
+    } else if (name==="blast" && profile.okr) {
+      const a=f.action, target=this.fighters[1-f.i], count=copied ? 0 : target.late;
+      a.drop="stamp";
+      a.radius=120;
       a.targetX=clamp(target.x,f.x-profile.dropRange,f.x+profile.dropRange);
-      a.at=apple?500:450;
+      a.at=450;
       a.duration=a.at+310;
       a.fixedCharge=true;
       f.vx=0;
-      const stun=apple ? (count===5 ? 1000 : 0) : [0,0,1000,1500][count];
-      a.sequence={next:0,landed:0,hits:[{at:a.at,damage:apple?45+10*count:40+25*count,
-        maxHpFraction:apple ? .08:.05+.02*count,band:[0,580],stun,drain:!apple && count===3,
-        reaction:stun?"stun":apple||count?"knockdown":"hurt-heavy",push:stun?0:apple||count?200:550,sound:"impact"}]};
-      if (!copied) {
-        if (apple) f.kinetic=0;
-        else target.late=0;
-      }
+      const stun=[0,0,1000,1500][count];
+      a.sequence={next:0,landed:0,hits:[{at:a.at,damage:40+25*count,
+        maxHpFraction:.05+.02*count,band:[0,580],stun,drain:count===3,
+        reaction:stun?"stun":count?"knockdown":"hurt-heavy",push:stun?0:count?200:550,sound:"impact"}]};
+      if (!copied) target.late=0;
     } else if (name==="blast" && profile.finance) {
       const budget=copied?0:f.budget, finale=budget>=100;
       f.action.projectile={speed:780,range:650,interval:120,sound:"blast-an",shots:[
@@ -746,7 +762,7 @@ class Duel {
     const shot = contact?.shot;
     const damageOnly = shot?.damageOnly;
     const step = contact?.step;
-    const lightShot = contact?.light;
+    const lightShot = contact?.light || step?.light;
     const m = lightShot ? NOTE_IMPACT : MOVES[name];
     const action = contact?.a ?? contact?.action;
     const chainStep = action?.chain;
@@ -770,7 +786,10 @@ class Duel {
     const matchingGuard = level === "low" ? defender.crouch : level === "high" ? !defender.crouch : true;
     if (name !== "throw" && frontal && defender.block && matchingGuard) {
       this.resetCombo(credit);
-      if (defender.enraged && ROSTER[defender.data.id].newton) defender.kinetic=Math.min(5,defender.kinetic+1);
+      if (defender.enraged && ROSTER[defender.data.id].newton) {
+        const gain=defender.now-defender.guardAt<=180 ? 2 : 1;
+        defender.kinetic=Math.min(5,defender.kinetic+gain);
+      }
       if (defender.enraged && ROSTER[defender.data.id].finance) defender.budget=Math.min(100,defender.budget+5);
       if (defender.enraged && defender.data.id==="lumen") {
         defender.prisms=Math.min(3,defender.prisms+1);
@@ -833,6 +852,10 @@ class Duel {
     const boostedDamage = originalDamage * ordinaryBoost * (ambush ? 1.3 : 1) * (1+rockCount*.05) * (airKick ? 1.2 : 1) + (smash ? 25 : 0);
     const damage = boostedDamage * damageScale * (1 + (balance?.damage ?? 0)) * (1 + fruitDamage) * outgoing;
     const lost = this.loseHp(defender,damage);
+    if (lost && action?.instrument==="drum" && attacker.enraged) {
+      attacker.beats=Math.min(3,attacker.beats+1);
+      attacker.beatsUntil=attacker.now+profile.rhythm.duration;
+    }
     if (lost && frozen) {
       defender.weakened=null;
       this.notify("ĐÓNG BĂNG",defender,"#a5edff","ability");
@@ -963,6 +986,7 @@ class Duel {
   }
   controls(f, other, pad, dt, intents) {
     f.now += dt;
+    if (f.beats && f.now>=f.beatsUntil) f.beats=f.beatsUntil=0;
     const kind = motionKind(f);
     if (kind !== "walk" && kind !== "run") f.animTime += dt;
     if (!f.assistOwner) this.updateRage(f, dt);
@@ -1280,6 +1304,16 @@ class Duel {
                           dir:facing, elapsed:0, scale:art.skill.scale });
     }
     if (name !== "blast" && !projectile) return;
+    if (a.ball) {
+      const x=f.x+facing*92;
+      const wall=facing===1 ? RULES.right+42 : RULES.left-42;
+      const turn=clamp((wall-f.x)*facing,0,projectile.range);
+      this.projectiles.push({name,owner:f,action:a,art:a.art,dir:facing,x,y:RULES.ground-112,
+        launchX:f.x,anchor:f.x,turn,returning:false,ball:true,left:projectile.lifetime,elapsed:0,
+        speed:projectile.speed,hitRadius:projectile.hitRadius,shot:projectile.shots[0],
+        enraged:a.enraged,damageScale:a.damageScale});
+      return;
+    }
     const launch = art[name];
     const [x,y] = a.art === f.data ? launch.hand ?? launch.hands.at(-1) : f.data.registration.skill.hand;
     const special = ROSTER[a.art.id].specials?.[name];
@@ -1368,7 +1402,9 @@ class Duel {
     if (!other.hp || other.invul > 0 || vanished(other) || ["knockdown","air-fall"].includes(other.reaction?.type)) return null;
     const along = (other.x-f.x)*facing;
     if (step?.pillar && (other.y>.1 || Math.abs((other.x-a.origin)*facing-step.pillar)>69)) return null;
-    if (a.drop) {
+    if (a.instrument==="drum") {
+      if (Math.abs(along)>step.range) return null;
+    } else if (a.drop) {
       if (Math.abs(other.x-a.targetX)>a.radius) return null;
     } else if (a.element==="raika" || step?.echo) {
       if (Math.abs(other.x-a.targetX)>(step?.echo ? 80 : 85)) return null;
@@ -1392,7 +1428,8 @@ class Duel {
       if (hits.some(other => other.f.i !== hit.f.i && priority(other) > priority(hit))) continue;
       const {f, other, a, zone} = hit;
       a.connected = true;
-      if (this.strike(f,other,a.name,hit.step?.echo ? a.initialFacing : a.facing,zone,a.enraged,hit)) {
+      const direction=a.instrument==="drum" ? Math.sign(other.x-f.x)||a.facing : hit.step?.echo ? a.initialFacing : a.facing;
+      if (this.strike(f,other,a.name,direction,zone,a.enraged,hit)) {
         a.hitAt = a.time;
         if (a.sequence) {
           a.sequence.landed++;
@@ -1423,6 +1460,12 @@ class Duel {
       const prior = p.launchX ?? p.x;
       p.launchX = undefined;
       p.x += p.dir * (p.speed ?? 565) * travelTime / 1000;
+      if (p.ball) {
+        const progress=clamp(Math.abs(p.x-p.anchor)/p.turn,0,1);
+        p.y=RULES.ground-(p.returning ? 48+56*Math.sin(Math.PI*progress) :
+          112-64*progress+62*Math.sin(Math.PI*progress));
+        if (progress===1 && !p.returning) p.x=p.anchor+p.dir*p.turn;
+      }
       const atLimit = p.range && (p.x-p.rangeOrigin)*p.dir >= p.range;
       if (atLimit) p.x = p.rangeOrigin+p.dir*p.range;
       const left = Math.min(prior,p.x), right = Math.max(prior,p.x);
@@ -1430,7 +1473,8 @@ class Duel {
       const reachY = p.hitRadius ?? 16;
       const verticalGap = Math.max(0,top-p.y,p.y-bottom);
       const reachX = p.hitRadius ? Math.sqrt(Math.max(0,reachY**2-verticalGap**2)) : 12;
-      if (right+reachX >= other.x-30 && left-reachX <= other.x+30 && p.y+reachY >= top && p.y-reachY <= bottom &&
+      if ((!p.ball || Math.abs(other.x-p.anchor)<=p.turn) &&
+          right+reachX >= other.x-30 && left-reachX <= other.x+30 && p.y+reachY >= top && p.y-reachY <= bottom &&
           (!p.range || Math.abs(other.x-p.rangeOrigin)<=p.range) &&
           other.invul <= 0 && !vanished(other) &&
           !["knockdown", "air-fall"].includes(other.reaction?.type) && p.left > 0) {
@@ -1442,6 +1486,13 @@ class Duel {
           p.action.hitAt = p.action.time;
         }
         this.hitstop = Math.max(this.hitstop,p.hitstop ?? (p.light ? 38 : 100));
+      }
+      if (p.ball && !p.burst) {
+        if (!p.returning && (p.x-p.anchor)*p.dir>=p.turn) {
+          p.returning=true;
+          p.dir*=-1;
+          this.cue("guard",p.owner);
+        } else if (p.returning && (p.x-p.anchor)*p.dir>=0) p.left=0;
       }
       if ((atLimit && !p.burst) || p.x < -150 || p.x > 1100) p.left = 0;
     }
@@ -1601,7 +1652,7 @@ class Duel {
     this.healthPickup = null;
     for (const f of this.fighters) {
       f.assignment=null;
-      f.late=f.budget=f.kinetic=0;
+      f.beats=f.beatsUntil=f.late=f.budget=f.kinetic=0;
       f.spirits = null;
       f.fireRing = null;
       f.healingZone = null;
@@ -1717,7 +1768,7 @@ class Duel {
     const fire = profile.fire;
     const copyFire = profile.copyBlast && ROSTER[opponent.data.id].fire;
     const skillRange = profile.copyBlast ? copy?.rush?.range ?? copy?.hits?.[0].range ?? copy?.range ?? 420 :
-      profile.specials?.skill?.hits?.[0].range ?? 166;
+      profile.rhythm?.radius ?? profile.specials?.skill?.hits?.[0].range ?? 166;
     const pad = blankPad();
     const gap = Math.abs(f.x - opponent.x);
     if (this.phase !== "fight") return pad;
@@ -1763,7 +1814,9 @@ class Duel {
       pad.tap.add("skill");
     } else if (f.enraged && !hasPassiveBlast(profile) && f.rage >= MOVES.blast.cost &&
         (f.now-f.teleportedAt <= (profile.teleport?.comboWindow ?? 0) || (fire ? fireReleaseReady(f) && gap<=fire.burst.radius :
-          profile.dropRange ? gap<=profile.dropRange && (f.rage<52 || f.kinetic>=3 || opponent.late>=2 || this.random()<.09) :
+          profile.newton ? gap<=profile.ballRange && (f.rage<52 || f.kinetic>=3 || gap>240 || this.random()<.09) :
+          profile.rhythm ? gap<=profile.rhythm.range && opponent.y<85 && (f.beats || f.rage<68 || gap>profile.rhythm.radius) :
+          profile.okr ? gap<=profile.dropRange && (f.rage<52 || opponent.late>=2 || this.random()<.09) :
           profile.finance ? gap<=650 && (f.budget>=80 || f.rage<52 || this.random()<.08) :
           profile.frost ? gap<=570 && (opponent.weakened?.until>opponent.now || gap>230 || f.rage<52) :
           profile.venom ? gap<=490 && (this.venomCount(f)>=2 || gap>230 || f.rage<52) :

@@ -82,9 +82,13 @@ const elementDescriptions={
     skill:"Khi Nộ, trên 50% máu được 18% hút máu. Từ 50% trở xuống, đổi sang tăng 30% tốc đánh và 20% tốc chạy.",
     blast:"Phóng trái tim tầm 560 px gây 48 sát thương. Khi tung chiêu trên nửa máu, đánh trúng hồi 8% máu tối đa. Nếu không, gây thêm 18% máu đã mất của địch."
   },
+  dat:{
+    skill:"Đánh 3 nhịp quanh mình trong 215 px, gây 10/12/16 sát thương sát mặt đất. Nhịp cuối gây choáng 0,65 giây. Mỗi lần trúng tích 1 nhịp trong 4 giây, tối đa 3.",
+    blast:"Đánh 2 hợp âm dọc mặt đất về phía trước trong 480 px. Hợp âm đầu gây 20, hợp âm sau gây 30 + 6% máu tối đa. Tiêu hết nhịp, mỗi nhịp thêm 10 sát thương cho hợp âm sau. Đủ 3 nhịp sẽ hất tung."
+  },
   manhhung:{
-    skill:"Khi Nộ, giảm 20% sát thương và phản 25% sát thương trực tiếp thực nhận. Đỡ hoặc trúng đòn tích tối đa 5 Động năng. Mỗi điểm tăng 5% sát thương thường và giảm 10% lực đẩy.",
-    blast:"Thả táo sau 0,5 giây trong tầm 500 px. Gây 45 + 8% máu tối đa và 10 mỗi điểm đã tích. Đủ 5 điểm tăng bán kính từ 100 lên 150 px và choáng 1 giây."
+    skill:"Khi Nộ, giảm 20% sát thương và phản 25% sát thương trực tiếp thực nhận. Bị đánh hoặc đỡ tích 1 Động năng, đỡ chuẩn tích 2. Tối đa 5 điểm, mỗi điểm tăng 5% sát thương thường và giảm 10% lực đẩy.",
+    blast:"Sút bóng xoáy tầm 620 px. Bóng trượt bật lại một lần. Gây 45 + 8% máu tối đa. Tiêu hết Động năng, mỗi điểm thêm 10 sát thương và 60 px/s tốc bóng. Đủ 5 điểm gây choáng 1 giây."
   },
   huongly:{
     skill:"Nộ bắt đầu với 20 ngân sách. Đấm +10, đá +15, đỡ +5, mỗi giây +3. Mốc 20/40/60/80 lần lượt thêm 15% tốc đánh, 15% di chuyển, 15% hút máu và 20% sát thương thường.",
@@ -191,8 +195,30 @@ function loadSound(name) {
   }
   return sounds.get(name);
 }
+// Short, independently triggered instrument hits share the combat effects bus.
+function instrumentHit(name) {
+  const drum=name==="drum-pad";
+  const notes=drum ? [175] : name==="piano-key" ? [330] : [330,415,494];
+  const start=audio.currentTime, duration=drum ? .16 : .54;
+  for (const frequency of notes) {
+    for (const partial of [1,2,3]) {
+      const osc=audio.createOscillator(), envelope=audio.createGain();
+      osc.frequency.value=frequency*partial;
+      if (drum) osc.frequency.exponentialRampToValueAtTime(51*partial,start+.09);
+      const level=(drum ? .38 : .17)/(partial*partial*Math.sqrt(notes.length));
+      envelope.gain.setValueAtTime(0,start);
+      envelope.gain.linearRampToValueAtTime(level,start+.004);
+      envelope.gain.exponentialRampToValueAtTime(.0001,start+duration);
+      osc.connect(envelope).connect(sfxMix);
+      osc.start(start);
+      osc.stop(start+duration);
+    }
+  }
+}
 function playSound(name, x=480) {
-  if (!soundEnabled || !audio || document.hidden || !ASSETS.sounds[name]) return;
+  if (!soundEnabled || !audio || document.hidden) return;
+  if (name==="drum-pad" || name==="piano-key" || name==="piano-chord") return instrumentHit(name);
+  if (!ASSETS.sounds[name]) return;
   try {
     const unlocked = audio.state === "suspended" ? audio.resume() : Promise.resolve();
     Promise.all([unlocked,loadSound(name)]).then(([,buffer])=>{
@@ -270,13 +296,13 @@ function showFighter(side) {
   const title=document.createElement("h3");
   title.textContent=profile.name;
   const stats=document.createElement("dl");
-  const percent=(fraction,health="máu tối đa")=>`${(fraction*100).toLocaleString("vi-VN")}% ${health}`;
+  const percent=(fraction,health="máu tối đa")=>`${(fraction*100).toLocaleString("vi-VN",{maximumFractionDigits:2})}% ${health}`;
   const time=ms=>(ms/1000).toLocaleString("vi-VN");
   function special(action) {
     if (elementDescriptions[id]) return profile[action]+" · "+elementDescriptions[id][action];
     if (profile.healingZone && action==="blast") {
       const {radius,duration,heal,maxHpFraction,interval,enemyDamageScale}=profile.healingZone;
-      return `${profile.blast} · Vùng bán kính ${radius} px trong ${time(duration)} giây hoặc đến khi hết Nộ. Hồi cho người thi triển ${heal} HP + ${percent(maxHpFraction)} mỗi ${time(interval)} giây ở trong vùng. Cả hai giữ ít nhất 1 HP trong vùng và đối thủ gây ít hơn ${Math.round((1-enemyDamageScale)*100)}% sát thương khi ở trong vùng.`;
+      return `${profile.blast} · Vùng bán kính ${radius} px trong ${time(duration)} giây hoặc đến khi hết Nộ. Mỗi ${time(interval)} giây trong vùng, hồi khoảng ${heal.toLocaleString("vi-VN",{maximumFractionDigits:2})} HP + ${percent(maxHpFraction)} cho bản thân. Cả hai giữ ít nhất 1 HP trong vùng và đối thủ gây ít hơn ${Math.round((1-enemyDamageScale)*100)}% sát thương khi ở trong vùng.`;
     }
     if (profile.fire) {
       const {radius,damage,maxHpFraction,interval,burst}=profile.fire;
@@ -353,7 +379,7 @@ function showFighter(side) {
   }
   for (const [label, value] of [
     ["Sát thương", `Đấm ${profile.damage.punch} · Đá ${profile.damage.kick}`],
-    elementDescriptions[id] ? ["Nội tại",special("skill")] :
+    elementDescriptions[id] && hasRagePassive(profile) ? ["Nội tại",special("skill")] :
       profile.recovery ? ["Nội tại", `${profile.skill} · ${recoveryText(profile.recovery)}`] :
       profile.meow ? ["Nội tại", `${profile.skill} · ${meowText(profile.meow)}`] :
       profile.rageWard ? ["Nội tại", `${profile.skill} · ${rageWardText(profile.rageWard)}`] :
@@ -843,7 +869,7 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,pr
   byId("guide-pickle").hidden=!player.punchPassive || passiveBlast;
   byId("guide-kim").hidden=!player.rageNormalMultiplier;
   const passiveGuide=byId("guide-rage-passive");
-  const description=elementDescriptions[cast[net?.side ?? 0].id];
+  const description=hasPassive && elementDescriptions[cast[net?.side ?? 0].id];
   passiveGuide.hidden=!description && !player.rageBoost && !player.rageWard && !player.meow && !player.recovery && !passiveBlast;
   if (!passiveGuide.hidden) {
     passiveGuide.querySelector("dt").textContent=passiveBlast ? player.blast : player.skill;
@@ -1255,6 +1281,151 @@ function drawGroundRing(art, id, time, x, y, scale, foreground) {
   effect(art,id,time,x,y,scale,foreground ? .99 : .76);
   ctx.restore();
 }
+function drawFootball(x,y,dir,time,burst,opacity) {
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(dir,1);
+  ctx.globalAlpha=clamp(opacity,0,1);
+  ctx.lineWidth=2;
+  if (burst) {
+    ctx.rotate(.25);
+    for (let i=0;i<14;i++) {
+      ctx.rotate(Math.PI/7);
+      ctx.fillStyle=i%2?"#ff503c":"#fff69a";
+      ctx.beginPath();
+      ctx.moveTo(11,-4);
+      ctx.lineTo((i%2?70:48)*(1.5-opacity),0);
+      ctx.lineTo(11,4);
+      ctx.fill();
+    }
+  } else {
+    const trail=ctx.createLinearGradient(-102,0,8,0);
+    trail.addColorStop(0,"#fd082900");
+    trail.addColorStop(.75,"#f42229cc");
+    trail.addColorStop(1,"#ffd988");
+    ctx.fillStyle=trail;
+    for (let i=-1;i<=1;i++) {
+      ctx.beginPath();
+      ctx.moveTo(0,i*12-11);
+      ctx.quadraticCurveTo(-40,12*i-13,-101+Math.abs(i)*21,i*26+8*Math.sin(time/70));
+      ctx.lineTo(0,i*12+12);
+      ctx.fill();
+    }
+    ctx.rotate(time/75);
+    ctx.shadowColor="#ff2626";
+    ctx.shadowBlur=12;
+    const shade=ctx.createRadialGradient(-7,-8,1,0,0,22);
+    shade.addColorStop(0,"white");
+    shade.addColorStop(.64,"#fff2d4");
+    shade.addColorStop(1,"#eb4742");
+    ctx.fillStyle=shade;
+    ctx.strokeStyle="#ffb033";
+    ctx.beginPath();ctx.arc(0,0,22,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.clip();
+    ctx.shadowBlur=0;
+    ctx.fillStyle="#28172c";
+    ctx.strokeStyle="#542139";
+    ctx.lineWidth=1.3;
+    function pentagon(cx,r) {
+      ctx.beginPath();
+      for (let i=0;i<5;i++) ctx.lineTo(cx+r*Math.cos(i*2*Math.PI/5),r*Math.sin(i*2*Math.PI/5));
+      ctx.fill();
+    }
+    pentagon(0,8);
+    for (let i=0;i<5;i++) {
+      ctx.rotate(2*Math.PI/5);
+      ctx.beginPath();ctx.moveTo(7,0);ctx.lineTo(16,0);ctx.stroke();
+      pentagon(21,7);
+    }
+  }
+  ctx.restore();
+}
+function drawInstrument(a,x,y,foreground) {
+  const rule=ROSTER[a.art.id].rhythm;
+  const fade=clamp(Math.min(a.time/130,(a.duration-a.time)/175),0,1);
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(a.facing,1);
+  ctx.lineWidth=2;
+  if (a.instrument==="drum") {
+    if (foreground) {
+      // Three electronic pads light up in the same order as the hits.
+      for (const [i,hit] of a.sequence.hits.entries()) {
+        const pulse=clamp(1-Math.abs(hit.at-a.time)/130,0,1);
+        const px=44+i*28,py=-112+(i===1?20:0)+4*pulse;
+        ctx.globalAlpha=fade;
+        ctx.fillStyle="#052130";
+        ctx.strokeStyle=pulse>.3?"#fff6a0":"#58ffcc";
+        ctx.beginPath();ctx.ellipse(px,py+6,22,9,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+        const pad=ctx.createRadialGradient(px,py,2,px,py,22);
+        pad.addColorStop(0,pulse>.3?"#fffaca":"#37b7a0");
+        pad.addColorStop(1,pulse>.3?"#71ffa5":"#073149");
+        ctx.fillStyle=pad;
+        ctx.beginPath();ctx.ellipse(px,py,22,9,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+        ctx.fillStyle="#e6ffde";
+        ctx.fillRect(px-4,py+10,8,2);
+        ctx.strokeStyle="#adffce";
+        ctx.lineWidth=1;
+        ctx.beginPath();ctx.ellipse(px,py,16,6,0,0,Math.PI*2);ctx.stroke();
+        if (pulse>.15) {
+          ctx.globalAlpha=fade*pulse;
+          ctx.lineWidth=3;
+          ctx.strokeStyle="#ffffd7";
+          ctx.beginPath();
+          ctx.moveTo(73,-134);
+          ctx.lineTo(px,py-18*(1-pulse));
+          ctx.stroke();
+          ctx.beginPath();ctx.arc(px,py-18*(1-pulse),4,0,Math.PI*2);ctx.fill();
+        }
+        ctx.lineWidth=2;
+      }
+    } else {
+      for (const hit of a.sequence.hits) {
+        const t=(a.time-hit.at)/245;
+        if (t<-.17 || t>=1) continue;
+        const r=rule.radius*clamp(1+t*4,.18,1);
+        ctx.globalAlpha=fade*(1-Math.max(0,t));
+        ctx.strokeStyle="#6fffc7";
+        ctx.fillStyle="#42ffc629";
+        ctx.beginPath();ctx.ellipse(0,-7,r,26,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+        ctx.strokeStyle="#dcff97";
+        ctx.beginPath();
+        for (let i=0;i<=64;i++) {
+          const u=i/32-1;
+          ctx.lineTo(u*r,-24-(1-t)*Math.abs(Math.sin(i*1.4))*(18+26*Math.cos(i*.25)**2));
+        }
+        ctx.stroke();
+      }
+    }
+  } else if (!foreground) {
+    const width=rule.range/28;
+    const glow=a.beats===3?"#ffdf72":"#70ffd4";
+    const pulse=a.sequence.hits.reduce((v,h)=>Math.max(v,1-Math.abs(h.at-a.time)/210),0);
+    const height=a.time<510?85:135;
+    ctx.globalAlpha=fade;
+    const beam=ctx.createLinearGradient(0,0,0,-height);
+    beam.addColorStop(0,glow);beam.addColorStop(1,glow+"00");
+    ctx.fillStyle=beam;
+    for (let i=0;i<28;i++) {
+      const h=pulse*height*(.62+.38*Math.sin(i*1.4+a.time/65)**2);
+      ctx.fillRect(i*width,-h,width-1,h);
+    }
+    ctx.transform(1,0,-.38,1,0,0);
+    ctx.fillStyle="#062d36";
+    ctx.fillRect(0,-27,rule.range,32);
+    for (let i=0;i<28;i++) {
+      const top=-25+((i+Math.floor(a.time/80))%4?0:6);
+      ctx.fillStyle=top===-25?"#e1fff6":glow;
+      ctx.fillRect(i*width+1,top,width-2,2-top);
+      ctx.fillStyle="#19535b77";
+      ctx.fillRect(i*width+1,-3,width-2,5);
+    }
+    ctx.fillStyle="#101a2b";
+    for (let i=1;i<28;i++) if (i%7!==0 && i%7!==3) ctx.fillRect(i*width-5,-25,10,16);
+    ctx.fillStyle=glow;ctx.fillRect(0,3,rule.range,2);
+  }
+  ctx.restore();
+}
 function drawArenaRings(interpolation, foreground) {
   for (const f of game.fighters) {
     const a=f.action;
@@ -1277,6 +1448,11 @@ function drawArenaRings(interpolation, foreground) {
     if (foreground && f.enraged && f.data.id==="lumen" && f.block) {
       effect(f.data,"ward",f.now,x+f.dir*59,y-(f.crouch?62:103),f.crouch?.66:1,.76);
     }
+    if (a?.instrument) drawInstrument(a,x,y,foreground);
+    if (a?.ball && foreground && !a.fired) {
+      const t=clamp(a.time/a.at,0,1);
+      drawFootball(x+a.facing*(56+36*t),y-24-91*t*t,a.facing,a.time,false,t);
+    }
     if (a?.drop && !foreground) {
       const progress=clamp(a.time/a.at,0,1), fade=clamp(1-(a.time-a.at)/185,0,1);
       ctx.save();
@@ -1288,8 +1464,7 @@ function drawArenaRings(interpolation, foreground) {
       ctx.globalAlpha=fade;
       ctx.fill();
       ctx.stroke();
-      const size=a.drop==="apple" && a.radius>100 ? 1.35 : 1;
-      effect(a.art,a.drop,a.time,a.targetX,RULES.ground-72*size-310*(1-progress**3),size,fade);
+      effect(a.art,a.drop,a.time,a.targetX,RULES.ground-72-310*(1-progress**3),1,fade);
       ctx.restore();
     }
     if (a?.element==="raika" && !foreground) {
@@ -1652,7 +1827,7 @@ function drawFighter(f, interpolation) {
     effect(attackArt,"kick-flame",action.time,0,0,scale);
     ctx.restore();
   }
-  if (sourceFlight?.charge && !action.fired) {
+  if (sourceFlight?.charge && !action.instrument && !action.fired) {
     const charge=clamp(action.time/action.at,0,1);
     const [x,y]=attackArt === a ?
       sourceFlight.chargeHand ?? sourceFlight.hands?.[Math.min(pose.index,sourceFlight.hands.length-1)] ?? sourceFlight.hand :
@@ -1680,6 +1855,10 @@ function draw(interpolation=1) {
   drawEffects(false);
   for(const p of game.projectiles) {
     if (p.delay>0) continue;
+    if (p.ball) {
+      drawFootball(p.x,p.y,p.dir,p.elapsed,p.burst,p.burst?p.left/166:1);
+      continue;
+    }
     const a=p.art;
     const flight=a.registration[p.name];
     ctx.save();
@@ -1787,6 +1966,7 @@ function updateHUD() {
     hudText(h.form,doses ? "TRÚNG ĐỘC "+doses+"/3" :
       f.weakened?.frost && f.weakened.until>f.now ? "SƯƠNG GIÁ" :
       f.enraged && f.data.id==="aria" ? (isCalm(f) ? "BÌNH TÂM" : "PHẪN NỘ") :
+      f.enraged && f.beats ? "NHỊP "+f.beats+"/3 · "+Math.ceil((f.beatsUntil-f.now)/1000)+"s" :
       f.enraged && f.data.id==="manhhung" ? "ĐỘNG NĂNG "+f.kinetic+"/5" :
       f.enraged && f.data.id==="huongly" ? "QUỸ "+Math.floor(f.budget)+"/100" :
       f.rootUntil>f.now ? "BỊ TRÓI" :
