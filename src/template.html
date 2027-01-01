@@ -198,13 +198,15 @@
       </fieldset>
     </section>
     <form id="match-settings">
-      <section id="story-plan" hidden aria-label="Lộ trình chương 1">
-        <div class="story-heading"><strong>Lộ trình chương 1</strong><span id="story-record"></span></div>
+      <section id="story-plan" hidden aria-label="Lộ trình cốt truyện">
+        <div class="story-heading"><strong>Hồi chuông thứ mười ba</strong><span id="story-record"></span></div>
+        <div id="story-chapters" role="group" aria-label="Chọn chương"></div>
         <div id="story-scenes"></div>
         <p id="story-hint"></p>
         <p class="beat-help">Bẻ nhịp · Bấm Nộ trong 500 ms sau khi đỡ chuẩn để lướt tới và nhận 25 Nộ một lần mỗi trận.</p>
         <button type="button" id="story-seed" hidden></button>
         <button type="button" id="story-ending" hidden>Xem lại đoạn kết</button>
+        <button type="button" id="story-true" hidden>Xem kết · Chuyến tàu thứ 44</button>
         <p id="story-save" hidden>Không thể lưu trên thiết bị. Tiến độ chỉ giữ trong phiên này.</p>
       </section>
       <fieldset class="stages" id="stage-options"><legend>Sân đấu</legend><div id="stage-picks"></div></fieldset>
@@ -287,7 +289,7 @@
             <button id="net-return" type="button" class="primary" hidden>Về phòng Online</button>
             <button id="rematch" class="icon-button" type="button" aria-label="Đấu lại" title="Đấu lại"><svg class="icon" aria-hidden="true"><use href="#icon-reset"/></svg></button>
             <button class="tower-action primary" type="button" id="story-next" hidden></button>
-            <button class="tower-action" type="button" id="story-return" hidden>Về chương 1</button>
+            <button class="tower-action" type="button" id="story-return" hidden>Về lộ trình</button>
             <button id="tower-next" class="tower-action primary" type="button" hidden>Tầng tiếp theo</button>
             <button id="tower-restart" class="tower-action primary" type="button" hidden>Leo lại từ đầu</button>
             <button id="tower-return" class="tower-action" type="button" hidden>Về tháp</button>

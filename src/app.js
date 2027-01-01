@@ -821,7 +821,7 @@ function start(practiceOptions=null) {
   startDuel(cast,settings,stage,{offlineSession,practiceOptions});
 }
 function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,practiceOptions=null}={}) {
-  const required = duelArt(cast,stage);
+  const required = duelArt(cast,stage,settings.pickup);
   clearTimeout(warmTimer);
   cancelUnused(required);
   if (required.some(asset=>!asset.image)) {
@@ -841,7 +841,8 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,pr
   const practiceMatch=Boolean(settings.training);
   game = new Duel(cast, settings, net ? net.random : Math.random);
   if (settings.storyIndex!==undefined) {
-    game.story=new RootsBattle(settings.storyIndex,settings.challenge);
+    game.story=settings.storyIndex<3 ? new RootsBattle(settings.storyIndex,settings.challenge) :
+      new ChronicleBattle(settings.storyIndex,settings.challenge,roots.bits===63);
     if (settings.challenge) game.fighters[1].rage=RULES.rageMax;
   }
   warmCombatFrames(game);
@@ -956,10 +957,10 @@ function chooseMode(selectedMode) {
   labelButton(byId("back-setup"),tower ? "Về tháp" : training ? "Chọn lại" : "Chọn lại luật");
   if (story) {
     byId("setup-mode").textContent="Hồi chuông thứ mười ba";
-    byId("setup-title").textContent="Chương 1 · Rễ cây dưới sân trường";
+    byId("setup-title").textContent="Chọn chương";
     for (const id of ["roster1","lineup1","stage-options","match-rules"]) byId(id).hidden=true;
     document.querySelector(".setup-grid").setAttribute("aria-label","Chọn võ sĩ và màn cốt truyện");
-    labelButton(byId("back-setup"),"Về chương 1");
+    labelButton(byId("back-setup"),"Về lộ trình");
   }
   if(mode==="online") onlineSetup();
   playSound("menu");
@@ -1280,7 +1281,7 @@ for (const [i, backdrop] of ASSETS.stages.entries()) {
   radio.type="radio"; radio.name="stage"; radio.value=backdrop.id;
   radio.checked = i === 0;
   const img = document.createElement("img");
-  img.alt = ""; img.loading="lazy"; img.src = backdrop.uri;
+  img.alt = ""; img.loading="lazy"; img.fetchPriority="low"; img.src = backdrop.thumb ?? backdrop.uri;
   const label = document.createElement("span");
   label.textContent = backdrop.name;
   card.append(radio,img,label);
@@ -1921,7 +1922,7 @@ function draw(interpolation=1) {
   ctx.fillStyle=tone;ctx.fillRect(0,0,960,119);
   ctx.save();
   if (!touch.classList.contains("light") && game.shake) ctx.translate(Math.sin(game.shake*.21)*game.shake*.017,0);
-  if (game.story) drawRoots(game.story,...game.fighters);
+  if (game.story) (game.story.index<3 ? drawRoots : drawChronicle)(game.story,...game.fighters);
   drawEffects(true);
   drawArenaRings(interpolation,false);
   for (const f of game.assists) if (f) drawFighter(f,interpolation);
@@ -2070,7 +2071,7 @@ function updateHUD() {
   const story=game.story;
   byId("story-status").hidden=!story || paused || game.phase!=="fight";
   if (story) hudText(byId("story-status"),story.status(...game.fighters));
-  hudText(byId("round"),story ? (story.index+1)+"/3" : floors ? `${floor+1}/${floors.length}` : game.training ? "Tập" : "Hiệp "+game.round);
+  hudText(byId("round"),story ? (story.index+1)+"/18" : floors ? `${floor+1}/${floors.length}` : game.training ? "Tập" : "Hiệp "+game.round);
   if (game.training) {
     const {hits,damage,best,chain}=game.practice;
     const result=byId("practice-result");
@@ -2083,7 +2084,7 @@ function updateHUD() {
   }
   const result=game.roundWinner==null ? "Hòa" : offlineMatch ? `Người ${game.roundWinner+1} thắng` :
     game.roundWinner===(net?.side ?? 0) ? "Bạn thắng" : net ? "Đối thủ thắng" : "Máy thắng";
-  const roundTitle=story ? story.index===2 ? "Trùm · Titan" : "Màn "+(story.index+1) : floor!==undefined ? `Tầng ${floor+1}` : "Hiệp "+game.round;
+  const roundTitle=story ? story.index%3===2 ? "Trùm · "+ROSTER[story.mission.fighter].name : "Màn "+(story.index+1) : floor!==undefined ? `Tầng ${floor+1}` : "Hiệp "+game.round;
   const title=game.phase==="ready"?roundTitle:game.phase==="roundEnd"?game.decidedBy:shout>0?"Đấu!":"";
   byId("banner").hidden=!title || paused || game.phase==="matchEnd";
   hudText(byId("banner-title"),title);
@@ -2174,9 +2175,9 @@ function cancelUnused(required) {
     request.image.removeAttribute("src");
   }
 }
-function duelArt(cast,stage) {
+function duelArt(cast,stage,pickup=false) {
   const ids=new Set(cast.flatMap(f=>[f.id,...(ROSTER[f.id].assists ?? [])]));
-  return [stage,healthPickupArt,...Array.from(ids,id=>ASSETS.fighters[id]).flatMap(f=>[f.body,f.fx])];
+  return [stage,...(pickup?[healthPickupArt]:[]),...Array.from(ids,id=>ASSETS.fighters[id]).flatMap(f=>[f.body,f.fx])];
 }
 // Select a single atlas per fighter. Low-memory devices and metered connections
 // retain the compact atlas. The logical cell dimensions never change.
@@ -2196,7 +2197,7 @@ function decodeArt(asset,cast) {
   const hd=asset.hd && cast.some(f=>f.body===asset) && preferHD() ? asset.hd : null;
   image.src=hd?.uri ?? asset.uri;
   const expire=()=>image.removeAttribute("src");
-  // Two lossless sheets share bandwidth. Do not discard a nearly complete
+  // Two sprite sheets share bandwidth. Do not discard a nearly complete
   // download just because a second fighter was selected.
   const wait=asset.cells ? 90000 : 45000;
   let timeout=setTimeout(expire,wait);

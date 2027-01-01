@@ -139,7 +139,7 @@ async function run() {
   await until("game loaded",()=>evaluate("typeof window.tahanoBack==='function' && artwork"),45000);
   await pause(350);
   const click=id=>evaluate("byId('"+id+"').click()");
-  assert(await evaluate("!performance.getEntriesByType(\x27resource\x27).some(e=>e.name.includes(\x27-body\x27))"),"no fighter sheets should load at home");
+  assert(await evaluate("!performance.getEntriesByType(\x27resource\x27).some(e=>e.name.includes(\x27-body\x27)||e.name.includes(\x27-play.\x27))"),"no fighter sheets should load at home");
   if(process.argv.includes("--sprites")){
     // Decode the deployed WebP bytes in a browser, including unused atlas cells.
     const ids=await evaluate("Object.keys(ASSETS.fighters)");
@@ -158,7 +158,7 @@ async function run() {
     const go=async(index,skip=true)=>{
       if(skip) await click("story-skip");
       await until("story battle "+index,()=>evaluate("game?.story?.index==="+index+" && game.phase==='fight'"),60000);
-      assert(await evaluate("game.maxHp==="+(index===2?800:500)));
+      assert(await evaluate("game.maxHp===ROOTS["+index+"].bars*100"));
     };
     const end=async(win=true)=>{
       await evaluate("game.fighters["+(win?1:0)+"].hp=0");
@@ -203,6 +203,7 @@ async function run() {
     await click("start");
     await click("story-forward");
     await shot("titan");
+    assert(await evaluate("byId('story-actor').getAttribute('src')===ASSETS.fighters.titan.face && byId('story-actor').width<=144"));
     await go(2);
     await evaluate("game.fighters[1].hp=400");
     await pause(110);
@@ -210,15 +211,47 @@ async function run() {
     await end();
     await shot("outro");
     await click("story-skip");
-    assert(await evaluate("roots.seed && roots.cleared===3"));
+    assert(await evaluate("hasMemory(0) && roots.cleared===3"));
     await cdp("Page.reload");
     await pause(600);
-    await until("resume",()=>evaluate("typeof artwork!=='undefined' && artwork && roots.cleared===3 && roots.seed"),40000);
+    await until("resume",()=>evaluate("typeof artwork!=='undefined' && artwork && roots.cleared===3 && hasMemory(0)"),40000);
     await click("choose-story");
     await shot("complete");
     await click("setup-back");
     await click("choose-practice");
     assert(await evaluate("document.querySelectorAll('#stage-picks input:enabled').length===8"));
+    assert.deepEqual(errors,[]);
+    await click("setup-back");
+    await click("choose-story");
+    await viewport(844,390);
+    for(let i=3;i<18;i++) {
+      assert.equal(await evaluate("storyIndex"),i);
+      await click("start");
+      await go(i);
+      if (i===5 || i===11 || i===14 || i===17) {
+        await evaluate("game.fighters[1].hp=395");
+        await shot("fight-"+(i+1));
+      }
+      await end();
+      await click("story-skip");
+      assert.equal(await evaluate("roots.cleared"),i+1);
+    }
+    assert.equal(await evaluate("roots.endings"),1);
+    await evaluate("roots.bits=63");
+    await click("start");
+    await go(17);
+    await evaluate("game.fighters[1].hp=200;pad.held.add('block');true");
+    await until("third pulse",()=>evaluate("game.story.ritual?.sent===3"),18000);
+    await shot("ritual");
+    await evaluate("pad.tap.add('power');true");
+    await until("secret ending",()=>evaluate("game.phase==='matchEnd' && roots.endings===3"),10000);
+    await click("story-next");
+    await shot("true");
+    await click("story-skip");
+    await shot("all");
+    await click("setup-back");
+    await click("choose-practice");
+    assert(await evaluate("document.querySelectorAll('#stage-picks input:enabled').length===18"));
     assert.deepEqual(errors,[]);
     console.log("Story UI passed",await evaluate("currentBuild"));
     return;

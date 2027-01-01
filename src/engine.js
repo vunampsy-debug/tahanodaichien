@@ -434,6 +434,8 @@ class Duel {
   }
   loseHp(defender, damage, floor=0) {
     if (this.fighters.some(owner=>inHealingZone(owner,defender))) floor=1;
+    const s=this.story;
+    if (s?.index===17 && defender.i===1 && s.complete && (!s.attempted || s.ritual)) floor=Math.max(floor,200);
     const adjusted=stoneArmor(defender) ? damage*.7 : defender.enraged && ROSTER[defender.data.id].newton ? damage*.8 : damage;
     const lost=Math.min(combatPoints(adjusted),Math.max(0,defender.hp-floor));
     defender.hp-=lost;
@@ -449,6 +451,7 @@ class Duel {
     return lost;
   }
   heal(fighter, amount) {
+    if (fighter.i && (this.story?.silenced>fighter.now || this.story?.ritual)) return 0;
     const restored=Math.min(combatPoints(amount),fighter.maxHp-fighter.hp);
     if (restored<=0) return;
     fighter.hp+=restored;
@@ -841,6 +844,7 @@ class Duel {
       }
       const timing = defender.now - defender.guardAt;
       if (damageOnly || timing<=180 || defender.guard+m.guard<100) this.story?.guard(defender,timing);
+      if (shot?.ice && frozen && !defender.i && this.story?.index===7) this.story.ice=true;
       if (timing <= 65) {
         if ((name !== "blast" || special?.melee) && !shot) this.react(attacker, "hurt-heavy", -direction, 134);
         if (!damageOnly) this.react(defender, "parry", direction, 0);
@@ -889,7 +893,6 @@ class Duel {
     const boostedDamage = originalDamage * ordinaryBoost * (ambush ? 1.3 : 1) * (1+rockCount*.05) * (airKick ? 1.2 : 1) + (smash ? 25 : 0);
     const damage = boostedDamage * damageScale * (1 + (balance?.damage ?? 0)) * (1 + fruitDamage) * outgoing;
     const lost = this.loseHp(defender,damage);
-    if (lost) this.story?.hit(this,credit,defender);
     if (lost && action?.instrument==="drum" && attacker.enraged) {
       attacker.beats=Math.min(3,attacker.beats+1);
       attacker.beatsUntil=attacker.now+profile.rhythm.duration;
@@ -998,6 +1001,7 @@ class Duel {
     this.gainFromDamage(attacker, defender, lost, enragedHit);
     if (lost && step?.drain) this.spendRage(defender,20);
     credit.combo++;
+    if (lost) this.story?.hit(this,credit,defender);
     credit.comboDamage += lost;
     if (this.training && attacker.i === 0) {
       this.practice.defend = true;
@@ -1352,13 +1356,14 @@ class Duel {
         enraged:a.enraged,damageScale:a.damageScale});
       return;
     }
+    if (f.i===1 && this.story?.index===16) this.story.dodged=false;
     const launch = art[name];
     const [x,y] = a.art === f.data ? launch.hand ?? launch.hands.at(-1) : f.data.registration.skill.hand;
     const special = ROSTER[a.art.id].specials?.[name];
     const flight = { name, owner:f, action:a, x:f.x+facing*(x+dx), y:RULES.ground-f.y+y+dy,
                      dir:facing, left:projectile?.lifetime ?? 1400, elapsed:0, burst:false, enraged:a.enraged,
                      art:a.art, damageScale:a.damageScale, hitRadius:projectile?.hitRadius ?? special?.hitRadius,
-                     range:projectile?.range, rangeOrigin:f.x,
+                     range:f.i===1 && this.story?.ebb && name==="punch" ? 250 : projectile?.range, rangeOrigin:f.x,
                      launchX:special?.sweepLaunch ? f.x : undefined };
     if (!projectile) {
       this.projectiles.push(flight);
@@ -1376,6 +1381,7 @@ class Duel {
     if (!step) return;
     if (a.element==="noctis" && !a.swapped && a.time>=310) {
       a.swapped=true;
+      if (f.i && this.story?.index===10) this.story.appeared=f.now;
       const dir=other.x>=f.x ? 1 : -1;
       const reach=f.now>=f.rootUntil ? 380 : 0;
       const destination=clamp(other.x+dir*78,f.x-reach,f.x+reach);
@@ -1461,6 +1467,9 @@ class Duel {
   }
   resolveIntents(intents) {
     const hits = intents.map(intent => this.contactFor(intent)).filter(Boolean);
+    if (this.story?.onStrike) for (const {f,a} of intents) {
+      if (f.i===1 && a.element==="raika") this.story.onStrike(this,a,!hits.some(hit=>hit.a===a));
+    }
     if (this.story?.index===2) {
       const last=intents.find(intent=>intent.f.i===1 && intent.step?.pillar===360);
       if (last && !hits.some(h=>h.a===last.a && h.step===last.step)) this.story.breakUntil=last.other.now+3000;
@@ -1535,6 +1544,11 @@ class Duel {
           p.dir*=-1;
           this.cue("guard",p.owner);
         } else if (p.returning && (p.x-p.anchor)*p.dir>=0) p.left=0;
+      }
+      if (this.story?.miss && !p.burst && p.owner.i===1) {
+        const passed=(p.x-other.x)*p.dir>30+reachY;
+        if (passed && p.shot?.ice && other.weakened?.frost && other.weakened.until>other.now) p.coldPass=true;
+        if (passed || atLimit || p.left<=0 || p.x < -150 || p.x > 1100) this.story.miss(this,p);
       }
       if ((atLimit && !p.burst) || p.x < -150 || p.x > 1100) p.left = 0;
     }
@@ -1635,6 +1649,10 @@ class Duel {
       this.effects.push({owner,art:ring.art,effect:"fire-release",x:owner.x,y:RULES.ground-owner.y+3,
         dir:1,elapsed:0,scale:ring.radius/ring.rule.radius});
       this.shake = Math.max(this.shake,165);
+      if (owner.i && this.story?.index===14) {
+        this.story.released=true;
+        this.story.stagger(this,owner,"KIỆT SỨC");
+      }
       this.cue("impact",owner);
       if (inside) hits.push({owner,target,ring,damage:ring.rule.burst,burst:true});
     }
@@ -1687,7 +1705,7 @@ class Duel {
     const winner = pRatio === qRatio ? null : pRatio > qRatio ? p : q;
     this.roundWinner = winner?.i ?? null;
     if (winner) this.scores[winner.i]++;
-    this.decidedBy = !p.hp || !q.hp ? "K.O." : "Hết giờ";
+    this.decidedBy = this.story?.saved ? "Cộng hưởng" : !p.hp || !q.hp ? "K.O." : "Hết giờ";
     this.projectiles = [];
     this.assists = [];
     this.damageOverTime = [];
@@ -1790,7 +1808,7 @@ class Duel {
     this.updateFireRings();
     this.updateHealing();
     this.updateHealthPickup(p);
-    this.story?.tick(this);
+    this.story?.tick(this,dt);
     if (this.roundMs) this.timer = Math.max(0, this.timer - dt);
     if (this.training) return this.updatePractice();
     if (this.roundMs && !this.timer || !p.hp || !q.hp) this.endRound();

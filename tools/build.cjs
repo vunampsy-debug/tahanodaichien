@@ -72,7 +72,16 @@ for (const [id, fighter] of Object.entries(fighters)) {
 }
 
 fs.mkdirSync(media, { recursive: true });
-fs.cpSync(staticSource, output, { recursive: true });
+// Publish the encoded version matching the exact hash of each source.
+const packed=JSON.parse(readSource("web-atlases.json"));
+let webAssets=assetSource;
+for (const [src,dst] of Object.entries(packed)) {
+  const bytes=fs.readFileSync(path.join(staticSource,dst));
+  const digest=createHash("sha256").update(bytes).digest("hex").slice(0,12);
+  if(!dst.endsWith("."+digest+".webp") || !assetSource.includes(src)) throw Error("Repack web atlases: "+src);
+  webAssets=webAssets.replaceAll(src,dst);
+}
+fs.cpSync(staticSource, output, { recursive: true, filter:file=>!Object.hasOwn(packed,"./media/"+path.basename(file)) });
 
 function asset(pattern) {
   const name = fs.readdirSync(path.join(staticSource, "media")).find(file => pattern.test(file));
@@ -86,9 +95,9 @@ const healthPickup = asset(/^health-pickup-jade\.[a-f0-9]+\.webp$/);
 const font = asset(/^minecraft-f2d\.[a-f0-9]+\.woff$/);
 const css = readSource("style.css").replace("/* FONT */", font);
 // Keep classic-script scopes and load order, but ship one atomic HTML response.
-const modules = ["assets.js","engine.js","tower.js","story.js","gamepad.js","online.js","app.js","mobile.js"];
+const modules = ["assets.js","engine.js","tower.js","story-content.js","story.js","story-combat.js","gamepad.js","online.js","app.js","mobile.js"];
 const scripts = modules.map(source => {
-  const code = source === "assets.js" ? assetSource : readSource(source);
+  const code = source === "assets.js" ? webAssets : readSource(source);
   if (/<\/script\b/i.test(code)) throw new Error("Unsafe inline script: " + source);
   return '<script>\n' + code + '\n;document.getElementById("boot").advance();\n</script>';
 }).join("\n");

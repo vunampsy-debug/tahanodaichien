@@ -43,7 +43,7 @@ const ROOTS = [
     ]
   }
 ];
-const SEED_MEMORY=["Hạt mầm · Ký ức 01","Trong ánh vàng, Titan tự tay đập vỡ nền trường. Giữa tiếng đá đổ, anh thì thầm xin lỗi một người đứng bên kia sợi dây đồng."];
+ROOTS.push(...NEXT_EPISODES);
 class RootsBattle {
   constructor(index, retryMemory=false) {
     this.index=index;
@@ -174,13 +174,12 @@ function readRoots() {
   try {
     const s=JSON.parse(localStorage.getItem(STORY_SAVE));
     if (s && Number.isInteger(s.cleared) && s.cleared>=0 && s.cleared<=ROOTS.length)
-      return {cleared:s.cleared,seed:s.seed===true,fighter:s.fighter};
+      return {cleared:s.cleared,bits:(s.bits&63)|(s.seed===true?1:0),fighter:s.fighter,endings:s.endings&3};
   } catch {}
-  return {cleared:0,seed:false};
+  return {cleared:0,bits:0,endings:0};
 }
 const roots=readRoots();
 let storyIndex=Math.min(roots.cleared,ROOTS.length-1);
-let retrySeed=false;
 function saveRoots() {
   try {localStorage.setItem(STORY_SAVE,JSON.stringify(roots))}
   catch {byId("story-save").hidden=false}
@@ -197,31 +196,50 @@ function refreshStageLocks() {
     if (radio.checked && locked) byId("stage-picks").querySelector("input").checked=true;
   }
 }
+const chapterOf=index=>Math.floor(index/3);
+const hasMemory=ch=>Boolean(roots.bits & 1<<ch);
 function renderRoots() {
+  const chapter=chapterOf(storyIndex), first=chapter*3;
+  byId("setup-title").textContent="Chương "+(chapter+1)+" · "+CHAPTERS[chapter];
+  byId("story-record").textContent=roots.cleared+"/18  ·  ◆ "+MEMORIES.filter((_,i)=>hasMemory(i)).length+"/6";
+  const tabs=byId("story-chapters");
+  if (!tabs.children.length) CHAPTERS.forEach((title,i)=>{
+    const tab=document.createElement("button");
+    tab.type="button";
+    tab.title=title;
+    tab.setAttribute("aria-label","Chương "+(i+1)+" · "+title);
+    tab.onclick=()=>{storyIndex=clamp(roots.cleared,i*3,i*3+2);renderRoots();warmSelection()};
+    tabs.append(tab);
+  });
+  Array.from(tabs.children).forEach((tab,i)=>{
+    tab.disabled=roots.cleared<i*3;
+    tab.setAttribute("aria-pressed",String(chapter===i));
+    tab.textContent=(hasMemory(i)?"◆ ":"")+(i+1);
+  });
   const scenes=byId("story-scenes");
-  byId("story-record").textContent=roots.cleared+"/3";
-  if (!scenes.children.length) ROOTS.forEach((item,i)=>{
-    const button=document.createElement("button");
-    button.type="button";
-    button.innerHTML="<span></span><strong></strong><small></small>";
-    button.onclick=()=>{storyIndex=i;retrySeed=false;renderRoots();warmSelection()};
-    scenes.append(button);
-  });
-  ROOTS.forEach((item,i)=>{
-    const button=scenes.children[i], stage=rootStage(i);
-    const locked=i>roots.cleared;
-    button.disabled=locked;
+  if (!scenes.children.length) for(let i=0;i<3;i++){
+    const b=document.createElement("button");
+    b.type="button";
+    b.innerHTML="<span></span><strong></strong><small></small>";
+    b.onclick=()=>{storyIndex=chapterOf(storyIndex)*3+i;renderRoots();warmSelection()};
+    scenes.append(b);
+  }
+  for (let i=first;i<first+3;i++) {
+    const item=ROOTS[i],button=scenes.children[i-first],stage=rootStage(i);
+    button.disabled=i>roots.cleared;
     button.setAttribute("aria-pressed",String(storyIndex===i));
-    if (!locked) button.style.backgroundImage='linear-gradient(90deg,#06152df5 5%,#07162dc4 42%,#0b193432),url("'+stage.uri+'")';
-    button.children[0].textContent=roots.cleared>i ? "✓" : "0"+(i+1);
+    button.style.backgroundImage=button.disabled?"none":'linear-gradient(90deg,#06152df5 5%,#07162dc4 42%,#0b193432),url("'+stage.thumb+'")';
+    button.children[0].textContent=roots.cleared>i ? "✓" : String(i+1).padStart(2,"0");
     button.children[1].textContent=stage.name;
-    button.children[2].textContent=locked ? "Thắng màn "+i+" để mở" :
-      (i===2?"Trùm · ":"")+ROSTER[item.fighter].name+" · "+item.bars*100+" HP";
-  });
+    button.children[2].textContent=button.disabled ? "Thắng màn "+i+" để mở" :
+      (i%3===2?"Trùm · ":"")+ROSTER[item.fighter].name+" · "+item.bars*100+" HP";
+  }
   byId("story-hint").textContent=ROOTS[storyIndex].hint;
-  byId("story-seed").hidden=!roots.seed && roots.cleared<2;
-  byId("story-seed").textContent=roots.seed ? "◆ Xem ký ức Hạt mầm" : "◇ Thử thách Hạt mầm";
-  byId("story-ending").hidden=roots.cleared<3;
+  byId("story-seed").hidden=!hasMemory(chapter) && roots.cleared<first+2;
+  byId("story-seed").textContent=(hasMemory(chapter)?"◆ Xem ký ức · ":"◇ Thử lại · ")+MEMORIES[chapter][0];
+  byId("story-ending").hidden=roots.cleared<first+3 || chapter===5 && !(roots.endings&1);
+  byId("story-ending").textContent=chapter===5?"Xem kết · Ghế trống":"Xem kết chương "+(chapter+1);
+  byId("story-true").hidden=chapter!==5 || !(roots.endings&2);
   const start=byId("start"), label=storyIndex<roots.cleared ? "Chơi lại" : "Vào trận";
   start.querySelector("span").textContent=label;
   labelButton(start,label+" · "+rootStage(storyIndex).name);
@@ -229,23 +247,20 @@ function renderRoots() {
 function storyPages(index,pages,finish,callback) {
   const dialog=byId("story-dialog"), actor=byId("story-actor"), next=byId("story-forward");
   let i=0;
-  byId("story-scene").textContent="0"+(index+1)+"  /  "+rootStage(index).name;
+  byId("story-scene").textContent=String(index+1).padStart(2,"0")+"  /  "+rootStage(index).name;
   dialog.style.backgroundImage='linear-gradient(180deg,#06142bb8,transparent 30%,#04142955),url("'+rootStage(index).uri+'")';
   function display() {
     const [voice,line]=pages[i];
     const speaker=ROOTS.find(m=>ROSTER[m.fighter].name===voice);
     actor.hidden=!speaker;
-    if (speaker) actor.src=ASSETS.fighters[speaker.fighter].portrait;
+    if (speaker) setAvatar(actor,speaker.fighter);
     byId("story-voice").textContent=voice;
     byId("story-line").textContent=line;
     byId("story-prev").disabled=i===0;
     byId("story-page").textContent=(i+1)+" / "+pages.length;
     next.textContent=i===pages.length-1 ? finish : "Tiếp ›";
   }
-  function done() {
-    dialog.close();
-    callback();
-  }
+  function done() {dialog.close();callback()}
   byId("story-prev").onclick=()=>{if(i>0){i--;display()}};
   byId("story-skip").onclick=done;
   next.onclick=()=>{if (++i===pages.length) done(); else display()};
@@ -253,14 +268,12 @@ function storyPages(index,pages,finish,callback) {
   dialog.showModal();
   next.focus({preventScroll:true});
 }
-function startRoots() {
+function startRoots(challenge=false) {
   if (storyIndex>roots.cleared || byId("story-dialog").open) return;
-  const index=storyIndex, mission=ROOTS[index];
-  const id=selectedFighter(0);
+  const index=storyIndex, mission=ROOTS[index],id=selectedFighter(0);
   roots.fighter=id;
   saveRoots();
-  const challenge=index===1 && retrySeed;
-  const intro=challenge ? [["Hạt mầm","Sylvia bắt đầu với đầy Nộ. Ra khỏi vòng sáng rồi đánh trúng cô ấy trong 3 giây."]] : mission.intro;
+  const intro=challenge ? [["Thử thách ký ức",mission.hint+" Đối thủ bắt đầu với đầy Nộ."]] : mission.intro;
   storyPages(index,intro,"Vào trận",()=>launchRoots(index,id,challenge));
 }
 function launchRoots(index,id,challenge=false) {
@@ -270,56 +283,61 @@ function launchRoots(index,id,challenge=false) {
   },rootStage(index));
 }
 function settleRoots(duel) {
-  const story=duel.story;
-  story.won=duel.roundWinner===0;
-  story.unlock=story.won && story.index>=roots.cleared && Boolean(rootStage(story.index).unlock);
-  if (story.won) roots.cleared=Math.max(roots.cleared,story.index+1);
-  if (story.seed) roots.seed=true;
+  const s=duel.story;
+  s.won=duel.roundWinner===0;
+  s.unlock=s.won && s.index>=roots.cleared && Boolean(rootStage(s.index).unlock);
+  if (s.won) roots.cleared=Math.max(roots.cleared,s.index+1);
+  if (s.ice && s.won) s.seed=true;
+  if (s.seed) roots.bits|=1<<chapterOf(s.index);
+  if (s.won && s.index===17) roots.endings|=s.saved?2:1;
   saveRoots();
   refreshStageLocks();
 }
 function finishRoots() {
-  const story=game.story;
-  if (!story.won) return launchRoots(story.index,game.fighters[0].data.id,story.retryMemory);
-  const pages=[...story.mission.outro];
-  if (story.seed) pages.unshift(SEED_MEMORY);
-  const last=story.index===ROOTS.length-1;
-  storyPages(story.index,pages,last?"Về chương 1":"Chọn võ sĩ",()=>{
-    storyIndex=last?story.index:story.index+1;
-    retrySeed=false;
+  const s=game.story;
+  if (!s.won) return launchRoots(s.index,game.fighters[0].data.id,s.retryMemory);
+  const pages=s.saved ? [...ENDINGS[1]] : [...s.mission.outro];
+  if (s.seed) pages.unshift(MEMORIES[chapterOf(s.index)]);
+  const last=s.index===ROOTS.length-1;
+  storyPages(s.index,pages,last?"Về chương 6":s.index%3===2?"Chương "+(chapterOf(s.index)+2):"Chọn võ sĩ",()=>{
+    storyIndex=last?s.index:s.index+1;
     show("setup");
   });
 }
 function bindRoots() {
   byId("choose-story").onclick=()=>{
     storyIndex=Math.min(roots.cleared,ROOTS.length-1);
-    retrySeed=false;
     if (typeof roots.fighter==="string" && Object.prototype.hasOwnProperty.call(ASSETS.fighters,roots.fighter)) {
       byId("faces0").querySelector('input[value="'+roots.fighter+'"]').checked=true;
       updateFighterPick(0);
     }
     chooseMode("story");
   };
-  byId("story-ending").onclick=()=>storyPages(2,ROOTS[2].outro,"Đóng",()=>{});
+  byId("story-ending").onclick=()=>{
+    const last=chapterOf(storyIndex)*3+2;
+    storyPages(last,ROOTS[last].outro,"Đóng",()=>{});
+  };
+  byId("story-true").onclick=()=>storyPages(17,ENDINGS[1],"Đóng",()=>{});
   byId("story-seed").onclick=()=>{
-    if (roots.seed) return storyPages(1,[SEED_MEMORY],"Đóng",()=>{});
-    storyIndex=1;
-    retrySeed=true;
+    const chapter=chapterOf(storyIndex);
+    if (hasMemory(chapter)) return storyPages(chapter*3+1,[MEMORIES[chapter]],"Đóng",()=>{});
+    storyIndex=chapter*3+1;
     renderRoots();
     warmSelection();
-    startRoots();
+    startRoots(true);
   };
   byId("story-next").onclick=finishRoots;
   byId("story-return").onclick=()=>show("setup");
 }
 function rootsOutcome(s) {
-  const last=s.index===ROOTS.length-1;
-  byId("overlay-title").textContent=s.won ? last ? "Hoàn thành chương 1" : "Qua màn "+(s.index+1) : "Thử lại màn "+(s.index+1);
+  const chapter=chapterOf(s.index);
+  byId("overlay-title").textContent=s.won ? s.index%3===2 ? "Hoàn thành chương "+(chapter+1) : "Qua màn "+(s.index+1) : "Thử lại màn "+(s.index+1);
   const rewards=[];
   if (s.unlock) rewards.push("Mở sân "+rootStage(s.index).name);
-  if (s.seed) rewards.push("◆ Hạt mầm");
+  if (s.seed) rewards.push("◆ "+MEMORIES[chapter][0]);
   byId("overlay-detail").textContent=s.won ? rewards.join(" · ") || rootStage(s.index).name : s.mission.hint;
-  byId("story-next").textContent=s.won ? last?"Xem kết":"Tiếp tục" : "Đấu lại";
+  byId("story-next").textContent=s.won ? s.index===17?"Xem kết":"Tiếp tục" : "Đấu lại";
+  byId("story-return").textContent="Về chương "+(chapter+1);
 }
 function drawRoots(s,p,q) {
   const t=p.now/1000;

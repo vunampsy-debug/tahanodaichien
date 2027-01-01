@@ -27,7 +27,9 @@ Kết nối tay cầm theo bố cục chuẩn Xbox hoặc PlayStation, mở game
 
 ## Cốt truyện · Hồi chuông thứ mười ba
 
-Chọn **Cốt truyện → Chương 1 · Rễ cây dưới sân trường**. Chọn một trong 27 võ sĩ trước từng trận. Mỗi trận có một hiệp, không giới hạn thời gian, hồi đầy máu và về dạng thường. Sau khi đỡ chuẩn, bấm Nộ trong 500 ms để Bẻ nhịp một lần mỗi trận.
+Chọn **Cốt truyện** để tiếp tục từ màn đã mở trên thiết bị. Có 6 chương, mỗi chương gồm 3 trận với đối thủ Kỳ Ảo. Chọn một trong 27 võ sĩ trước từng trận. Mỗi trận có một hiệp, không giới hạn thời gian, hồi đầy máu và về dạng thường. Sau khi đỡ chuẩn, bấm Nộ trong 500 ms để Bẻ nhịp một lần mỗi trận.
+
+### Chương 1 · Rễ cây dưới sân trường
 
 | Màn | Đối thủ | Mục tiêu phụ |
 | --- | --- | --- |
@@ -35,7 +37,23 @@ Chọn **Cốt truyện → Chương 1 · Rễ cây dưới sân trường**. Ch
 | Nhà kính ngược | Sylvia · 500 HP | Rời vườn đang hoạt động, đánh trúng từ ngoài trong 3 giây để lấy Hạt mầm. Nếu bỏ lỡ, chọn Thử thách Hạt mầm sau khi thắng màn này. |
 | Hầm móng khổng lồ | Titan · 800 HP | Ở 400 HP, Titan mở giáp. Né trụ cuối và phản công trong 3 giây để phá giáp trong 3 giây. |
 
-Tiến độ, võ sĩ vừa chọn và ký ức được lưu riêng trên trình duyệt. Đánh thắng Sylvia và Titan để mở sân tương ứng trong Đấu máy, Phòng tập và 1v1 cùng máy. Các luật cốt truyện chỉ có trong chiến dịch. Chạy `node tools/verify-story.cjs` để thử luật, sau khi build dùng `node tools/verify-mobile.cjs --story` để kiểm tra luồng giao diện với hồ sơ Chrome tạm.
+### Chương 2 đến 6
+
+| Chương | Ba đối thủ theo thứ tự | Ký ức ở trận thứ hai | Trận cuối |
+| --- | --- | --- | --- |
+| 2 · Chuyến bay chưa từng cất cánh | Raika, Zephyr, Raika | Đánh trúng Zephyr khi anh đang trên không. | Dụ Raika đánh sét vào cột sáng để cô quá tải. |
+| 3 · Biển đứng yên | Aquamarine, Boreas, Aquamarine | Khi còn lạnh, đỡ hoặc né thương băng rồi thắng. | Tận dụng lúc nước rút để vượt qua chưởng nước. |
+| 4 · Bệnh án của một thành phố | Vesper, Noctis, Vesper | Đánh trúng Noctis trong 2 giây sau khi anh hiện thân. | Đứng trong vùng xanh 1 giây để giải độc. |
+| 5 · Đêm không có khán giả | Lumen, Noctis, Hỏa Viên | Đỡ chuẩn một đòn của Noctis. | Rời vòng lửa trước khi nổ rồi phản công. |
+| 6 · Người không muốn ngày mai đến | Aria, Blackhole, Aria | Né quả cầu rồi đánh trúng trước quả tiếp theo. | Nối 5 đòn để ngăn Aria hồi máu trong 4 giây. |
+
+Có thể thắng cả 18 màn mà không cần nhặt ký ức. Để tìm đoạn kết thứ hai, quay lại từng chương, chọn **Thử lại** ở mục ký ức còn thiếu. Khi có đủ 6 mảnh, đấu lại màn cuối. Lúc Aria còn 200 HP, giữ Đỡ trên mặt đất để bắt ít nhất 2 trong 3 nhịp, rồi bấm Nộ. Nếu lỡ nhịp, bấm Nộ để thử lại ngay hoặc đợi để tiếp tục giao đấu.
+
+Tiến độ, võ sĩ vừa chọn, ký ức và các kết đã xem được lưu riêng trên trình duyệt. Dữ liệu chương 1 cũ vẫn dùng được. Thắng màn thứ hai và thứ ba của mỗi chương để mở sân tương ứng trong Đấu máy, Phòng tập và 1v1 cùng máy. Các luật cốt truyện chỉ có trong chiến dịch. Chạy `node tools/verify-story.cjs` để thử luật, sau khi build dùng `node tools/verify-mobile.cjs --story` để kiểm tra luồng giao diện với hồ sơ Chrome tạm.
+
+### Ảnh trận đấu
+
+Hội thoại dùng chân dung từ danh sách võ sĩ. Ảnh chọn sân dùng bản thu nhỏ 384 × 216. Sau khi đổi atlas gốc, chạy `node tools/pack-web.cjs` với Sharp để đóng gói WebP cho trình duyệt và cập nhật `src/web-atlases.json`. Đưa cả tệp ánh xạ và ảnh mới vào cùng bản cập nhật. Bước build thông thường chỉ xác minh và dùng các tệp đã đóng gói.
 
 ## Chạy trên máy
 
