@@ -199,15 +199,50 @@ async function run() {
   await until("slide",()=>evaluate("pad.held.has('right')&&!pad.held.has('left')"));
   await send("touchCancel");
   assert(await evaluate("pad.held.size===0"));
-  await evaluate("game.resetPractice();game.fighters[0].rage=100");
+  assert(await evaluate("game.fighters.every(f=>f.maxHp===1000) && game.practice.infinite"));
+  for (const [w,h,mobile] of [[1440,900,false],[568,320,true],[844,390,true]]) {
+    await viewport(w,h,mobile);
+    await pause(150);
+    await click(mobile?"battle-practice":"practice-open");
+    await until("practice dialog",()=>evaluate("practiceDialog.open && paused"));
+    assert(await evaluate("byId('practice-dialog-body').scrollWidth<=byId('practice-dialog-body').clientWidth+1 && byId('practice-resume').getBoundingClientRect().bottom<=innerHeight"));
+    await capture("practice-"+w);
+    if(mobile){
+      await click("practice-data");
+      assert(await evaluate("practiceFighters[0].offsetWidth>0 && byId('practice-total').offsetWidth>0"));
+      await capture("practice-data-"+w);
+      await click("practice-setup");
+    }
+    await click("practice-resume");
+    await until("practice resumed",()=>evaluate("!paused && !practiceDialog.open"));
+  }
+  await click("battle-practice");
+  await click("practice-reverse");
+  await click("practice-heal");
+  await evaluate("byId('practice-speed').value='50';byId('practice-speed').onchange({target:byId('practice-speed')});byId('practice-gap').value='540';byId('practice-gap').onchange({target:byId('practice-gap')})");
+  await click("practice-data");
+  await evaluate("practiceFighters[1].value=practiceFighters[0].value;practiceFighters[1].dispatchEvent(new Event('change'))");
+  await click("practice-switch");
+  await until("switch retains options",()=>evaluate("!paused && game.fighters[1].data.id===game.fighters[0].data.id && game.practice.autoHeal && game.practice.speed===50 && game.fighters[0].x-game.fighters[1].x===540"));
+  await click("battle-practice");
+  await click("practice-reverse");
+  await click("practice-heal");
+  await evaluate("byId('practice-speed').value='100';byId('practice-speed').dispatchEvent(new Event('change'));byId('practice-gap').value='78';byId('practice-gap').dispatchEvent(new Event('change'))");
+  await click("practice-reset");
+  await until("reset",()=>evaluate("!paused && game.fighters[1].x-game.fighters[0].x===78 && game.practice.speed===100"));
   await send("touchStart","power");await send("touchEnd");
-  await until("rage",()=>evaluate("game.fighters[0].enraged && !quickSkill.disabled"));
+  await until("rage",()=>evaluate("game.fighters[0].enraged && !game.fighters[0].action && !quickSkill.disabled"));
   await capture("rage");
   await send("touchStart","rage-skill");await send("touchEnd");
-  await until("skill",()=>evaluate("game.fighters[0].rage<80"));
+  await until("skill",()=>evaluate("Number.isFinite(game.fighters[0].teleportedAt)"));
   await until("recover",()=>evaluate("!game.fighters[0].action && !quickBlast.disabled"));
+  assert(await evaluate("game.fighters[0].rage===100"));
+  await click("battle-practice");
+  await click("practice-infinite");
+  await click("practice-resume");
+  await until("normal rage",()=>evaluate("!paused && !game.practice.infinite"));
   await send("touchStart","rage-blast");await send("touchEnd");
-  await until("blast",()=>evaluate("game.fighters[0].rage<40"));
+  await until("blast",()=>evaluate("game.fighters[0].rage<=60"));
   await evaluate("window.dispatchEvent(new Event('orientationchange'))");
   assert(await evaluate("paused && !pad.held.size"));
   await click("battle-help");

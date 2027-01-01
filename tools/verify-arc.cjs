@@ -26,7 +26,7 @@ function test(assert) {
     for(const copy of [false,true]){
       const {t,cast}=create(id,copy);
       cast();
-      assert.equal(500-t.hp,copy ? damage/2 : damage,id);
+      assert.equal(500-t.hp,copy ? Math.ceil(damage/2) : damage,id);
     }
     const {t,cast}=create(id);
     t.x=896;
@@ -57,11 +57,11 @@ function test(assert) {
     assert.equal(game.venomCount(f),3);
     const hp=t.hp;
     t.now+=1000;game.updateDamageOverTime();
-    assert.equal(hp-t.hp,7.5);
+    assert.equal(hp-t.hp,3*Math.ceil(500*.005));
     t.reaction=null;t.vx=0;
     cast();
     assert.equal(game.venomCount(f),0);
-    assert.equal(hp-t.hp,7.5+38+48);
+    assert.equal(hp-t.hp,3*Math.ceil(500*.005)+38+48);
     hit();
     t.now+=5000;game.updateDamageOverTime();
     assert.equal(game.venomCount(f),0);
@@ -73,7 +73,7 @@ function test(assert) {
     else assert.equal(rageBoost(f).attack,.30);
     cast();
     assert.equal(t.hp,calm ? 352 : 334);
-    assert.equal(f.hp,calm ? 300+40+48*.18 : 250);
+    assert.equal(f.hp,calm ? 300+40+Math.ceil(48*.18) : 250);
   }
 }
 const source=["assets.js","engine.js"].map(file=>fs.readFileSync(path.join(__dirname,"../src",file),"utf8")).join("\n");

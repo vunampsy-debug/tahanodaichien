@@ -24,7 +24,7 @@ function test(assert) {
     const boosted=500-target.hp;
     const base=duel("noctis");
     base.fight.strike(base.f,base.target,"punch",1);
-    assert(Math.abs(boosted-(500-base.target.hp)*1.3)<1e-6);
+    assert.equal(boosted,Math.ceil((500-base.target.hp)*1.3));
   }
   for (const [id,damage] of [["raika",36],["lumen",35],["noctis",50]]) {
     for(const copy of [false,true]){
@@ -33,7 +33,7 @@ function test(assert) {
       run(200);
       assert.equal(vanished(f),id==="noctis");
       run(1000);
-      assert.equal(target.hp,500-damage*(copy ? .5 : 1),id);
+      assert.equal(target.hp,500-(copy ? id==="noctis" ? 2*Math.ceil(25/2) : Math.ceil(damage/2) : damage),id);
       if(id==="noctis") assert(f.x>target.x);
     }
   }

@@ -61,7 +61,7 @@ function test(assert) {
       cast();
       assert.equal(f.rage,copy ? 75 : 60);
       run(id==="sylvia" ? 6450 : 1700);
-      assert.equal(500-target.hp,total*(copy ? .5 : 1),id+" copy="+copy);
+      assert.equal(500-target.hp,copy ? {titan:8+10+28,sylvia:24,zephyr:8+3*5+25}[id] : total,id+" copy="+copy);
       assert(!f.action && !f.garden);
     }
   }
@@ -69,10 +69,10 @@ function test(assert) {
     const {fight,f,target}=duel("titan");
     for (let i=0;i<6;i++) { fight.resetCombo(target); fight.strike(target,f,"punch",-1); }
     assert.equal(f.rocks,5);
-    assert(Math.abs(f.hp-(500-6*13*.7))<1e-6);
+    assert.equal(f.hp,500-6*Math.ceil(13*.7));
     assert.equal(f.vx,-46);
     fight.strike(f,target,"punch",1);
-    assert.equal(500-target.hp,27*1.25+25);
+    assert.equal(500-target.hp,Math.ceil(27*1.25+25));
     assert.equal(target.reaction.type,"knockdown");
     assert.equal(f.rocks,0);
     fight.spendRage(f,100);

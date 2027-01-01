@@ -401,7 +401,7 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
 #battle { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 4px; }
 .battlebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); }
 .battle-tools { margin-inline-start: auto; }
-#battle-practice { display: none; }
+#battle-practice { display: inline-grid; }
 #arena-name {
   min-width: 0;
   color: var(--cyan);
@@ -544,10 +544,11 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
 }
 .quick-action { display: inline-block; max-width: 100%; }
 .practice-tools {
-  padding: 4px;
-  border: 1px solid var(--line);
-  background: var(--well);
+  display:flex; align-items:center; justify-content:center; flex-wrap:wrap;
+  gap:6px; color:var(--soft); font-size:14px;
 }
+.practice-tools button { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:4px 10px; color:var(--fg); }
+#practice-state { margin-inline:6px; color:var(--cyan); }
 .practice-results {
   position: absolute;
   bottom: 3%;
@@ -568,12 +569,6 @@ legend { padding: 0 0 7px; color: var(--cyan); font-size: .91rem; }
 .practice-results output { color: var(--gold); font-size: clamp(10px,2.7cqi,16px); }
 .practice-results span { color: var(--soft); font-size: clamp(9px,2.1cqi,13px); }
 .practice-results .practice-chain { grid-column: 1 / -1; text-align: center; color: var(--gold); }
-.practice-options { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.practice-options label { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; color: var(--soft); }
-.practice-options select { padding-inline: 7px; font-size: .85rem; }
-.practice-fighters { margin-bottom: 6px; }
-#practice-switch { font-size: .85rem; }
-#practice-dialog { width: min(500px, calc(100% - 24px)); }
 kbd {
   display: inline-block;
   padding: 0 4px;
@@ -761,12 +756,11 @@ dialog::backdrop { background: #050b19d9; }
   }
   .touch { display: grid; }
   #arena-name, .battle-footer, .hud .cpu-label { display: none; }
-  #battle-practice { display: inline-grid; }
   .arena { border-width: 2px; }
   .hud { inset: 2% 1.6% auto; gap: clamp(4px, 1cqi, 8px); }
   .fighter-hud { grid-template-rows: auto auto auto auto auto; }
   .fighter-name { font-size: clamp(11px, 2.04cqi, 17px); }
-  .practice-options select { font-size: 16px; }
+
 }
 @media (max-width: 323px) and (pointer: coarse) {
   .battle-tools:has(#battle-practice:not([hidden])) #battle-sound { display: none; }
@@ -841,8 +835,8 @@ dialog::backdrop { background: #050b19d9; }
 }
 @media (max-width: 430px) {
   #stage-picks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .practice-options label { width: 100%; }
-  .practice-options select { flex: 1; min-width: 0; }
+
+
   .rules { gap: 8px; }
   .rules select { font-size: .84rem; padding-inline: 5px; }
   .tower-floors { grid-template-columns: 1fr; }
@@ -1307,7 +1301,6 @@ body :is(button,select,input,dialog,kbd,.fighter-card,.duel-picks,.face-options 
   .fighter-hud .fighter-name {font-size:clamp(10px,1.95cqi,12px)}
 }
 
-.practice-fighters select {max-width:100%;min-width:0}
 
 .fighter-details:has(.task:not([hidden])) > [id^="vital"] {white-space:nowrap}
 
@@ -1324,4 +1317,61 @@ img[data-grade]:not([data-grade="B"]) {
     linear-gradient(135deg,var(--deep),var(--mid) 14%,var(--light) 26%,var(--shine) 31%,
       var(--light) 36%,var(--mid) 51%,var(--deep) 64%,var(--mid) 81%,var(--light));
   box-shadow:inset 0 1px 0 var(--shine),inset 0 -2px 0 var(--deep);
+}
+#practice-dialog {width:min(760px,calc(100vw - 24px));padding:16px;line-height:1.4}
+#practice-dialog[open] {grid-template-rows:auto minmax(0,1fr) auto}
+#practice-dialog .section-head {margin:0 0 10px}
+#practice-dialog-body {padding:5px;scrollbar-gutter:auto}
+.practice-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:12px 10px}
+.practice-grid label {display:grid;gap:5px;color:var(--cyan);min-width:0}
+.practice-grid select {color:var(--fg);width:100%;min-width:0;padding-inline:6px}
+.practice-grid button {padding-inline:5px}
+.practice-grid button[aria-pressed]::before,#practice-quick-rage::before {
+  content:"";display:inline-block;width:10px;height:10px;margin-right:8px;background:#0d1c2c;
+  border:2px solid #83a1bd;vertical-align:middle;box-shadow:inset 0 0 0 2px #0d1c2c;
+}
+.practice-grid button[aria-pressed=true],#practice-quick-rage[aria-pressed=true] {border-color:var(--cyan);color:var(--cyan);background:#103a47}
+.practice-grid button[aria-pressed=true]::before,#practice-quick-rage[aria-pressed=true]::before {border-color:currentColor;background:currentColor}
+.practice-hint {color:var(--soft);margin:10px 0 16px;font-size:14px}
+.practice-picks {border-top:2px solid var(--line);padding-top:14px;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+.practice-records {margin-top:16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:center;gap:8px;background:var(--well);padding:12px;color:var(--soft);font-size:14px}
+.practice-records strong {display:block;color:var(--gold);font-size:20px;font-weight:normal}
+.practice-actions {display:flex;gap:8px;justify-content:flex-end;padding-top:12px}
+#practice-resume {min-width:30%}
+@media(max-height:510px),(max-width:720px) {
+  #practice-dialog {font-size:14px;padding:8px 10px;max-height:calc(100dvh - 10px)}
+  #practice-dialog .section-head {margin:0;padding:0}
+  #practice-dialog .section-head h2 {font-size:18px}
+  .practice-grid {gap:6px}
+  .practice-grid button {padding:4px}
+  .practice-grid select {font-size:14px}
+  .practice-actions {padding-top:6px}
+  .practice-records {padding:6px;margin-top:8px}
+  .practice-hint {margin:6px 0;font-size:13px}
+  .practice-picks {padding-top:6px}
+}
+@media(max-width:510px) {
+  .practice-grid,.practice-records {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .practice-actions button {padding-inline:6px;flex:1}
+}
+.practice-pages {display:none}
+@media(max-height:510px) and (min-width:511px) {
+  .practice-pages {display:flex;gap:5px}
+  .practice-pages button {padding:4px 10px}
+  .practice-pages button[aria-pressed=true] {background:var(--gold);color:#102236}
+  #practice-dialog:not(.show-data) :is(.practice-picks,.practice-records),
+  #practice-dialog.show-data :is(.practice-grid:not(.practice-picks),.practice-hint) {display:none}
+  #practice-dialog .practice-picks {border:0;padding:0}
+  .practice-hint {margin-bottom:0}
+  .practice-grid label {gap:2px}
+  .practice-grid button {align-self:stretch}
+  .practice-picks button {align-self:end}
+  .practice-records {font-size:13px}
+}
+.practice-picks select {font-size:14px}
+.practice-records span {display:grid;align-content:space-between;align-self:stretch}
+@media(max-width:720px) {
+  .practice-picks {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .practice-picks select {font-size:clamp(12px,2.18vw,14px);text-overflow:ellipsis}
+  #practice-switch {grid-column:1/-1}
 }

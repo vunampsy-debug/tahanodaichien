@@ -19,7 +19,7 @@ const healthPickupArt = {uri:canvas.dataset.healthPickup};
 const guide = byId("guide");
 const practiceDialog = byId("practice-dialog");
 const practiceTools = byId("practice-tools");
-const practiceAnchor = practiceTools.nextElementSibling;
+const practiceGuard = byId("practice-guard");
 const practiceFighters = [byId("practice-fighter0"),byId("practice-fighter1")];
 const practiceSwitch = byId("practice-switch");
 const touch = byId("touch");
@@ -71,11 +71,11 @@ function setAvatar(img,id) {
 }
 const elementDescriptions={
   boreas:{
-    skill:"Khi Nộ, đấm hoặc đá trúng làm địch giảm 35% tốc chạy và 15% tốc đánh trong 2,5 giây.",
-    blast:"Phóng thương băng tầm 570 px, gây 42 + 5% máu tối đa. Nếu mục tiêu còn lạnh, thay hiệu ứng làm chậm bằng đóng băng 1,25 giây."
+    skill:"Khi Nộ, đấm hoặc đá trúng làm địch giảm 35% tốc chạy và 15% tốc đánh trong 2500 ms.",
+    blast:"Phóng thương băng tầm 570 px, gây 42 + 5% máu tối đa. Nếu mục tiêu còn lạnh, thay hiệu ứng làm chậm bằng đóng băng 1250 ms."
   },
   vesper:{
-    skill:"Khi Nộ, đấm hoặc đá trúng tẩm độc trong 5 giây. Mỗi liều rút 0,5% máu tối đa mỗi giây, tối đa 3 liều.",
+    skill:"Khi Nộ, đấm hoặc đá trúng tẩm độc trong 5 giây. Mỗi liều rút 5 HP trên mỗi 1000 HP tối đa mỗi giây, tối đa 3 liều.",
     blast:"Ném bình thuốc tầm 490 px gây 38 sát thương. Trúng đích sẽ kích nổ toàn bộ độc, cộng 16 sát thương mỗi liều."
   },
   aria:{
@@ -83,7 +83,7 @@ const elementDescriptions={
     blast:"Phóng trái tim tầm 560 px gây 48 sát thương. Khi tung chiêu trên nửa máu, đánh trúng hồi 8% máu tối đa. Nếu không, gây thêm 18% máu đã mất của địch."
   },
   dat:{
-    skill:"Đánh 3 nhịp quanh mình trong 215 px, gây 10/12/16 sát thương sát mặt đất. Nhịp cuối gây choáng 0,65 giây. Mỗi lần trúng tích 1 nhịp trong 4 giây, tối đa 3.",
+    skill:"Đánh 3 nhịp quanh mình trong 215 px, gây 10/12/16 sát thương sát mặt đất. Nhịp cuối gây choáng 650 ms. Mỗi lần trúng tích 1 nhịp trong 4 giây, tối đa 3.",
     blast:"Đánh 2 hợp âm dọc mặt đất về phía trước trong 480 px. Hợp âm đầu gây 20, hợp âm sau gây 30 + 6% máu tối đa. Tiêu hết nhịp, mỗi nhịp thêm 10 sát thương cho hợp âm sau. Đủ 3 nhịp sẽ hất tung."
   },
   manhhung:{
@@ -92,19 +92,19 @@ const elementDescriptions={
   },
   huongly:{
     skill:"Nộ bắt đầu với 20 ngân sách. Đấm +10, đá +15, đỡ +5, mỗi giây +3. Mốc 20/40/60/80 lần lượt thêm 15% tốc đánh, 15% di chuyển, 15% hút máu và 20% sát thương thường.",
-    blast:"5 nốt × 8 và sóng âm 25 + 5% máu tối đa, tầm 650 px. Tiêu hết ngân sách, mỗi 10 điểm thêm 4 sát thương. Đủ 100, sóng trúng hồi 10% HP tối đa và choáng 1,5 giây."
+    blast:"5 nốt × 8 và sóng âm 25 + 5% máu tối đa, tầm 650 px. Tiêu hết ngân sách, mỗi 10 điểm thêm 4 sát thương. Đủ 100, sóng trúng hồi 10% HP tối đa và choáng 1500 ms."
   },
   thuhien:{
     skill:"Khi Nộ, giao nhiệm vụ mỗi 3 giây. Trễ mất 10 + 2% HP tối đa, giảm 10% tốc chạy, 10% tốc đánh và 5% sát thương mỗi lần, tối đa 3. Đạt giảm một lần trễ.",
-    blast:"Đóng dấu sau 0,45 giây trong tầm 600 px. Gây 40 + 5% HP tối đa, cộng 25 + 2% mỗi lần trễ rồi xóa tích lũy. Trễ 2/3 lần choáng 1/1,5 giây. Đủ 3 trừ thêm 20 Nộ."
+    blast:"Đóng dấu sau 450 ms trong tầm 600 px. Gây 40 + 5% HP tối đa, cộng 25 + 2% mỗi lần trễ rồi xóa tích lũy. Trễ 2/3 lần choáng 1000/1500 ms. Đủ 3 trừ thêm 20 Nộ."
   },
   raika:{
     skill:"Khi Nộ, mỗi đòn thường trúng đích tích 1 điện, tối đa 4. Mỗi điện tăng 5% tốc độ đánh.",
-    blast:"Khóa vị trí địch trong tầm 500 px. Sau 0,5 giây, sét đánh trong bán kính 85 px gây 36 sát thương cộng 10 mỗi điện. Tiêu hết điện, đủ 4 điện sẽ gây choáng."
+    blast:"Khóa vị trí địch trong tầm 500 px. Sau 500 ms, sét đánh trong bán kính 85 px gây 36 sát thương cộng 10 mỗi điện. Tiêu hết điện, đủ 4 điện sẽ gây choáng."
   },
   lumen:{
     skill:"Khi Nộ, mỗi lần đỡ thành công phản lại 6 sát thương và tích 1 lăng kính, tối đa 3.",
-    blast:"Sau 0,4 giây, bắn tia sáng ngang tầm 440 px gây 35 sát thương. Tiêu hết lăng kính, mỗi chiếc tăng 10 sát thương và hồi 8 máu nếu đánh trúng."
+    blast:"Sau 400 ms, bắn tia sáng ngang tầm 440 px gây 35 sát thương. Tiêu hết lăng kính, mỗi chiếc tăng 10 sát thương và hồi 8 máu nếu đánh trúng."
   },
   noctis:{
     skill:"Khi Nộ, đòn thường gây thêm 30% sát thương khi đánh sau lưng hoặc trong 2 giây sau khi dùng Song Trùng vượt qua đối thủ.",
@@ -113,11 +113,11 @@ const elementDescriptions={
 
   titan:{
     skill:"Khi Nộ, giảm 30% sát thương và 60% lực đẩy. Mỗi đòn trực tiếp nhận vào tích 1 đá, tăng 5% sát thương đòn thường. Đủ 5 đá, đòn thường kế tiếp tiêu hết đá, gây thêm 25 sát thương và đánh ngã.",
-    blast:"Sau 0,5 giây, ba trụ đá lần lượt trồi lên ở 100, 230 và 360 px, gây 15/20/30 sát thương. Hai trụ đầu đẩy địch, trụ cuối hất tung và gây thêm 5% máu tối đa."
+    blast:"Sau 500 ms, ba trụ đá lần lượt trồi lên ở 100, 230 và 360 px, gây 15/20/30 sát thương. Hai trụ đầu đẩy địch, trụ cuối hất tung và gây thêm 5% máu tối đa."
   },
   sylvia:{
-    skill:"Khi Nộ, đòn thường gieo tối đa 5 hạt. Mỗi hạt rút 0,4% máu tối đa mỗi giây trong 8 giây, hồi cho Sylvia 50% sát thương thực gây ra. Đủ 5 hạt, địch đi chậm 20%. Hết Nộ, hạt biến mất.",
-    blast:"Gieo vườn dưới chân địch trong tầm 450 px. Sau 0,4 giây, mỗi hạt trong vùng nổ gây 8 sát thương và trói 0,25 giây. Vườn bán kính 180 px làm chậm 35%, gây 8 sát thương mỗi giây trong 6 giây hoặc đến khi hết Nộ."
+    skill:"Khi Nộ, đòn thường gieo tối đa 5 hạt. Mỗi hạt rút 4 HP trên mỗi 1000 HP tối đa mỗi giây trong 8 giây, hồi cho Sylvia 50% sát thương thực gây ra. Đủ 5 hạt, địch đi chậm 20%. Hết Nộ, hạt biến mất.",
+    blast:"Gieo vườn dưới chân địch trong tầm 450 px. Sau 400 ms, mỗi hạt trong vùng nổ gây 8 sát thương và trói 250 ms. Vườn bán kính 180 px làm chậm 35%, gây 8 sát thương mỗi giây trong 6 giây hoặc đến khi hết Nộ."
   },
   zephyr:{
     skill:"Khi Nộ, di chuyển nhanh hơn 25%, đá trên không mạnh hơn 20%. Mỗi lần trên không, nhảy thêm một lần (3 Nộ) và nhấn đúp trái hoặc phải để lướt 180 px một lần (5 Nộ).",
@@ -132,7 +132,7 @@ const towerProgress = Object.fromEntries(Object.entries(TOWER_CAMPAIGNS).map(([k
 let towerFight = null;
 let offlineMatch = null;
 let resumePracticeOnClose = false;
-const practiceNumber = new Intl.NumberFormat("vi-VN",{maximumFractionDigits:2});
+const practiceNumber = new Intl.NumberFormat("vi-VN",{maximumFractionDigits:0});
 let stickBounds;
 let lastTouchSwitch = -Infinity;
 let arena = ASSETS.stages[0];
@@ -264,10 +264,10 @@ function updateFighterPick(side) {
   if (screen==="setup") warmSelection();
 }
 function rageBoostText({movement,attack,leech}) {
-  return `+${Math.round(movement*100)}% tốc độ di chuyển, +${Math.round(attack*100)}% tốc độ đánh và ${Math.round(leech*100)}% hút máu đến khi hết Nộ.`;
+  return `+${combatPoints(movement*100)}% tốc độ di chuyển, +${combatPoints(attack*100)}% tốc độ đánh và ${combatPoints(leech*100)}% hút máu đến khi hết Nộ.`;
 }
 function rageWardText({full,empty}) {
-  return `Làm chậm đòn đánh của đối thủ từ ${Math.round(full*100)}% khi thanh Nộ đầy đến ${Math.round(empty*100)}% ngay trước khi hết Nộ.`;
+  return `Làm chậm đòn đánh của đối thủ từ ${combatPoints(full*100)}% khi thanh Nộ đầy đến ${combatPoints(empty*100)}% ngay trước khi hết Nộ.`;
 }
 function meowText({totalFraction,duration,limit}) {
   return `Khi Nộ, mỗi đòn trúng gây thêm ${totalFraction*100}% máu tối đa trong tối đa ${duration/1000} giây. Tối đa ${limit} vết mỗi lần Nộ. Vết cào biến mất khi hết Nộ.`;
@@ -276,7 +276,7 @@ function waterPunchText({range,cost}) {
   return `Khi Nộ, đòn đấm chuyển thành chưởng nước tầm ${range} px. Mỗi chưởng tốn ${cost} Nộ. Chưởng trừ máu và đánh ngã đối thủ khi kết liễu.`;
 }
 function recoveryText({interval,heal,missingHpFraction}) {
-  return `Cứ ${interval/1000} giây, hồi ${heal} HP + ${Math.round(missingHpFraction*100)}% máu đã mất ở cả hai dạng.`;
+  return `Cứ ${interval/1000} giây, hồi ${heal} HP + ${combatPoints(missingHpFraction*100)}% máu đã mất ở cả hai dạng.`;
 }
 function showFighter(side) {
   const id=selectedFighter(side);
@@ -296,26 +296,28 @@ function showFighter(side) {
   const title=document.createElement("h3");
   title.textContent=profile.name;
   const stats=document.createElement("dl");
-  const percent=(fraction,health="máu tối đa")=>`${(fraction*100).toLocaleString("vi-VN",{maximumFractionDigits:2})}% ${health}`;
-  const time=ms=>(ms/1000).toLocaleString("vi-VN");
+  const percent=(fraction,health="máu tối đa")=>`${combatPoints(fraction*100)}% ${health}`;
+  const time=ms=>ms%1000 ? `${ms} ms` : `${ms/1000} giây`;
   function special(action) {
     if (elementDescriptions[id]) return profile[action]+" · "+elementDescriptions[id][action];
     if (profile.healingZone && action==="blast") {
-      const {radius,duration,heal,maxHpFraction,interval,enemyDamageScale}=profile.healingZone;
-      return `${profile.blast} · Vùng bán kính ${radius} px trong ${time(duration)} giây hoặc đến khi hết Nộ. Mỗi ${time(interval)} giây trong vùng, hồi khoảng ${heal.toLocaleString("vi-VN",{maximumFractionDigits:2})} HP + ${percent(maxHpFraction)} cho bản thân. Cả hai giữ ít nhất 1 HP trong vùng và đối thủ gây ít hơn ${Math.round((1-enemyDamageScale)*100)}% sát thương khi ở trong vùng.`;
+      const {radius,duration,interval,enemyDamageScale,heal,maxHpFraction}=profile.healingZone;
+      const bars=[1,3,5,7,10];
+      const amounts=bars.map(n=>combatPoints(heal+n*100*maxHpFraction));
+      return `${profile.blast} · Vùng bán kính ${radius} px trong ${time(duration)} hoặc đến khi hết Nộ. Mỗi ${time(interval)} trong vùng, hồi ${amounts.join("/")} HP tương ứng với ${bars.join("/")} thanh máu. Cả hai giữ ít nhất 1 HP trong vùng và đối thủ gây ít hơn ${combatPoints((1-enemyDamageScale)*100)}% sát thương khi ở trong vùng.`;
     }
     if (profile.fire) {
       const {radius,damage,maxHpFraction,interval,burst}=profile.fire;
       return action==="skill" ?
-        `${profile.skill} · Vòng lửa bán kính ${radius} px gây ${damage} + ${percent(maxHpFraction)} mỗi ${time(interval)} giây tiếp xúc. Chống ngã khi vòng lửa đang cháy` :
-        `${profile.blast} · Cần Lửa địa ngục. Mở rộng bán kính lên ${burst.radius} px rồi giải phóng sau ${time(burst.delay)} giây, gây ${burst.damage} + ${percent(burst.maxHpFraction)} trong vùng`;
+        `${profile.skill} · Vòng lửa bán kính ${radius} px gây ${damage} + ${percent(maxHpFraction)} mỗi ${time(interval)} tiếp xúc. Chống ngã khi vòng lửa đang cháy` :
+        `${profile.blast} · Cần Lửa địa ngục. Mở rộng bán kính lên ${burst.radius} px rồi giải phóng sau ${time(burst.delay)}, gây ${burst.damage} + ${percent(burst.maxHpFraction)} trong vùng`;
     }
     if (profile.teleport && action==="skill") {
       const {vanish,duration,boost,retreatRange}=profile.teleport;
       if (retreatRange) {
-        return `${profile.skill} · Tới điểm xa đối thủ nhất có thể, tối đa ${retreatRange} px. Tăng ${Math.round(boost*100)}% tốc độ đánh và di chuyển đến khi hết Nộ`;
+        return `${profile.skill} · Tới điểm xa đối thủ nhất có thể, tối đa ${retreatRange} px. Tăng ${combatPoints(boost*100)}% tốc độ đánh và di chuyển đến khi hết Nộ`;
       }
-      return `${profile.skill} · Biến mất ${time(vanish)} giây, xuất hiện ở một vị trí ngẫu nhiên sau lưng đối thủ và tăng ${Math.round(boost*100)}% tốc độ đánh, di chuyển trong ${time(duration)} giây`;
+      return `${profile.skill} · Biến mất ${time(vanish)}, xuất hiện ở một vị trí ngẫu nhiên sau lưng đối thủ và tăng ${combatPoints(boost*100)}% tốc độ đánh, di chuyển trong ${time(duration)}`;
     }
     if (profile.balance && action==="skill") {
       const {cost,damage,speed,leech}=profile.balance;
@@ -348,9 +350,9 @@ function showFighter(side) {
     if (move) {
       const damage=move.missingHpFraction ? percent(move.missingHpFraction,"máu đã mất") : percent(move.maxHpFraction);
       const notes=[
-        move.charge && `Tụ lực ${time(move.charge)} giây`,
-        action==="blast" && profile.teleport && `+${percent(profile.teleport.comboDamage,"sát thương")} nếu kích hoạt trong ${time(profile.teleport.comboWindow)} giây sau khi xuất hiện`,
-        move.stun && `Choáng ${time(move.stun)} giây`,
+        move.charge && `Tụ lực ${time(move.charge)}`,
+        action==="blast" && profile.teleport && `+${percent(profile.teleport.comboDamage,"sát thương")} nếu kích hoạt trong ${time(profile.teleport.comboWindow)} sau khi xuất hiện`,
+        move.stun && `Choáng ${time(move.stun)}`,
         move.reaction==="knockdown" && (move.melee ? "Nhảy đá, đánh bật ngã và đẩy lùi rất xa" : "Gây bất tỉnh"),
         move.push && !move.melee && (action==="blast" ? "Đẩy lùi xa hơn" : "Đẩy lùi"),
       ].filter(Boolean);
@@ -359,8 +361,8 @@ function showFighter(side) {
     if (!shots) return profile.fixedSpecialDamage ? `${name} · ${profile.damage[action]} sát thương` : name;
     if (shots.length===1) {
       const [{damage,maxHpFraction,missingHpFraction,stun,weaken}]=shots;
-      const stunText=stun ? ` · Choáng ${stun/1000} giây` : "";
-      const weakenText=weaken ? ` · Giảm ${percent(weaken.movement,"tốc độ di chuyển")}, ${percent(weaken.attack,"tốc độ đánh")} và ${percent(weaken.damage,"sát thương")} của đối thủ trong ${weaken.duration/1000} giây` : "";
+      const stunText=stun ? ` · Choáng ${time(stun)}` : "";
+      const weakenText=weaken ? ` · Giảm ${percent(weaken.movement,"tốc độ di chuyển")}, ${percent(weaken.attack,"tốc độ đánh")} và ${percent(weaken.damage,"sát thương")} của đối thủ trong ${time(weaken.duration)}` : "";
       const bonus=missingHpFraction ? percent(missingHpFraction,"máu đã mất của đối thủ") : maxHpFraction ? percent(maxHpFraction) : "";
       return `${name} · ${damage}${bonus ? ` + ${bonus}` : " sát thương"}${stunText}${weakenText}`;
     }
@@ -374,8 +376,7 @@ function showFighter(side) {
   let blast=special("blast");
   if (profile.blastDot) {
     const {fraction,interval,duration}=profile.blastDot;
-    const decimal=value=>value.toLocaleString("vi-VN");
-    blast+=` + ${decimal(fraction*100)}% máu tối đa mỗi ${decimal(interval/1000)} giây trong ${decimal(duration/1000)} giây`;
+    blast+=` + ${percent(fraction)} mỗi ${time(interval)} trong ${time(duration)}`;
   }
   for (const [label, value] of [
     ["Sát thương", `Đấm ${profile.damage.punch} · Đá ${profile.damage.kick}`],
@@ -683,7 +684,7 @@ function renderTowerSetup() {
   const note=byId("tower-checkpoint");
   note.hidden=!checkpoint;
   note.textContent=checkpoint ?
-    `${ROSTER[checkpoint.fighter].name} · ${towerFloorLabel(campaign,current)} · ${Math.ceil(checkpoint.hp)} HP · ${Math.round(checkpoint.rage)} Nộ` : "";
+    `${ROSTER[checkpoint.fighter].name} · ${towerFloorLabel(campaign,current)} · ${Math.ceil(checkpoint.hp)} HP · ${Math.ceil(checkpoint.rage)} Nộ` : "";
   const continueButton=byId("tower-continue");
   continueButton.hidden=!checkpoint;
   continueButton.querySelector("span").textContent=`Tiếp tục tầng ${current+1}`;
@@ -794,7 +795,7 @@ function updateOfflineShortcuts() {
   const text=offlinePlayers.map((device,side)=>`Người ${side+1} · ${offlineDeviceName(device)}`).join(" / ");
   if (byId("offline-shortcuts").textContent!==text) byId("offline-shortcuts").textContent=text;
 }
-function start(practiceMode) {
+function start(practiceOptions=null) {
   if (mode==="online") return lockPick();
   if (!artwork) return;
   if (TOWER_CAMPAIGNS[mode]) {
@@ -810,14 +811,14 @@ function start(practiceMode) {
     offlineSession={layout};
   }
   const settings = {
-    seconds:Number(byId("seconds").value), bars:practiceMatch ? 3 : Number(byId("bars").value),
+    seconds:Number(byId("seconds").value), bars:practiceMatch ? PRACTICE_BARS : Number(byId("bars").value),
     bestOf:Number(byId("best").value), difficulty:byId("difficulty").value,
     training:practiceMatch,
   };
   const cast=[0,1].map(side=>ASSETS.fighters[selectedFighter(side)]);
-  startDuel(cast,settings,stage,{offlineSession,practiceMode:typeof practiceMode==="string"?practiceMode:null});
+  startDuel(cast,settings,stage,{offlineSession,practiceOptions});
 }
-function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,practiceMode=null}={}) {
+function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,practiceOptions=null}={}) {
   const required = duelArt(cast,stage);
   clearTimeout(warmTimer);
   cancelUnused(required);
@@ -827,7 +828,7 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,pr
       setAvatar(img,cast[i].id);
       img.nextElementSibling.textContent=ROSTER[cast[i].id].name;
     });
-    prepareDuel(required,cast,()=>startDuel(cast,settings,stage,{towerSession,offlineSession,practiceMode}));
+    prepareDuel(required,cast,()=>startDuel(cast,settings,stage,{towerSession,offlineSession,practiceOptions}));
     return;
   }
   releaseUnusedArt(required);
@@ -840,11 +841,18 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,pr
   warmCombatFrames(game);
   if (checkpoint) {
     const [fighter,opponent]=game.fighters;
-    Object.assign(fighter,{hp:checkpoint.hp,...towerStartingRage()});
+    Object.assign(fighter,{hp:combatPoints(checkpoint.hp),...towerStartingRage()});
     game.play(fighter,game.formPose(fighter,"idle"),true);
     opponent.rage=towerSession.campaign.floors[checkpoint.floor].rage ?? 0;
   }
-  if (practiceMatch) syncPracticeFighters();
+  if (practiceMatch) {
+    if (practiceOptions) {
+      Object.assign(game.practice,practiceOptions);
+      game.resetPractice();
+    }
+    syncPracticeFighters();
+    syncPracticeOptions();
+  }
   const names=cast.map(f=>ROSTER[f.id].name);
   hud[0].name.textContent=names[0];
   hud[1].name.textContent=names[1];
@@ -889,8 +897,6 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,pr
   practiceTools.hidden=!practiceMatch;
   byId("practice-results").hidden=!practiceMatch;
   byId("battle-practice").hidden=!practiceMatch;
-  byId("practice-guard").value=practiceMode ?? "idle";
-  if (practiceMatch && practiceMode) game.setPracticeMode(practiceMode);
   byId("cpu-label").textContent=net ? "P2" : offlineMatch ? "Người 2" : practiceMatch ? "Tập" : "Máy";
   byId("local-player-label").textContent="Người 1";
   byId("local-player-label").hidden=!offlineMatch;
@@ -973,23 +979,43 @@ towerRestart.onclick = () => {
   if (game?.phase==="matchEnd" && towerFight) startTower(towerOpening(towerFight.campaign,towerFight.checkpoint.fighter));
 };
 towerReturn.onclick = () => show("setup");
-byId("battle-practice").onclick = () => {
+function syncPracticeOptions() {
+  const p=game.practice;
+  practiceGuard.value=p.mode;
+  byId("practice-gap").value=p.gap;
+  byId("practice-speed").value=p.speed;
+  for (const [key,value] of [["infinite",p.infinite],["quick-rage",p.infinite],["heal",p.autoHeal],["reverse",p.reverse]]) {
+    byId("practice-"+key).setAttribute("aria-pressed",String(value));
+  }
+  byId("practice-rage").disabled=p.infinite;
+  byId("practice-state").textContent=practiceGuard.selectedOptions[0].textContent+" · "+p.speed+"%";
+  for (const key of ["last","peak","total"]) byId("practice-"+key).textContent=practiceNumber.format(p[key]);
+}
+function practicePage(data) {
+  practiceDialog.classList.toggle("show-data",data);
+  byId("practice-setup").setAttribute("aria-pressed",String(!data));
+  byId("practice-data").setAttribute("aria-pressed",String(data));
+  byId("practice-dialog-body").scrollTop=0;
+}
+byId("practice-setup").onclick=()=>practicePage(false);
+byId("practice-data").onclick=()=>practicePage(true);
+byId("practice-open").onclick=byId("battle-practice").onclick = () => {
   if (!game?.training || practiceDialog.open) return;
   syncPracticeFighters();
   resumePracticeOnClose=!paused;
   if (resumePracticeOnClose) setPause(true);
-  byId("practice-dialog-body").append(practiceTools);
+  syncPracticeOptions();
+  practicePage(false);
   practiceDialog.showModal();
 };
 practiceDialog.addEventListener("close", () => {
-  practiceAnchor.before(practiceTools);
   if (game?.training && resumePracticeOnClose) setPause(false);
   resumePracticeOnClose=false;
 });
 for (const select of practiceFighters) select.addEventListener("change",updatePracticeSwitch);
 practiceSwitch.onclick = () => {
   if (!game?.training || practiceSwitch.disabled) return;
-  const mode=game.practice.mode;
+  const {mode,gap,infinite,autoHeal,reverse,speed}=game.practice;
   practiceFighters.forEach((select,side)=>{
     const radio=byId("faces"+side).querySelector(`input[value="${select.value}"]`);
     radio.checked=true;
@@ -999,18 +1025,45 @@ practiceSwitch.onclick = () => {
     resumePracticeOnClose=false;
     practiceDialog.close();
   }
-  start(mode);
+  start({mode,gap,infinite,autoHeal,reverse,speed});
 };
-byId("practice-guard").onchange = event => {
-  game.setPracticeMode(event.target.value);
+practiceGuard.onchange=()=>{
+  game.setPracticeMode(practiceGuard.value);
+  syncPracticeOptions();
+};
+for (const key of ["gap","speed"]) byId("practice-"+key).onchange=event=>{
+  game.practice[key]=Number(event.target.value);
+  syncPracticeOptions();
+};
+byId("practice-infinite").onclick=byId("practice-quick-rage").onclick=()=>{
+  const p=game.practice;
+  p.infinite=!p.infinite;
+  if (p.infinite) game.fighters[0].rage=RULES.rageMax;
+  syncPracticeOptions();
   if (!practiceDialog.open) canvas.focus({preventScroll:true});
+};
+byId("practice-reverse").onclick=()=>{
+  game.practice.reverse=!game.practice.reverse;
+  syncPracticeOptions();
+};
+byId("practice-heal").onclick=()=>{
+  game.practice.autoHeal=!game.practice.autoHeal;
+  syncPracticeOptions();
+};
+byId("practice-clear").onclick=()=>{
+  game.clearPracticeStats();
+  syncPracticeOptions();
+};
+byId("practice-resume").onclick=()=>{
+  resumePracticeOnClose=true;
+  practiceDialog.close();
 };
 byId("practice-rage").onclick = () => {
   game.fighters[0].rage=RULES.rageMax;
   if (practiceDialog.open) practiceDialog.close();
   else canvas.focus({preventScroll:true});
 };
-byId("practice-reset").onclick = () => {
+byId("practice-quick-reset").onclick=byId("practice-reset").onclick = () => {
   game.resetPractice();
   dtCarry=0;
   if (practiceDialog.open) {
@@ -1949,7 +2002,7 @@ function updateHUD() {
     } else if (h.task) h.task.hidden=true;
     h.hp.style.width=(100*f.hp/f.maxHp)+"%";
     const meter=h["rage-meter"];
-    const amount=Math.round(f.rage);
+    const amount=Math.ceil(f.rage);
     h.rage.style.width=f.rage+"%";
     meter.classList.toggle("active",f.enraged);
     if (meter.getAttribute("aria-valuenow")!==String(amount)) meter.setAttribute("aria-valuenow",String(amount));
@@ -1974,6 +2027,7 @@ function updateHUD() {
       zone ? `CHÚ TÂM ${Math.max(1,Math.ceil((zone.endsAt-f.now)/1000))}s` :
       releaseAt!=null ? `FLAME ON! ${Math.max(1,Math.ceil((releaseAt-f.now)/1000))}s` :
       f.fireRing ? "LỬA ĐỊA NGỤC" : weakened ? "SUY YẾU" : f.balance ? "CÂN BẰNG" :
+      game.practice?.infinite && !f.i && f.enraged ? "NỘ VÔ HẠN" :
       f.enraged ? (game.permanentRage ? "CUỒNG NỘ" : "ĐANG NỘ") : f.rage>=RULES.rageMax ? "NỘ KHÍ ĐẦY" : "NỘ KHÍ");
   }
   const [player,opponent]=net?.side ? [game.fighters[1],game.fighters[0]] : game.fighters;
@@ -2041,7 +2095,9 @@ function frame(now) {
   if(game) {
     if(!paused&&!guide.open&&!practiceDialog.open) {
       // Catch up gently when several real inputs are already queued.
-      dtCarry+=dt*(net && net.received-net.tick>1 ? 1.10 : 1); shout=Math.max(0,shout-dt);
+      const rate=game.training ? game.practice.speed/100 : net && net.received-net.tick>1 ? 1.10 : 1;
+      dtCarry+=dt*rate;
+      shout=Math.max(0,shout-dt);
       const step=1000/60;
       while(dtCarry>=step) {
         const prior=game.phase;

@@ -40,7 +40,7 @@ function test(assert) {
       }
       cast();
       run(1500);
-      assert.equal(500-target.hp,copy?base/2:full,id+" copied="+copy);
+      assert.equal(500-target.hp,copy?Math.ceil(base/2):full,id+" copied="+copy);
       if(!copy) {
         if(id==="huongly") assert.equal(f.hp,350);
         if(id==="thuhien") assert(target.rage>=80 && target.rage<85);
@@ -52,7 +52,7 @@ function test(assert) {
     const {fight,f,target}=duel("manhhung");
     fight.strike(target,f,"kick",-1);
     assert.equal(f.kinetic,1);
-    assert(Math.abs(500-target.hp-(500-f.hp)*.25)<.001);
+    assert.equal(500-target.hp,Math.ceil((500-f.hp)*.25));
     fight.spendRage(f,100);
     assert.equal(f.kinetic,0);
   }
@@ -187,15 +187,15 @@ function test(assert) {
     f.hp=100;
     cast();
     run(1700);
-    assert(Math.abs(f.hp-100-(2+hp*.02)*2/3)<1e-7);
+    assert.equal(f.hp-100,Math.ceil((2+hp*.02)*2/3));
     assert.equal(fight.zoneDamageScale(target),.5);
     fight.loseHp(target,2000);
     assert.equal(target.hp,1);
     fight.spendRage(f,100);
     assert.equal(f.healingZone,null);
     run(8500);
-    const before=100+(2+hp*.02)*2/3;
-    assert(Math.abs(f.hp-before-10-(hp-before)*.10)<1e-7);
+    const before=100+Math.ceil((2+hp*.02)*2/3);
+    assert.equal(f.hp,before+Math.ceil(10+(hp-before)*.10));
   }
 }
 const source=["assets.js","engine.js"].map(file=>fs.readFileSync(path.join(__dirname,"../src",file),"utf8")).join("\n");
