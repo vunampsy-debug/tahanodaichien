@@ -1375,3 +1375,54 @@ img[data-grade]:not([data-grade="B"]) {
   .practice-picks select {font-size:clamp(12px,2.18vw,14px);text-overflow:ellipsis}
   #practice-switch {grid-column:1/-1}
 }
+
+/* Hồi chuông thứ mười ba */
+#home .solo-menu {grid-template-columns:repeat(6,minmax(0,1fr))}
+#home #choose-story {background:#292546;color:#ffdf81;border-color:#bf924d}
+.story-heading {display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;color:var(--gold)}
+#story-record {color:var(--cyan)}
+#story-scenes {display:grid;gap:8px}
+#story-scenes button {
+  display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 15px;
+  text-align:left;min-width:0;background-color:#0e2139;background-size:cover;background-position:50% 53%;
+  padding:12px 16px;border:2px solid #506c8c;color:#fff;text-shadow:2px 2px #09172d;
+}
+#story-scenes button[aria-pressed=true] {border-color:var(--gold);box-shadow:inset 4px 0 var(--gold)}
+#story-scenes button:disabled {opacity:.68;filter:none}
+#story-scenes button span {grid-row:span 2;color:var(--gold);font-size:22px}
+#story-scenes button small {color:#b4efff;font-size:14px}
+#story-plan p {line-height:1.5;font-size:14px;margin:12px 0}
+#story-plan .beat-help {color:#acbfd6}
+#story-plan>button {margin:3px 5px 4px 0;padding:8px;color:var(--gold);font-size:14px}
+#story-status {
+  position:absolute;bottom:3%;left:50%;transform:translateX(-50%);width:max-content;
+  max-width:55%;text-align:center;padding:4px 9px;background:#06152bea;border:1px solid #5c84aa;
+  color:#ffdc80;font:600 clamp(10px,2.1cqi,17px)/1.35 var(--ui);pointer-events:none
+}
+#story-dialog {
+  width:min(1080px,96vw,165dvh);max-width:96vw;max-height:96dvh;padding:0;
+  background-color:#07132b;background-size:cover;background-position:center;border:3px solid #c79d57;
+}
+#story-dialog::backdrop {background:#020919ec}
+.story-view {position:relative;isolation:isolate;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
+  aspect-ratio:16/9;min-height:260px;padding:2%;overflow:hidden;flex-wrap:wrap;align-content:space-between}
+#story-dialog #story-scene {margin:0;padding:8px 12px;background:#041328d9;color:#ffe29a;font-size:clamp(13px,1.65vw,22px)}
+#story-dialog button {padding:8px 16px;min-height:40px;font-size:clamp(13px,1.3vw,17px)}
+#story-actor {position:absolute;z-index:-1;bottom:-9%;left:-4%;width:48%;height:97%;object-fit:contain;object-position:bottom;filter:drop-shadow(8px 6px 2px #07132480)}
+.story-box {width:66%;margin-left:auto;background:#06172cf5;border:2px solid #6e98be;border-left:5px solid var(--gold);
+  padding:clamp(12px,2vw,28px);box-shadow:0 5px #020814aa}
+#story-actor[hidden]+.story-box {width:100%}
+#story-voice {color:var(--gold);font-size:clamp(15px,2vw,24px)}
+#story-line {margin:8px 0 16px;line-height:1.55;font-size:clamp(13px,1.7vw,20px);color:#fff}
+.story-controls {display:flex;align-items:center;gap:12px;color:var(--cyan)}
+#story-forward {margin-left:auto}
+@media (max-height:500px),(max-width:740px){
+  #story-dialog button {min-height:34px;padding:5px 10px}
+  #story-line {line-height:1.38;margin:3px 0 9px}
+  #story-scenes button {padding:7px 10px;gap:1px 10px;font-size:14px}
+  #story-plan p,#story-scenes button small {font-size:12px}
+  .story-heading {font-size:14px}
+  #story-plan .story-heading strong {display:none}
+  #story-record::before {content:"Đã qua  "}
+}
+@media(max-width:560px){#home .solo-menu{grid-template-columns:repeat(3,minmax(0,1fr))}}

@@ -503,6 +503,7 @@ function show(name) {
     towerFight = null;
     offlineMatch = null;
     clearPad();
+    if (name==="setup" && mode==="story") renderRoots();
     if (name==="setup" && TOWER_CAMPAIGNS[mode]) renderTowerSetup();
     if (name==="setup") updateOfflineSetup();
   }
@@ -798,6 +799,7 @@ function updateOfflineShortcuts() {
 function start(practiceOptions=null) {
   if (mode==="online") return lockPick();
   if (!artwork) return;
+  if (mode==="story") return startRoots();
   if (TOWER_CAMPAIGNS[mode]) {
     startTower(towerOpening(TOWER_CAMPAIGNS[mode],selectedFighter(0)));
     return;
@@ -838,6 +840,10 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,pr
   const checkpoint=towerSession?.checkpoint;
   const practiceMatch=Boolean(settings.training);
   game = new Duel(cast, settings, net ? net.random : Math.random);
+  if (settings.storyIndex!==undefined) {
+    game.story=new RootsBattle(settings.storyIndex,settings.challenge);
+    if (settings.challenge) game.fighters[1].rage=RULES.rageMax;
+  }
   warmCombatFrames(game);
   if (checkpoint) {
     const [fighter,opponent]=game.fighters;
@@ -855,7 +861,7 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,pr
   }
   const names=cast.map(f=>ROSTER[f.id].name);
   hud[0].name.textContent=names[0];
-  hud[1].name.textContent=names[1];
+  hud[1].name.textContent=game.story && cast[0]===cast[1] ? names[1]+" · Dư ảnh" : names[1];
   canvas.setAttribute("aria-label",names[0]+" đấu "+names[1]);
   if (checkpoint) byId("round").setAttribute("aria-label",towerFloorLabel(towerSession.campaign,checkpoint.floor));
   else byId("round").removeAttribute("aria-label");
@@ -909,7 +915,7 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,pr
   dtCarry = 0;
   shout = 0;
   clearPad();
-  byId("arena-name").textContent = checkpoint ? `${towerFloorLabel(towerSession.campaign,checkpoint.floor)} · ${arena.name}` :
+  byId("arena-name").textContent = game.story ? "Màn "+(game.story.index+1)+" · "+arena.name : checkpoint ? `${towerFloorLabel(towerSession.campaign,checkpoint.floor)} · ${arena.name}` :
     `${arena.name} · ${practiceMatch ? "Phòng tập" : "BO"+settings.bestOf}`;
   updatePauseButton(false);
   for (let i=0;i<2;i++) byId("hud"+i).style.setProperty("--bars",settings.bars);
@@ -921,6 +927,9 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,pr
 
 function chooseMode(selectedMode) {
   mode=selectedMode;
+  refreshStageLocks();
+  const story=mode==="story";
+  byId("story-plan").hidden=!story;
   byId("setup").classList.toggle("online-setup",mode==="online");
   byId("start").hidden=false;
   byId("lineup0").hidden=false;
@@ -945,6 +954,13 @@ function chooseMode(selectedMode) {
   byId("start").classList.add("primary");
   labelButton(byId("start"),offline ? "Bắt đầu đối kháng offline" : training ? "Bắt đầu luyện tập" : "Bắt đầu đấu với máy");
   labelButton(byId("back-setup"),tower ? "Về tháp" : training ? "Chọn lại" : "Chọn lại luật");
+  if (story) {
+    byId("setup-mode").textContent="Hồi chuông thứ mười ba";
+    byId("setup-title").textContent="Chương 1 · Rễ cây dưới sân trường";
+    for (const id of ["roster1","lineup1","stage-options","match-rules"]) byId(id).hidden=true;
+    document.querySelector(".setup-grid").setAttribute("aria-label","Chọn võ sĩ và màn cốt truyện");
+    labelButton(byId("back-setup"),"Về chương 1");
+  }
   if(mode==="online") onlineSetup();
   playSound("menu");
   show("setup");
@@ -1170,7 +1186,7 @@ window.addEventListener("keydown", event => {
       return;
     }
   }
-  if (download.open || screen !== "battle" || guide.open || practiceDialog.open) return;
+  if (download.open || screen !== "battle" || guide.open || practiceDialog.open || byId("story-dialog").open) return;
   if (event.code === "Escape" || event.code === "KeyP") {
     if (!event.repeat) setPause(!paused);
     event.preventDefault();
@@ -1270,6 +1286,8 @@ for (const [i, backdrop] of ASSETS.stages.entries()) {
   card.append(radio,img,label);
   byId("stage-picks").append(card);
 }
+
+bindRoots();
 
 function frameAt(clip, elapsed) {
   let time = clip.loop ? elapsed % clip.milliseconds : Math.min(elapsed, clip.milliseconds-1);
@@ -1657,7 +1675,8 @@ function drawHeldWeapon(atlas, weapon, hold, dx, dy, opacity) {
   ctx.restore();
 }
 const assistOutlines = new WeakMap();
-function drawAssistOutline(atlas, frame, dx, dy, opacity) {
+function drawAssistOutline(atlas, frame, dx, dy, opacity, silver=false) {
+  const key=silver ? "silver"+frame : frame;
   const [,,w,h,left,top] = atlas.cells[frame];
   const [sx,sy,sw,sh] = (atlas.loadedCells ?? atlas.cells)[frame];
   let frames = assistOutlines.get(atlas);
@@ -1665,7 +1684,7 @@ function drawAssistOutline(atlas, frame, dx, dy, opacity) {
     frames = new Map();
     assistOutlines.set(atlas,frames);
   }
-  let outline = frames.get(frame);
+  let outline = frames.get(key);
   if (!outline) {
     outline = document.createElement("canvas");
     outline.width = w+4;
@@ -1675,10 +1694,10 @@ function drawAssistOutline(atlas, frame, dx, dy, opacity) {
       mask.drawImage(atlas.image,sx,sy,sw,sh,x,y,w,h);
     }
     mask.globalCompositeOperation = "source-in";
-    mask.fillStyle = "#ffdc48";
+    mask.fillStyle = silver ? "#eaf4ff" : "#ffdc48";
     mask.fillRect(0,0,outline.width,outline.height);
     if (frames.size>=32) frames.delete(frames.keys().next().value);
-    frames.set(frame,outline);
+    frames.set(key,outline);
   }
   ctx.globalAlpha = opacity;
   ctx.drawImage(outline,left-ASSETS.anchor[0]+dx-2,top-ASSETS.anchor[1]+dy-2);
@@ -1840,8 +1859,11 @@ function drawFighter(f, interpolation) {
   ctx.scale(f.dir,1);
   const powered=f.enraged || f.action?.enraged;
   if (powered && (!falling || f.animTime<320)) {
+    ctx.save();
+    if (game.story && !f.assistOwner && f.i && game.fighters[0].data.id===a.id) ctx.filter="hue-rotate(165deg)";
     effect(a,"ki-aura",f.now,falling?-25:0,a.auraOffsetY ?? 6,
       falling?.73:(a.auraScale ?? .86)*(a.effects["ki-aura"].frames.length===1 ? 1+.03*Math.sin(f.now/145) : 1),falling?.64*(1-f.animTime/320):.74);
+    ctx.restore();
   }
   const pose=bodyPose(f);
   const [dx,dy]=a.offsets[pose.frame];
@@ -1851,8 +1873,8 @@ function drawFighter(f, interpolation) {
   const poseScale=downPoseScale.get(a)?.get(pose.frame) ?? 1;
   ctx.save();
   ctx.scale(poseScale,poseScale);
-  if (mirrorMatch) {ctx.shadowColor="#71e6d7"; ctx.shadowBlur=10;}
-  if (f.assistOwner) drawAssistOutline(a.body,pose.frame,dx,dy,alpha);
+  if (mirrorMatch) {ctx.shadowColor=game.story?"#edf8ff":"#71e6d7"; ctx.shadowBlur=10;}
+  if (f.assistOwner || mirrorMatch && game.story) drawAssistOutline(a.body,pose.frame,dx,dy,alpha,!f.assistOwner);
   if (hold && !hold.front) drawHeldWeapon(a.fx,a.weapon,hold,dx,dy,alpha);
   drawBody(a.body,pose.frame,dx,dy,alpha);
   if (hold?.front) drawHeldWeapon(a.fx,a.weapon,hold,dx,dy,alpha);
@@ -1899,6 +1921,7 @@ function draw(interpolation=1) {
   ctx.fillStyle=tone;ctx.fillRect(0,0,960,119);
   ctx.save();
   if (!touch.classList.contains("light") && game.shake) ctx.translate(Math.sin(game.shake*.21)*game.shake*.017,0);
+  if (game.story) drawRoots(game.story,...game.fighters);
   drawEffects(true);
   drawArenaRings(interpolation,false);
   for (const f of game.assists) if (f) drawFighter(f,interpolation);
@@ -2044,7 +2067,10 @@ function updateHUD() {
   hudText(byId("timer"),game.roundMs?String(Math.ceil(game.timer/1000)):"∞");
   const floor=towerFight?.checkpoint.floor;
   const floors=towerFight?.campaign.floors;
-  hudText(byId("round"),floors ? `${floor+1}/${floors.length}` : game.training ? "Tập" : "Hiệp "+game.round);
+  const story=game.story;
+  byId("story-status").hidden=!story || paused || game.phase!=="fight";
+  if (story) hudText(byId("story-status"),story.status(...game.fighters));
+  hudText(byId("round"),story ? (story.index+1)+"/3" : floors ? `${floor+1}/${floors.length}` : game.training ? "Tập" : "Hiệp "+game.round);
   if (game.training) {
     const {hits,damage,best,chain}=game.practice;
     const result=byId("practice-result");
@@ -2057,7 +2083,7 @@ function updateHUD() {
   }
   const result=game.roundWinner==null ? "Hòa" : offlineMatch ? `Người ${game.roundWinner+1} thắng` :
     game.roundWinner===(net?.side ?? 0) ? "Bạn thắng" : net ? "Đối thủ thắng" : "Máy thắng";
-  const roundTitle=floor!==undefined ? `Tầng ${floor+1}` : "Hiệp "+game.round;
+  const roundTitle=story ? story.index===2 ? "Trùm · Titan" : "Màn "+(story.index+1) : floor!==undefined ? `Tầng ${floor+1}` : "Hiệp "+game.round;
   const title=game.phase==="ready"?roundTitle:game.phase==="roundEnd"?game.decidedBy:shout>0?"Đấu!":"";
   byId("banner").hidden=!title || paused || game.phase==="matchEnd";
   hudText(byId("banner-title"),title);
@@ -2067,7 +2093,9 @@ function updateHUD() {
   const towerResult=over ? towerFight?.result : null;
   touch.classList.toggle("resting",paused||over);
   byId("fight-overlay").hidden=!(paused||over);
-  if (towerResult) {
+  byId("story-next").hidden=byId("story-return").hidden=!(story && over);
+  if (story && over) rootsOutcome(story);
+  else if (towerResult) {
     const {complete,cleared,next}=towerResult;
     byId("overlay-title").textContent=complete ? "Chinh phục tháp" : next ? `Qua tầng ${cleared}` : `Dừng ở tầng ${floor+1}`;
     byId("overlay-detail").textContent=next ?
@@ -2080,7 +2108,7 @@ function updateHUD() {
   }
   byId("resume").hidden=over;
   byId("resume").disabled=waiting;
-  byId("rematch").hidden=Boolean(towerFight || net);
+  byId("rematch").hidden=Boolean(towerFight || net || story);
   byId("rematch").disabled=waiting;
   towerNext.hidden=!towerResult?.next;
   towerRestart.hidden=!towerResult || Boolean(towerResult.next);
@@ -2112,11 +2140,12 @@ function frame(now) {
         if(prior==="fight"&&game.phase==="roundEnd") {
           if(game.decidedBy==="K.O.") playSound("ko");
           if(towerFight) settleTowerFloor();
+          if(game.story) settleRoots(game);
         }
         if(prior!=="matchEnd"&&game.phase==="matchEnd") {
           syncMusic();
           updateHUD();
-          const nextButton=net ? byId("net-return") : towerFight ? towerFight.result?.next ? towerNext : towerRestart : byId("rematch");
+          const nextButton=game.story ? byId("story-next") : net ? byId("net-return") : towerFight ? towerFight.result?.next ? towerNext : towerRestart : byId("rematch");
           nextButton.focus({preventScroll:true});
         }
         for (const input of playerInputs) clearInputEdges(input.pad);
@@ -2237,7 +2266,7 @@ function warmSelection() {
   clearTimeout(warmTimer);
   warmTimer=setTimeout(()=>{
     if (screen!=="setup" || download.open || mode==="online") return;
-    const floor=TOWER_CAMPAIGNS[mode]?.floors[0];
+    const floor=mode==="story" ? ROOTS[storyIndex] : TOWER_CAMPAIGNS[mode]?.floors[0];
     const stageId=floor?.stage ?? document.querySelector("input[name=stage]:checked")?.value;
     const stage=ASSETS.stages.find(s=>s.id===stageId) ?? ASSETS.stages[0];
     const cast=[selectedFighter(0),floor?.fighter ?? selectedFighter(1)].map(id=>ASSETS.fighters[id]);

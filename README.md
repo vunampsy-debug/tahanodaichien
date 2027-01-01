@@ -25,6 +25,18 @@ Kết nối tay cầm theo bố cục chuẩn Xbox hoặc PlayStation, mở game
 
 **Đối Kháng Offline** cho hai người chơi trên cùng máy. Thiết bị xác nhận trước nhận Người 1. Bấm **A / ✕** trên từng tay cầm, hoặc **Enter** trên bàn phím trong chế độ bàn phím và tay cầm. Với **2 bàn phím**, cắm bàn phím ngoài rồi dùng **Space** để đăng ký cụm **WASD** và **Enter** để đăng ký cụm **phím hướng**. Trình duyệt phân lượt theo cụm phím đã chọn. Dùng **Ghép lại thiết bị** để đổi thứ tự trước khi vào trận.
 
+## Cốt truyện · Hồi chuông thứ mười ba
+
+Chọn **Cốt truyện → Chương 1 · Rễ cây dưới sân trường**. Chọn một trong 27 võ sĩ trước từng trận. Mỗi trận có một hiệp, không giới hạn thời gian, hồi đầy máu và về dạng thường. Sau khi đỡ chuẩn, bấm Nộ trong 500 ms để Bẻ nhịp một lần mỗi trận.
+
+| Màn | Đối thủ | Mục tiêu phụ |
+| --- | --- | --- |
+| Sân trường | Zephyr · 500 HP | Đỡ rồi đánh trả trong 3 giây để nhận 30 Nộ lần đầu. |
+| Nhà kính ngược | Sylvia · 500 HP | Rời vườn đang hoạt động, đánh trúng từ ngoài trong 3 giây để lấy Hạt mầm. Nếu bỏ lỡ, chọn Thử thách Hạt mầm sau khi thắng màn này. |
+| Hầm móng khổng lồ | Titan · 800 HP | Ở 400 HP, Titan mở giáp. Né trụ cuối và phản công trong 3 giây để phá giáp trong 3 giây. |
+
+Tiến độ, võ sĩ vừa chọn và ký ức được lưu riêng trên trình duyệt. Đánh thắng Sylvia và Titan để mở sân tương ứng trong Đấu máy, Phòng tập và 1v1 cùng máy. Các luật cốt truyện chỉ có trong chiến dịch. Chạy `node tools/verify-story.cjs` để thử luật, sau khi build dùng `node tools/verify-mobile.cjs --story` để kiểm tra luồng giao diện với hồ sơ Chrome tạm.
+
 ## Chạy trên máy
 
 Cần Node.js. Chạy `node tools/build.cjs` để dựng thư mục `dist`. Phục vụ thư mục đó qua HTTP, chẳng hạn `python -m http.server 8000 --directory dist`, rồi mở `http://localhost:8000`.

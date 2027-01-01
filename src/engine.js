@@ -156,7 +156,7 @@ function weakening(f) {
   return {movement:1-(1-f.late*.1)*(1-(w?.movement||0)),attack:1-(1-f.late*.1)*(1-(w?.attack||0)),
     damage:1-(1-f.late*.05)*(1-(w?.damage||0))};
 }
-const stoneArmor = f => f.enraged && f.data.id==="titan";
+const stoneArmor = f => f.enraged && f.data.id==="titan" && !(f.brokenUntil>f.now);
 const insideGarden = (owner,f) => owner.garden && owner.garden.active &&
   Math.hypot(f.x-owner.garden.x,f.y)<=owner.garden.radius;
 const vanished = fighter => Boolean(fighter.action?.teleport && !fighter.action.fired || fighter.action?.element==="noctis" && fighter.action.time>=100 && fighter.action.time<310);
@@ -840,6 +840,7 @@ class Duel {
         }
       }
       const timing = defender.now - defender.guardAt;
+      if (damageOnly || timing<=180 || defender.guard+m.guard<100) this.story?.guard(defender,timing);
       if (timing <= 65) {
         if ((name !== "blast" || special?.melee) && !shot) this.react(attacker, "hurt-heavy", -direction, 134);
         if (!damageOnly) this.react(defender, "parry", direction, 0);
@@ -888,6 +889,7 @@ class Duel {
     const boostedDamage = originalDamage * ordinaryBoost * (ambush ? 1.3 : 1) * (1+rockCount*.05) * (airKick ? 1.2 : 1) + (smash ? 25 : 0);
     const damage = boostedDamage * damageScale * (1 + (balance?.damage ?? 0)) * (1 + fruitDamage) * outgoing;
     const lost = this.loseHp(defender,damage);
+    if (lost) this.story?.hit(this,credit,defender);
     if (lost && action?.instrument==="drum" && attacker.enraged) {
       attacker.beats=Math.min(3,attacker.beats+1);
       attacker.beatsUntil=attacker.now+profile.rhythm.duration;
@@ -1027,6 +1029,7 @@ class Duel {
     if (!f.assistOwner) this.updateRage(f, dt);
     f.invul = Math.max(0, f.invul - dt);
     f.dash = Math.max(0, f.dash - dt);
+    if (this.story?.breakBeat(this,f,other,pad)) return;
     if (f.comboMoves.length > 3) f.comboMoves.shift();
     if (!f.block) f.guard = Math.max(0, f.guard - dt * .020);
     if (f.reaction) {
@@ -1458,6 +1461,10 @@ class Duel {
   }
   resolveIntents(intents) {
     const hits = intents.map(intent => this.contactFor(intent)).filter(Boolean);
+    if (this.story?.index===2) {
+      const last=intents.find(intent=>intent.f.i===1 && intent.step?.pillar===360);
+      if (last && !hits.some(h=>h.a===last.a && h.step===last.step)) this.story.breakUntil=last.other.now+3000;
+    }
     const priority = hit => movePriority[hit.a.name.split("-")[0]];
     for (const hit of hits) {
       if (hits.some(other => other.f.i !== hit.f.i && priority(other) > priority(hit))) continue;
@@ -1774,6 +1781,7 @@ class Duel {
     faceOpponent(p, q);
     faceOpponent(q, p);
     for (const f of this.fighters) this.advanceGait(f);
+    this.story?.garden(p,q);
     this.resolveIntents(intents);
     this.updateProjectiles(dt);
     this.updateDamageOverTime();
@@ -1782,6 +1790,7 @@ class Duel {
     this.updateFireRings();
     this.updateHealing();
     this.updateHealthPickup(p);
+    this.story?.tick(this);
     if (this.roundMs) this.timer = Math.max(0, this.timer - dt);
     if (this.training) return this.updatePractice();
     if (this.roundMs && !this.timer || !p.hp || !q.hp) this.endRound();
@@ -1815,6 +1824,7 @@ class Duel {
       }
       return pad;
     }
+    if (this.story?.cpu(this,pad,gap)) return pad;
     const spacing=profile.element==="sylvia" && f.seeds.length>=3 ? 125 : 94;
     if (gap > spacing) pad.held.add(f.x > opponent.x ? "left" : "right");
     else if (spacing===125 && gap<100) pad.held.add(f.x > opponent.x ? "right" : "left");
@@ -1857,7 +1867,7 @@ class Duel {
           profile.frost ? gap<=570 && (opponent.weakened?.until>opponent.now || gap>230 || f.rage<52) :
           profile.venom ? gap<=490 && (this.venomCount(f)>=2 || gap>230 || f.rage<52) :
           profile.empathy ? gap<=560 && (!isCalm(f) || f.hp<f.maxHp*.94 || gap>165) :
-          profile.element==="titan" ? opponent.y<=.1 && gap<420 && (f.rocks<5 || gap>162) :
+          profile.element==="titan" ? !this.story && opponent.y<=.1 && gap<420 && (f.rocks<5 || gap>162) :
           profile.element==="sylvia" ? !f.garden && gap<=450 && (f.seeds.length>=3 || f.rage<52) :
           profile.element==="raika" ? gap<=500 && (f.volts>=3 || gap>180 || f.rage<52) :
           profile.element==="lumen" ? gap<=440 && opponent.y<100 && (f.prisms>=2 || gap>180 || f.rage<52) :

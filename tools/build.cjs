@@ -86,7 +86,7 @@ const healthPickup = asset(/^health-pickup-jade\.[a-f0-9]+\.webp$/);
 const font = asset(/^minecraft-f2d\.[a-f0-9]+\.woff$/);
 const css = readSource("style.css").replace("/* FONT */", font);
 // Keep classic-script scopes and load order, but ship one atomic HTML response.
-const modules = ["assets.js","engine.js","tower.js","gamepad.js","online.js","app.js","mobile.js"];
+const modules = ["assets.js","engine.js","tower.js","story.js","gamepad.js","online.js","app.js","mobile.js"];
 const scripts = modules.map(source => {
   const code = source === "assets.js" ? assetSource : readSource(source);
   if (/<\/script\b/i.test(code)) throw new Error("Unsafe inline script: " + source);

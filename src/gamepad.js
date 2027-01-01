@@ -63,7 +63,7 @@ function focusGamepadControl(controls,current,direction) {
 }
 
 function handleGamepadMenu(action) {
-  const dialog=guide.open ? guide : practiceDialog.open ? practiceDialog : null;
+  const dialog=document.querySelector("dialog[open]");
   if (action==="kick") {
     if (dialog) dialog.close();
     else if (screen==="setup") show("home");
