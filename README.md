@@ -98,9 +98,11 @@ Cầm máy ngang. Trong Hướng dẫn, chọn Phím hướng hoặc Joystick. K
 
 ## APK Android
 
+Từ 1.0.3, APK cho phép WebView gửi yêu cầu xác thực đến `identitytoolkit.googleapis.com` và làm mới phiên qua `securetoken.googleapis.com`. Nút Google dùng Credential Manager trên Android và chỉ trả kết quả về khung chính của tên miền game. Đăng ký chữ ký release của ứng dụng Android trong Firebase và dùng OAuth client ID loại Web của cùng dự án. Không đưa khóa ký hoặc client secret vào APK. Bản 1.0.2 chặn các kết nối này nên cần cài đè để đăng nhập. Bản web đóng gói Firebase Auth khi build, chỉ tải từ cùng tên miền lúc cần.
+
 Từ 1.0.2, APK chứa sẵn hình WebP trong public/media. WebView chỉ đọc cục bộ tệp trùng tên và mã nội dung. Ảnh mới, mã game và phiên bản vẫn tải từ Vercel. Cài đè bản release để giữ tiến độ.
 
-1. Chuyển tệp Tahano-1.0.2-release.apk sang điện thoại Android 8 trở lên có Android System WebView cập nhật. Kiểm tra SHA-256 của tệp với thông tin đi kèm bản phát hành.
+1. Chuyển tệp Tahano-1.0.3-release.apk sang điện thoại Android 8 trở lên có Android System WebView cập nhật. Kiểm tra SHA-256 của tệp với thông tin đi kèm bản phát hành.
 2. Mở tệp bằng trình quản lý tệp. Nếu máy yêu cầu, cho phép ứng dụng quản lý tệp cài đặt từ nguồn này, cài xong có thể tắt lại quyền đó.
 3. Mở Tahano Đại Chiến khi có Internet. Tiến độ được lưu trong WebView trên máy. Không xóa dữ liệu ứng dụng hoặc gỡ cài đặt nếu muốn giữ tiến độ. Bản debug dùng ID riêng và không dùng chung dữ liệu.
 4. Nút Quay lại đóng hộp thoại, tạm dừng trận, trở về từ màn hình chọn hoặc hỏi xác nhận thoát ở trang chủ.

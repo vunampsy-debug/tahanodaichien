@@ -9,6 +9,17 @@ import android.os.Bundle
 import android.view.*
 import android.webkit.*
 import android.widget.*
+import androidx.credentials.CredentialManager
+import androidx.credentials.CredentialManagerCallback
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetCredentialResponse
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.NoCredentialException
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 
 class MainActivity : Activity() {
     private val host = "tahanodaichien.vercel.app"
@@ -17,6 +28,46 @@ class MainActivity : Activity() {
     private lateinit var root: FrameLayout
     private var browser: WebView? = null
     private var error = false
+
+    private var googlePending = false
+
+    // Only the top-level Tahano origin may request the Android account picker.
+    private fun enableGoogle(web: WebView) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
+        WebViewCompat.addWebMessageListener(web, "TahanoGoogle", setOf("https://$host")) {
+            view, message, origin, main, reply ->
+            if (!main || !trusted(origin) || view !== browser || message.data != "login") return@addWebMessageListener
+            if (googlePending) {
+                reply.postMessage("busy")
+                return@addWebMessageListener
+            }
+            googlePending = true
+            fun finishLogin(response: String) {
+                googlePending = false
+                if (view === browser && view.url?.let { trusted(Uri.parse(it)) } == true) reply.postMessage(response)
+            }
+            try {
+                val client = "342232674057-j6844cgg5l90r8hqf5ohut74rirdrh2a.apps.googleusercontent.com"
+                val option = GetSignInWithGoogleOption.Builder(client).build()
+                val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
+                CredentialManager.create(this).getCredentialAsync(this, request, null,
+                    java.util.concurrent.Executor { runOnUiThread(it) },
+                    object : CredentialManagerCallback<GetCredentialResponse, GetCredentialException> {
+                        override fun onResult(result: GetCredentialResponse) {
+                            val token = runCatching { GoogleIdTokenCredential.createFrom(result.credential.data).idToken }.getOrNull()
+                            finishLogin(token ?: "error")
+                        }
+                        override fun onError(e: GetCredentialException) {
+                            finishLogin(when (e) {
+                                is GetCredentialCancellationException -> "cancel"
+                                is NoCredentialException -> "missing"
+                                else -> "error"
+                            })
+                        }
+                    })
+            } catch (_: Exception) { finishLogin("error") }
+        }
+    }
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -99,8 +150,9 @@ class MainActivity : Activity() {
             allowFileAccess = false
             allowContentAccess = false
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            userAgentString += " TahanoAndroid/2"
+            userAgentString += " TahanoAndroid/3"
         }
+        enableGoogle(web)
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                 if (req.isForMainFrame && req.hasGesture() && req.url.toString()=="tahano://landscape" &&
@@ -111,7 +163,12 @@ class MainActivity : Activity() {
                 return !trusted(req.url)
             }
             override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
-                if (!trusted(req.url)) return WebResourceResponse("text/plain","utf-8",null)
+                val uri = req.url
+                // Firebase Auth and token refresh are subrequests only. Never navigate away from the game.
+                if (!req.isForMainFrame && uri.scheme == "https" && uri.userInfo == null &&
+                    (uri.port == -1 || uri.port == 443) &&
+                    (uri.host == "identitytoolkit.googleapis.com" || uri.host == "securetoken.googleapis.com")) return null
+                if (!trusted(uri)) return WebResourceResponse("text/plain","utf-8",null)
                 // Only exact content-addressed images ship locally. New hashes use HTTPS.
                 val path = req.url.encodedPath ?: return null
                 if (req.method != "GET" || !bundledImage.matches(path)) return null

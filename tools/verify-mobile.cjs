@@ -157,6 +157,10 @@ async function run() {
   }
   await cdp("Runtime.enable");
   await cdp("Page.enable");
+  if(emulator||process.argv.includes("--firebase")){
+    await cdp("Network.enable");
+    await cdp("Network.setBlockedURLs",{urls:["*://www.gstatic.com/firebasejs/*"]});
+  }
   await viewport(844,390);
   await cdp("Page.navigate",{url:process.env.TAHANO_TEST_URL || base});
   await until("game loaded",()=>evaluate("typeof window.tahanoBack==='function' && artwork"),45000);
@@ -166,6 +170,8 @@ async function run() {
   if(process.argv.includes("--firebase")){
     await evaluate("document.querySelector('[data-hub=profile]').click()");
     assert(await evaluate("loadAuth().then(a=>a.auth.app.options.projectId==='balowellbeing' && !!a.sdk.signInWithPopup)"));
+    await until("three portraits",()=>evaluate("Array.from(document.querySelectorAll('.club-faces img')).filter(i=>i.naturalWidth===144).length===3"));
+    assert(await evaluate("performance.getEntriesByType('resource').some(r=>r.name.startsWith(location.origin+'/media/firebase-auth.'))"));
     await capture("club-firebase");
     if(process.env.TAHANO_TEST_URL){
       assert.equal(await evaluate("fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'me'})}).then(r=>r.status)"),401);
@@ -181,9 +187,10 @@ async function run() {
     assert(!process.env.TAHANO_TEST_URL,"Account tests require local mock storage");
     await settled();
     if(emulator)await evaluate(`authTask=(async()=>{
-      const base="https://www.gstatic.com/firebasejs/13.0.0/";
-      const [app,sdk]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-auth.js")]);
-      const auth=sdk.getAuth(app.initializeApp({projectId:"demo-tahano",apiKey:"fake-api-key",authDomain:"demo-tahano.firebaseapp.com"}));
+      const sdk=await import(AUTH_MODULE);
+      const auth=sdk.initializeAuth(sdk.initializeApp({projectId:"demo-tahano",apiKey:"fake-api-key",authDomain:"demo-tahano.firebaseapp.com"}),{
+        persistence:[sdk.indexedDBLocalPersistence,sdk.browserLocalPersistence,sdk.inMemoryPersistence]
+      });
       sdk.connectAuthEmulator(auth,"http://127.0.0.1:9099",{disableWarnings:true});
       await auth.authStateReady();return {sdk,auth}
     })();true`);

@@ -1,6 +1,9 @@
 {
   "dependencies": {
+    "@firebase/app": "0.16.3",
+    "@firebase/auth": "1.13.7",
     "@vercel/blob": "3.0.1",
+    "esbuild": "0.28.2",
     "ws": "8.23.4"
   }
 }

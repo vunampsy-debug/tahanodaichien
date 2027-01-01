@@ -137,7 +137,7 @@ portraitMode.addEventListener("change",syncOrientation);
 touchScreen.addEventListener("change",syncOrientation);
 byId("rotate-action").onclick=async()=>{
   byId("rotate-note").textContent="Nếu màn hình chưa xoay, hãy tắt khóa xoay và cầm điện thoại theo chiều ngang.";
-  if (navigator.userAgent.includes("TahanoAndroid/2")) {
+  if (navigator.userAgent.includes("TahanoAndroid/")) {
     location.href="tahano://landscape";
     return;
   }

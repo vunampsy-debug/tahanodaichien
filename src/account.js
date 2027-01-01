@@ -1,14 +1,25 @@
 // Firebase owns the cross-device identity. Never send a password to Tahano.
 let player=null,clubBusy=false,clubPage="profile",authTask,sessionUid=null;
+const apkVersion=Number(navigator.userAgent.match(/TahanoAndroid\/(\d+)/)?.[1]||0);
+let sdkAttempt=0;
 async function loadAuth(){
+  if(apkVersion && apkVersion<3)throw Error("APK này chặn Firebase. Cài đè bản 1.0.3 trở lên hoặc mở game trong Chrome.");
   if(!JFC_WEB)throw Error("Chưa cấu hình đăng nhập Job Fighters Classic.");
   if(!authTask)authTask=(async()=>{
-    const base="https://www.gstatic.com/firebasejs/13.0.0/";
-    const [app,sdk]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-auth.js")]);
-    const auth=sdk.getAuth(app.initializeApp(JFC_WEB));
+    // A failed dynamic import can be cached until navigation, so retry under a new URL.
+    const src=sdkAttempt?AUTH_MODULE+"?retry="+sdkAttempt:AUTH_MODULE;
+    let sdk;
+    try {sdk=await import(src)}
+    catch{
+      sdkAttempt++;
+      throw Error("Chưa tải được thư viện đăng nhập. Kiểm tra mạng rồi thử lại.");
+    }
+    // Avoid initializing a cross-origin popup iframe on mobile during email sign-in.
+    const auth=sdk.initializeAuth(sdk.initializeApp(JFC_WEB),{
+      persistence:[sdk.indexedDBLocalPersistence,sdk.browserLocalPersistence,sdk.inMemoryPersistence]
+    });
     await auth.authStateReady();
     sdk.onAuthStateChanged(auth,user=>{
-      // Firebase also sends sign-out and account switches from other tabs.
       if(sessionUid!==null && sessionUid!==user?.uid){
         sessionUid=null;
         player=null;
@@ -17,8 +28,28 @@ async function loadAuth(){
       }
     });
     return {sdk,auth};
-  })().catch(()=>{authTask=null;throw Error("Chưa tải được Firebase. Hãy kiểm tra kết nối.")});
+  })().catch(e=>{authTask=null;throw e});
   return authTask;
+}
+function androidGoogleToken(){
+  return new Promise((resolve,reject)=>{
+    const bridge=window.TahanoGoogle;
+    if(!bridge)return reject(Error("Hãy cập nhật Android System WebView hoặc đăng nhập bằng email."));
+    const finish=(token,message)=>{
+      clearTimeout(timer);
+      bridge.onmessage=null;
+      if(token)resolve(token);else reject(Error(message));
+    };
+    const timer=setTimeout(()=>finish(null,"Hết thời gian chọn tài khoản. Hãy thử lại."),90000);
+    bridge.onmessage=event=>{
+      const value=event.data;
+      if(typeof value==="string" && value.split(".").length===3)return finish(value);
+      finish(null,value==="cancel"?"Đã hủy đăng nhập Google.":value==="missing"?
+        "Thêm tài khoản Google trong Cài đặt Android hoặc dùng email.":
+        "Không mở được Google. Hãy kiểm tra Dịch vụ Google Play hoặc dùng email.");
+    };
+    try {bridge.postMessage("login")} catch {finish(null,"Không mở được trình chọn tài khoản Google.")}
+  });
 }
 function rememberLogin(active){
   try{if(active)localStorage.setItem("tahano.jfc","1");else localStorage.removeItem("tahano.jfc")}catch{}
@@ -38,7 +69,8 @@ function loginError(e){
     "auth/popup-closed-by-user":"Đã đóng đăng nhập Google.",
     "auth/unauthorized-domain":"Tên miền này chưa được bật cho Google. Hãy dùng email.",
     "auth/too-many-requests":"Thử lại sau ít phút.",
-    "auth/network-request-failed":"Hãy kiểm tra kết nối mạng."
+    "auth/web-storage-unsupported":"Hãy cho phép lưu dữ liệu của trang rồi thử lại.",
+    "auth/network-request-failed":"Chưa kết nối được máy chủ đăng nhập Google. Kiểm tra mạng rồi thử lại."
   })[e.code] || (e.code?"Không thể đăng nhập. Hãy thử lại.":e.message);
 }
 async function authenticate(body){
@@ -57,7 +89,12 @@ async function authenticate(body){
     await sdk.updateProfile(result.user,{displayName:body.name});
     await result.user.getIdToken(true);
   } else if(body.op==="login")await sdk.signInWithEmailAndPassword(auth,body.email,body.password);
-  else if(body.op==="google")await sdk.signInWithPopup(auth,new sdk.GoogleAuthProvider());
+  else if(body.op==="google"){
+    if(apkVersion){
+      const token=await androidGoogleToken();
+      await sdk.signInWithCredential(auth,sdk.GoogleAuthProvider.credential(token));
+    }else await sdk.signInWithPopup(auth,new sdk.GoogleAuthProvider(),sdk.browserPopupRedirectResolver);
+  }
   if(!auth.currentUser){rememberLogin(false);player=null;refreshWallet();return}
   rememberLogin(true);
   await requestAccount({op:"me"});
@@ -119,6 +156,10 @@ function clubTab(tab) {
 }
 function loginPanel(signup=false) {
   clubTab("profile");
+  if(apkVersion && apkVersion<3){
+    clubView.innerHTML='<h2>Cập nhật ứng dụng để đăng nhập</h2><p>APK hiện tại chặn kết nối Firebase. Cài đè Tahano 1.0.3 trở lên để giữ tiến độ. Bạn vẫn có thể chơi với tư cách khách.</p><p>Hoặc mở tahanodaichien.vercel.app trong Chrome để đăng nhập ngay.</p>';
+    return;
+  }
   loadAuth().then(({auth})=>{
     const form=byId("join-form");
     if(!signup && form && auth.currentUser && !player && !form.querySelector('[data-do="me"]')){
