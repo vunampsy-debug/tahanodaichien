@@ -8,10 +8,19 @@ dependencies {
     implementation 'androidx.credentials:credentials-play-services-auth:1.3.0'
     implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
 }
+// Match the web build. Do not ship both source sheets and optimized play sheets.
+def atlasMap = new groovy.json.JsonSlurper().parse(file('../src/web-atlases.json'))
+def prepareGameAssets = tasks.register('prepareGameAssets', Sync) {
+    from('../public') {
+        include 'media/*.webp'
+        exclude atlasMap.keySet().collect { it.substring(2) }
+    }
+    into layout.buildDirectory.dir('generated/tahanoAssets')
+}
 android {
     namespace 'app.vercel.tahanodaichien'
     compileSdk 35
-    sourceSets.main.assets.srcDir '../public'
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/tahanoAssets')
     defaultConfig {
         applicationId 'app.vercel.tahanodaichien'
         minSdk 26
@@ -39,3 +48,4 @@ android {
     }
     kotlinOptions { jvmTarget = '17' }
 }
+tasks.named('preBuild') { dependsOn prepareGameAssets }
