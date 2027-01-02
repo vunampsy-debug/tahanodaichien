@@ -157,6 +157,9 @@ async function run() {
   }
   await cdp("Runtime.enable");
   await cdp("Page.enable");
+  if(process.argv.includes("--apk"))await cdp("Emulation.setUserAgentOverride",{
+    userAgent:(await evaluate("navigator.userAgent"))+" TahanoAndroid/3"
+  });
   if(emulator||process.argv.includes("--firebase")){
     await cdp("Network.enable");
     await cdp("Network.setBlockedURLs",{urls:["*://www.gstatic.com/firebasejs/*"]});
@@ -220,6 +223,14 @@ async function run() {
     if(emulator)assert.equal(await evaluate("player.name"),name);
     assert(await evaluate("player.fp===300 && player.owned.length==="+(process.argv.includes("--admin")?27:3)+" && player.boxes.standard===2"));
     await capture("club-welcome");
+    if(process.argv.includes("--apk")){
+      // Simulate the WebView rebuilding the menu with a persisted Firebase session.
+      const prior=await evaluate("player.id");
+      await evaluate("club.close();player=null;sessionUid=null;refreshWallet();setupClub();true");
+      await settled();
+      assert.equal(await evaluate("player?.id"),prior);
+      assert(await evaluate("apkVersion===3 && !player.welcome && player.fp===300 && player.boxes.standard===2"));
+    }
     await tab("tasks");await capture("club-tasks");
     assert.equal(await evaluate("document.querySelectorAll('.mission').length"),5);
     await button("swap");await settled();

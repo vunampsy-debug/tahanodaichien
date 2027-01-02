@@ -286,7 +286,7 @@ async function perform(body) {
     if(e.status===409 && player) {
       try {await requestAccount({op:"me"});if(club.open)showClub(clubPage)}catch{}
     }
-    if(club.open && !player && (e.status===401 || sessionUid || e.status===503))loginPanel();
+    if(club.open && !player && (e.status===401 || sessionUid || e.status===503 || e.status===409))loginPanel();
     bankNote(loginError(e));
   } finally {clubView.inert=false;clubBusy=false}
 }

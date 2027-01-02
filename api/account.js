@@ -16,7 +16,9 @@ const store={
     return users;
   },
   async read(path) {
-    const item=await get(path,{access:"private",useCache:false});
+    // A compressed GET returns a weak ETag (W/...), which Blob rejects for ifMatch.
+    // Read the original bytes so each write still checks the exact version we read.
+    const item=await get(path,{access:"private",useCache:false,headers:{"Accept-Encoding":"identity"}});
     if(!item)return null;
     return {data:await new Response(item.stream).json(),etag:item.blob.etag};
   },

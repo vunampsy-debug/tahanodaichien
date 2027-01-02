@@ -22,6 +22,23 @@ async function test(){
   const {identify}=require("../lib/identity.cjs");
   await assert.rejects(identify(),{publicStatus:401});
   await assert.rejects(identify("Bearer "+"x".repeat(80)),{publicStatus:401});
+  const simultaneous=memoryStore(),person={uid:"shared",name:"Test"};
+  const sessions=await Promise.all([1,2,3].map(()=>account(simultaneous,{op:"me"},person)));
+  assert.equal(sessions.filter(r=>r.player.welcome).length,1);
+  for(const {player} of sessions){
+    assert.equal(player.fp,300);
+    assert.equal(player.boxes.standard,2);
+    assert.deepEqual(player.tasks,sessions[0].player.tasks);
+  }
+  const wallet="players/"+sessions[0].player.id+".json";
+  const prior=await simultaneous.read(wallet);
+  prior.data.tasks.day="2000-01-01";
+  prior.data.fp=765;
+  await simultaneous.write(wallet,prior.data,prior.etag);
+  const refreshed=await Promise.all([1,2].map(()=>account(simultaneous,{op:"me"},person)));
+  assert.deepEqual(refreshed[0],refreshed[1]);
+  assert.equal(refreshed[0].player.fp,765);
+  assert.notEqual(refreshed[0].player.tasks.day,prior.data.tasks.day);
   const store=memoryStore();
   async function login(uid,admin=false){
     const user={uid,admin,name:uid};
