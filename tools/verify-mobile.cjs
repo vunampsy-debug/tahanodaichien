@@ -170,6 +170,33 @@ async function run() {
   await pause(350);
   const click=id=>evaluate("byId('"+id+"').click()");
   assert(await evaluate("!performance.getEntriesByType(\x27resource\x27).some(e=>e.name.includes(\x27-body\x27)||e.name.includes(\x27-play.\x27))"),"no fighter sheets should load at home");
+  if(process.argv.includes("--cover")){
+    await evaluate("const art=new Image();art.src=ASSETS.cover;art.decode()");
+    for(const [w,h,mobile] of [[1366,768,false],[844,390,true],[900,405,true],[568,320,true],[640,360,true],[1280,720,false],[1024,768,true],[1920,810,false]]){
+      await viewport(w,h,mobile);
+      await pause(300);
+      await capture("cover-"+w);
+      const info=await evaluate(`(()=>{
+        const home=byId("home"),copy=home.querySelector(".hero-copy"),credit=home.querySelector(".hero-credit");
+        const bg=getComputedStyle(home,"::before").backgroundImage;
+        return {
+          cover:bg.includes(new URL(ASSETS.cover,document.baseURI).href)&&!bg.includes("repeating-linear-gradient"),
+          overlay:getComputedStyle(home,"::after").content,
+          credit:credit.textContent,
+          scroll:copy.scrollHeight-copy.clientHeight,
+          overflow:Array.from(home.querySelectorAll("button")).filter(b=>b.scrollWidth>b.clientWidth+1).map(b=>b.id)
+        };
+      })()`);
+      console.log(w,info);
+      assert(info.cover);
+      assert.equal(info.overlay,"none");
+      assert(info.credit.includes("© Namlv26")&&info.credit.includes(await evaluate("currentBuild.slice(0,8)")));
+      assert.equal(info.scroll,0);
+      assert.deepEqual(info.overflow,[]);
+    }
+    assert.deepEqual(errors,[]);
+    return;
+  }
   if(process.argv.includes("--firebase")){
     await evaluate("document.querySelector('[data-hub=profile]').click()");
     assert(await evaluate("loadAuth().then(a=>a.auth.app.options.projectId==='balowellbeing' && !!a.sdk.signInWithPopup)"));

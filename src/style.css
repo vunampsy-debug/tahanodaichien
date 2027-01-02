@@ -135,17 +135,21 @@ button:focus-visible, select:focus-visible, canvas:focus-visible, label:has(inpu
   align-items: center;
   overflow: hidden;
   border: 3px solid var(--line);
-  background: var(--well) var(--cover) center 46% / cover no-repeat;
+  background: #060f24;
   box-shadow: 0 4px 0 var(--ink);
 }
 .hero::before {
   position: absolute;
   z-index: -1;
-  inset: 0;
+  inset: 0 0 auto;
   content: "";
-  background: linear-gradient(90deg, #050c1cf9 0%, #09152de8 27%, #0b163594 53%, #080f2800 78%),
-    linear-gradient(0deg, #060c1fdd, transparent 24%),
-    repeating-linear-gradient(0deg, #080e221f 0 1px, transparent 1px 4px);
+  width: 100%;
+  max-height: 100%;
+  aspect-ratio: 2;
+  background:
+    linear-gradient(90deg, #04102c38, transparent 52%),
+    linear-gradient(0deg, #060f24, transparent 18%),
+    var(--cover) center top / cover no-repeat;
   box-shadow: var(--rim);
 }
 .hero-copy {
@@ -191,9 +195,9 @@ button:focus-visible, select:focus-visible, canvas:focus-visible, label:has(inpu
   position: absolute;
   right: 18px;
   bottom: 12px;
-  color: var(--soft);
-  font-size: .86rem;
-  text-shadow: 1px 2px 0 var(--ink);
+  color: #f2f6ff;
+  font-size: clamp(11px,1vw,16px);
+  text-shadow: 0 1px 3px #020614, 1px 2px 0 var(--ink);
   pointer-events: none;
 }
 .primary {
@@ -809,11 +813,7 @@ dialog::backdrop { background: #050b19d9; }
 @media (max-width: 700px) {
   .topbar .brand { gap: 5px; line-height: 1.2; }
   .brand img { width: 24px; height: 24px; }
-  .hero { align-items: end; background-position: 71% center; }
-  .hero::before {
-    background: linear-gradient(0deg, #050d20fa 0%, #08142ade 19%, #0a153680 44%, #06102303 77%),
-      repeating-linear-gradient(0deg, #080e221f 0 1px, transparent 1px 4px);
-  }
+  .hero { align-items: end; }
   .hero-copy { padding: 24px 14px 56px; }
   #game-title { width: min(calc(100vw - 58px), 410px, 100dvh); }
   .hero-credit { right: 11px; bottom: 10px; }
@@ -912,7 +912,7 @@ dialog::backdrop { background: #050b19d9; }
   .hero-actions .primary { padding:4px 7px; font-size:clamp(12px,2vw,17px); }
   .hero-mode > span:not(.hero-mode-face) { font-size:clamp(10px,1.54vw,14px); }
   #game-title { width:min(45vw,85dvh); margin:4px 0 10px; }
-  .hero-credit { bottom:3px; font-size:10px; }
+  .hero-credit { bottom:5px; right:10px; font-size:clamp(10px,1.32vw,14px); }
   #setup .section-head { margin-bottom:3px; padding:0; }
   #setup-title { font-size:18px; }
   #setup-mode { display:none; }
@@ -956,7 +956,6 @@ dialog::backdrop { background: #050b19d9; }
   #arena-name { display:block; font-size:12px; }
 }
 @media (pointer:coarse) and (max-height:360px) {
-  .hero-credit { display:none; }
   #game-title { width:min(44vw,74dvh); }
   .hero-mode .icon-button { height:48px; }
   .hero-mode { gap:4px; }
@@ -1012,12 +1011,11 @@ button:focus-visible,input:focus-visible,select:focus-visible {outline:3px solid
 .topbar nav,.battle-tools {opacity:1;gap:5px}
 .topbar button,.battle-tools button {background:transparent;box-shadow:none;border-color:transparent}
 .hero {border:0;box-shadow:none}
-.hero::before {background:linear-gradient(90deg,#05101bfa 0%,#091621d9 31%,#08162322 74%),linear-gradient(0deg,#040d16b5,transparent 42%)}
-#home .hero-copy {width:min(62%,900px);padding:3vh 2% 3vh 5%;scrollbar-width:thin}
+#home .hero-copy {width:min(62%,900px);padding:15vh 2% 3vh 4%;scrollbar-width:thin}
 .hero-copy .eyebrow {display:flex;align-items:center;gap:12px;font:800 14px var(--ui);letter-spacing:.15em}
 .hero-copy .eyebrow::before,.section-head .eyebrow::before {content:"";display:inline-block;width:28px;height:4px;background:var(--cyan);transform:skew(-26deg)}
 .section-head .eyebrow::before {margin-right:10px;vertical-align:middle}
-#home #game-title {width:min(96%,82dvh);margin:1vh 0 4vh}
+#home #game-title {width:min(92%,34vw,70dvh);margin:1vh 0 4vh}
 #home .hero-actions {display:block;width:100%;max-width:720px}
 .versus-menu,.solo-menu {display:grid;gap:8px}
 .versus-menu {grid-template-columns:1fr 1fr}
@@ -1116,10 +1114,19 @@ dialog::backdrop {background:#020914cf}
   .net-guest-side .fighter-card {grid-column:2;grid-row:1/3}
 }
 @media(max-height:540px) and (orientation:landscape){
-  #home .hero-copy {width:66%;padding:6px 0 6px 3%}
-  #home #game-title {width:min(78%,71dvh);margin:0 0 8px}
+  #home::before {
+    left:auto;
+    width:86%;
+    background:
+      linear-gradient(90deg,#060f24,transparent 30%),
+      linear-gradient(0deg,#060f24,transparent 18%),
+      var(--cover) center top / cover no-repeat;
+  }
+  #home .hero-copy {width:63%;padding:6px 0 7dvh 3%;align-self:end}
+  #home .versus-menu {width:calc(100% * 5 / 6 - .5px)}
+  #home #game-title {width:min(78%,34vw,64dvh);margin:0 0 8px}
   #home .eyebrow {display:none}
-  #home .hero-mode {min-height:46px;gap:3px}
+  #home .hero-mode {min-height:46px;gap:3px;padding:6px 2px}
   #home .versus-menu .hero-mode {gap:6px}
   #home .hero-mode .icon {width:19px;height:19px}
   #home .solo-menu {margin-top:6px;gap:3px}
@@ -1148,12 +1155,12 @@ dialog::backdrop {background:#020914cf}
   #setup .face-options {grid-template-columns:repeat(auto-fill,minmax(42px,1fr))}
 }
 @media(max-width:700px){
-  #home .hero-copy {width:76%}
-  #home .versus-menu .hero-mode span {font-size:14px}
+  #home .hero-copy {width:66%}
+  #home .versus-menu .hero-mode span {font-size:clamp(12px,2.1vw,14px)}
   .net-select #net-status {line-height:1.4;max-width:42%}
 }
 @media(orientation:portrait){
-  #home .hero-copy {width:100%;padding:14px}
+  #home .hero-copy {width:100%;padding:14px 14px 34px}
   #home .solo-menu {grid-template-columns:repeat(3,1fr)}
   .net-gate,#setup .offline-options {grid-template-columns:1fr}
 }
@@ -1233,11 +1240,9 @@ body :is(button,select,input,dialog,kbd,.fighter-card,.duel-picks,.face-options 
 #setup .face-options label:has(input:checked) {outline:2px solid var(--gold);outline-offset:-2px}
 #setup #roster1 .face-options label:has(input:checked),#setup.net-guest-side #roster0 .face-options label:has(input:checked) {outline-color:var(--cyan);background:#13575a}
 #net-code {box-shadow:inset 3px 3px #020c18}
-.hero::after {content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 3px,#01092424 3px 4px);z-index:0}
-.hero-actions,.hero-credit {z-index:1}
 @media(max-height:540px),(max-width:900px){
   #home .hero-mode .pixel-icon {width:18px;height:18px}
-  #home .versus-menu .pixel-icon {width:24px;height:24px}
+  #home .versus-menu .pixel-icon {width:clamp(18px,3vw,24px);height:auto;aspect-ratio:1}
   #home .solo-menu .hero-mode span {font-size:clamp(10px,1.5vw,12px)}
   #setup .offline-options label {gap:4px}
   #setup .offline-options input {width:14px;height:14px}

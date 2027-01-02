@@ -83,7 +83,7 @@ if(navigator.userAgent.includes("TahanoAndroid/")) {
   fullscreenButton.hidden=battleFullscreen.hidden=true;
 }
 const currentBuild=document.querySelector('meta[name="build"]').content;
-byId("build-id").textContent=currentBuild.slice(0,8);
+byId("build-id").textContent=byId("home-build").textContent=currentBuild.slice(0,8);
 let checkedAt=-Infinity, checking=false;
 window.checkTahanoVersion=async()=>{
   if (screen!=="home" || document.hidden || checking || performance.now()-checkedAt<15000) return;
