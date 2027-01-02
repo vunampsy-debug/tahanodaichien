@@ -14,6 +14,14 @@ function memoryStore() {
   };
 }
 async function test(){
+  // Exercise Vercel's CommonJS loader even on Node versions that enable require(ESM).
+  if(process.allowedNodeEnvironmentFlags.has("--no-experimental-require-module")){
+    require("node:child_process").execFileSync(process.execPath,
+      ["--no-experimental-require-module","-e","require('./api/account.js')"],{cwd:require("node:path").join(__dirname,"..")});
+  }
+  const {identify}=require("../lib/identity.cjs");
+  await assert.rejects(identify(),{publicStatus:401});
+  await assert.rejects(identify("Bearer "+"x".repeat(80)),{publicStatus:401});
   const store=memoryStore();
   async function login(uid,admin=false){
     const user={uid,admin,name:uid};
