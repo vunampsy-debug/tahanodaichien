@@ -95,7 +95,7 @@ const healthPickup = asset(/^health-pickup-jade\.[a-f0-9]+\.webp$/);
 const font = asset(/^minecraft-f2d\.[a-f0-9]+\.woff$/);
 const css = readSource("style.css").replace("/* FONT */", font);
 // Keep classic-script scopes and load order, but ship one atomic HTML response.
-const modules = ["assets.js","engine.js","tower.js","story-content.js","story.js","story-combat.js","gamepad.js","controls.js","online.js","economy.js","account.js","admin.js","app.js","mobile.js"];
+const modules = ["assets.js","engine.js","tower.js","story-content.js","story.js","story-combat.js","gamepad.js","controls.js","online.js","economy.js","progress.js","rooms.js","account.js","admin.js","app.js","mobile.js"];
 const authBundle=require("esbuild").buildSync({
   entryPoints:[path.join(__dirname,"firebase-entry.mjs")], bundle:true, write:false, format:"esm",
   platform:"browser", target:"es2020", minify:true, legalComments:"eof"

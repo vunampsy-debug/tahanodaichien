@@ -1593,3 +1593,29 @@ img[data-grade]:not([data-grade="B"]) {
   #club .admin-user {grid-template-columns:1fr 1fr;gap:4px}
   #club .admin-user small {grid-column:1/-1}
 }
+.welcome {margin:auto;text-align:center;max-width:620px;padding:14px}
+.welcome .club-actions {justify-content:center}
+.welcome img {border:2px solid var(--gold)}
+.mission {display:grid;align-items:center;grid-template-columns:1fr 80px 185px;gap:12px;padding:12px;background:#102a41;border-left:4px solid #4688a7;margin-top:8px;line-height:1.5}
+.mission b {color:#80efe6}
+.mission strong,#quest-progress {color:#ffd975}
+.mission progress {width:60%;height:12px;accent-color:#57f0c6}
+.mission .club-actions {justify-content:flex-end}
+.reward-coin {position:absolute;left:50%;top:40%;width:24px;height:28px;background:#ffbd37;border:4px solid #f98a13;box-shadow:inset 5px 0 #ffed9e;animation:coin-flight .85s ease-in forwards}
+@keyframes coin-flight {to {left:3%;top:4%;transform:scale(.6);opacity:0}}
+.face-options label.trial:after {content:attr(data-trial);position:absolute;inset:auto 0 0 auto;padding:1px 3px;white-space:nowrap;text-align:center;font-size:10px;color:#ffdc77;background:#031124ed;line-height:1.15}
+#setup .net-gate .net-host {grid-template-rows:auto auto auto auto;align-content:center}
+#net-code {letter-spacing:normal;text-transform:none}
+#room-list {display:grid;gap:6px;padding:12px;background:#122734;align-content:center;border-top:4px solid var(--cyan);text-align:center}
+#room-list div {display:flex;gap:6px;min-width:0}
+#room-list button:first-child {flex:1;text-align:left;display:grid;gap:4px;overflow-wrap:anywhere}
+#room-list small {font-size:13px;color:#98dbe2}
+#net-panel .duel-picks small {overflow-wrap:anywhere}
+#quest-progress {display:block;max-width:60ch;margin:auto;font-size:14px}
+@media(max-width:760px),(max-height:480px){
+ .mission {gap:5px;grid-template-columns:1fr 60px 130px;font-size:13px;padding:7px}
+ #club .mission button {padding:5px 8px;font-size:14px}
+ #wallet button {font-size:12px;padding:4px}
+ #room-list {padding:6px}
+ #room-list button:first-child {font-size:14px}
+}

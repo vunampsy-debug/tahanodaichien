@@ -101,14 +101,22 @@ async function authenticate(body){
 }
 const club=document.getElementById("club"),clubView=document.getElementById("club-view");
 const bankNote=text=>{document.getElementById("club-note").textContent=text};
-const ownedIds=()=>player?.owned??STARTERS;
-function restrictedPick(side) {
-  return !side && ["tower","frenzy","duel","online"].includes(mode);
+const ownedIds=()=>player?.owned??["nam"];
+function restrictedPick(side){return !side||mode==="offline"}
+function permitted(id,side=0){
+  return !restrictedPick(side)||ownedIds().includes(id)||!!player&&mode==="online"&&trialLeft(player,id)>0;
 }
-function permitted(id,side=0) {
-  return !restrictedPick(side)||player?.admin===true||ownedIds().includes(id);
-}
+let appliedWallet;
 function refreshWallet() {
+  const changed=appliedWallet!==player?.id;
+  appliedWallet=player?.id;
+  if(changed||player?.roots){
+    Object.assign(roots,player?.roots||{cleared:0,bits:0,endings:0});
+    if(changed){delete roots.fighter;storyIndex=Math.min(roots.cleared,17)}
+    for(const key of ["tower","frenzy"])towerProgress[key]=structuredClone(player?.towers[key]||{best:0,checkpoint:null});
+  }
+  if(!player&&screen==="setup"&&mode!=="story")show("home");
+  byId("quest-open").classList.toggle("has-gift",!!player?.tasks?.items.some(x=>!x.claimed&&x.value>=QUESTS[x.id].goal));
   byId("wallet-fp").parentElement.title="Cửa hàng";
   byId("wallet-fp").textContent=player?player.fp.toLocaleString("vi-VN")+" FP":"Cửa hàng";
   byId("wallet-user").textContent=player?.name??"Đăng nhập";
@@ -117,7 +125,9 @@ function refreshWallet() {
     (!player.claimed || player.boxes.standard+player.boxes.special>0));
   if(screen==="setup" && !net?.locked) {
     resetFilters.forEach(reset=>reset());
-    updateFighterPick(0);
+    updateFighterPick(0);updateFighterPick(1);
+    if(mode==="story")renderRoots();
+    if(TOWER_CAMPAIGNS[mode])renderTowerSetup();
   }
 }
 function prizeDay(){return new Date(Date.now()+7*3600000).toISOString().slice(0,10)}
@@ -130,7 +140,7 @@ async function requestAccount(body) {
     const data=await r.json();
     if(!r.ok)throw Object.assign(Error(data.error),{status:r.status});
     if(auth.currentUser?.uid!==uid)throw Object.assign(Error("Tài khoản đã thay đổi. Hãy đăng nhập lại."),{status:409});
-    if(body.op==="admin")return data;
+    if(["admin","room"].includes(body.op))return data;
     if(player && player.id===data.player.id && player.version>data.player.version)return player;
     sessionUid=uid;
     player=data.player;
@@ -166,8 +176,8 @@ function loginPanel(signup=false) {
       form.insertAdjacentHTML("afterbegin",'<button type="button" data-do="me">Tải lại hồ sơ đã đăng nhập</button>');
     }
   }).catch(e=>{if(club.open&&byId("join-form"))bankNote(loginError(e))});
-  clubView.innerHTML='<div class="join"><div><div class="club-faces">'+["raika","nam","zephyr"].map(avatarMarkup).join("")+
-    '</div><h2>Job Fighters Classic</h2><p>Dùng chung tài khoản. FP và võ sĩ được lưu riêng cho Tahano.</p><p>Lần đầu vào Tahano nhận 5 võ sĩ và 300 FP.</p></div>'+
+  clubView.innerHTML='<div class="join"><div><div class="club-faces">'+["raika","nam","sylvia"].map(avatarMarkup).join("")+
+    '</div><h2>Job Fighters Classic</h2><p>Dùng chung tài khoản. FP và võ sĩ được lưu riêng cho Tahano.</p><p>Tân thủ nhận 3 võ sĩ, 2 hộp thường và 300 FP.</p></div>'+
     '<form id="join-form">'+
     (signup?'<label>Tên hiển thị<input required name="nickname" minlength="2" maxlength="40" autocomplete="nickname"></label>':'')+
     '<label>Email<input required name="email" type="email" autocomplete="username" autocapitalize="none" placeholder="Email Job Fighters" maxlength="254"></label>'+
@@ -189,6 +199,7 @@ function rosterCards(ids) {
 function showClub(tab) {
   clubTab(tab);
   if(!club.open)club.showModal();
+  if(tab==="tasks")return showTasks();
   if(tab==="profile") {
     if(!player)return loginPanel();
     const p=player;
@@ -197,6 +208,11 @@ function showClub(tab) {
       '<p>Điểm danh mỗi ngày theo giờ Việt Nam. Thắng lần đầu mỗi màn nhận 100 FP, màn trùm nhận 200 FP. Thắng lại từ ngày sau nhận 20 FP mỗi màn mỗi ngày.</p>'+
       '<h3>Giao dịch gần đây</h3>'+p.history.map(h=>'<div class="ledger"><time>'+new Date(h.at).toLocaleDateString("vi-VN")+'</time><span>'+h.label+'</span><b>'+(h.delta>0?"+":"")+h.delta+' FP</b><small>'+h.balance+' FP</small></div>').join("");
     byId("club-name").textContent=p.name;
+    if(p.matches?.length){
+      const details=adminNode(clubView,"details");
+      adminNode(details,"summary","Lịch sử Online");
+      for(const m of p.matches)adminNode(details,"p",new Date(m.at).toLocaleDateString("vi-VN")+" · "+ROSTER[m.hero].name+" / "+ROSTER[m.enemy].name+" · "+m.result);
+    }
     if(p.admin){
       const manage=document.createElement("button");
       manage.className="gold";
@@ -209,19 +225,19 @@ function showClub(tab) {
   }
   const store=tab==="store";
   const ids=Object.keys(ROSTER).filter(id=>ownedIds().includes(id)!==store);
-  clubView.innerHTML=(!player?'<div class="club-row"><span>Khách có 5 võ sĩ khởi đầu. Đăng nhập để nhận FP và lưu bộ sưu tập.</span><button data-do="login">Đăng nhập</button></div>':'')+
+  clubView.innerHTML=(!player?'<div class="club-row"><span>Khách được thử Thầy Lương Vũ Nam ở màn mở đầu. Đăng nhập để nhận FP và lưu bộ sưu tập.</span><button data-do="login">Đăng nhập</button></div>':'')+
     '<div class="crates">'+Object.entries(CRATES).map(([kind,c])=>{
       const n=player?.boxes[kind]??0;
       return '<button data-crate="'+kind+'" '+(!store&&!n?'disabled':'')+'>'+chest(kind)+'<span>'+c.name+'<b>'+
         (store?c.cost+' FP':n?'Mở hộp × '+n:'Chưa có')+'</b></span></button>';
     }).join("")+'</div>'+
     '<h3>'+(store?"Mở trực tiếp · "+ids.length+" võ sĩ":"Đã sở hữu · "+ids.length+"/"+Object.keys(ROSTER).length)+'</h3>'+
-    (!store?'<p>Cốt truyện, Phòng tập và 1v1 cùng máy cho phép thử toàn bộ võ sĩ. Đấu máy, Online và hai tháp dùng bộ sưu tập.</p>':'')+rosterCards(ids);
+    (!store?'<p>Chỉ Online cho thử võ sĩ chưa có, tối đa 3 trận mỗi võ sĩ.</p>':'')+rosterCards(ids);
 }
-function fighterPanel(id,won=false) {
+function fighterPanel(id,won=false,duplicate=false) {
   const f=ROSTER[id],owned=ownedIds().includes(id),cost=PRICE[f.grade];
   clubView.innerHTML='<div class="prize '+(won?"revealed":"")+'">'+avatarMarkup(id)+'<div><small>'+
-    (won?"VÕ SĨ MỚI":owned?"ĐÃ SỞ HỮU":"CHIÊU MỘ")+'</small><h2>'+f.name+'</h2><p>'+f.skill+" · "+f.blast+'</p>'+
+    (duplicate?"TRÙNG · +"+REFUND[f.grade]+" FP":won?"VÕ SĨ MỚI":owned?"ĐÃ SỞ HỮU":"CHIÊU MỘ")+'</small><h2>'+f.name+'</h2><p>'+f.skill+" · "+f.blast+'</p>'+
     '<div class="club-actions"><button data-do="back">Quay lại</button>'+
     (owned?"":player?'<button class="gold" data-buy="'+id+'" '+(player.fp<cost?"disabled":"")+'>Mở · '+cost+' FP</button>':'<button class="gold" data-do="login">Đăng nhập</button>')+'</div></div></div>';
   if(!owned)bankNote((player&&player.fp<cost?"Chưa đủ FP. ":"")+(f.system==="fantasy"?"Cũng có thể mở bằng cách đánh thắng võ sĩ này trong Cốt truyện.":"Mua trực tiếp để nhận ngay võ sĩ này."));
@@ -230,13 +246,13 @@ function cratePanel(kind) {
   const c=CRATES[kind],pool=cratePool(kind,ownedIds()),shop=clubPage==="store";
   const sum=pool.reduce((a,g)=>a+g.weight,0);
   clubView.innerHTML='<div class="prize">'+chest(kind)+'<div><small>'+(shop?"CỬA HÀNG":"KHO ĐỒ")+'</small><h2>'+c.name+'</h2><p>'+
-    (pool.length?"Mỗi hộp nhận một võ sĩ mới. Chọn nhóm theo tỷ lệ bên dưới rồi chọn đều trong nhóm.":"Đã có tất cả võ sĩ trong hộp. Hộp còn dư được hoàn đủ FP.")+
+    "Có thể nhận trùng. Các võ sĩ trong cùng nhóm có cơ hội bằng nhau."+
     '</p><div class="club-actions"><button data-do="back">Quay lại</button>'+
     (!player?'<button class="gold" data-do="login">Đăng nhập</button>':
     '<button class="gold" data-'+(shop?"box":"open")+'="'+kind+'" '+(shop&&(!sum||player.fp<c.cost)?"disabled":"")+'>'+
     (shop?"Mua · "+c.cost+" FP":sum?"Mở một hộp":"Hoàn "+c.cost+" FP")+'</button>')+'</div></div></div>'+
-    pool.map(g=>'<div class="odds"><b>'+({B:"Lam",A:"Lục",S:"Tím",SS:"Đỏ",SSS:"Vàng"})[g.grade]+" · "+Number((g.weight*100/sum).toFixed(2))+'%</b><span>'+g.ids.map(id=>ROSTER[id].name).join(", ")+'</span></div>').join("");
-  bankNote(shop&&player&&player.fp<c.cost?"Chưa đủ FP. Hãy điểm danh hoặc thắng màn cốt truyện.":"Hộp đã mua nằm trong Kho đồ. Nhóm đã đủ võ sĩ được loại khỏi lượt mở.");
+    pool.map(g=>'<div class="odds"><b>'+({B:"Lam",A:"Lục",S:"Tím",SS:"Đỏ",SSS:"Vàng"})[g.grade]+" · "+Number((g.weight*100/sum).toFixed(2))+'% · Trùng +'+REFUND[g.grade]+' FP</b><span>'+g.ids.map(id=>ROSTER[id].name).join(", ")+'</span></div>').join("");
+  bankNote(shop&&player&&player.fp<c.cost?"Chưa đủ FP. Hãy điểm danh hoặc thắng màn cốt truyện.":"Mở trong Kho đồ. Tỷ lệ cố định cho mỗi lượt.");
 }
 
 async function perform(body) {
@@ -251,10 +267,18 @@ async function perform(body) {
       if(body.op==="reset")return bankNote("Nếu email hợp lệ, hãy kiểm tra thư đặt lại mật khẩu.");
     } else await requestAccount({user:player?.id,version:player?.version,...body});
     if(!club.open)return;
+    if(player?.welcome&&["register","google","login"].includes(body.op))return welcomePanel();
+    if(["swap","claim"].includes(body.op)){
+      showClub("tasks");
+      bankNote(body.op==="swap"?"Đã đổi nhiệm vụ hôm nay.":"Đã nhận "+(player.fp-before.fp)+" FP");
+      if(body.op==="claim")flyCoin();
+      return;
+    }
+    if(body.op==="me"&&clubPage==="tasks"&&player)return showClub("tasks");
     showClub(["box","buy","open"].includes(body.op)?"bag":"profile");
     if(["buy","open"].includes(body.op)){
-      const id=player.owned.find(id=>!before.owned.includes(id));
-      if(id)fighterPanel(id,true);
+      const pull=body.op==="open"?player.pulls[0]:null;
+      fighterPanel(pull?.id||body.id,true,pull?.duplicate);
     }
     bankNote(body.op==="logout"?"Đã đăng xuất.":["login","google"].includes(body.op)?"Đã đăng nhập.":body.op==="me"?"Đã tải tài khoản.":
       body.op==="box"?"Đã mua hộp. Chọn hộp trong kho để mở.":player.history[0].label+" · "+player.fp+" FP");
@@ -278,6 +302,8 @@ function setupClub(){
     const b=e.target.closest("button");
     if(!b||clubBusy)return;
     const d=b.dataset;
+    if(d.do==="guest"){club.close();show("home");byId("choose-story").click()}
+    if(d.do==="bag")showClub("bag");
     if(d.do==="back")showClub(clubPage);
     if(d.do==="signup"||d.do==="login")loginPanel(d.do==="signup");
     if(d.do==="reset"){
@@ -301,25 +327,4 @@ function setupClub(){
       });
     }
   }catch{}
-}
-function beginProof(duel,settings,id) {
-  const index=settings.storyIndex;
-  if(!player||player.won[index]===player.day)return;
-  duel.proof={user:player.id,day:player.day,index,hero:id,complete:roots.bits===63,
-    challenge:!!settings.challenge,frames:[],ticks:0};
-}
-async function claimStory(duel) {
-  const s=duel.story,proof=duel.proof;
-  if(!s.won)return;
-  if(!proof){s.prize=player?"Đã nhận FP hôm nay":"Đăng nhập trước trận để nhận FP";return}
-  if(proof.ticks>MAX_RECORD){s.prize="Trận quá 10 phút nên không nhận FP";return}
-  s.prize="Đang xác minh trận…";
-  try {
-    const p=await requestAccount({op:"win",day:proof.day,user:proof.user,proof});
-    const row=p.history[0];
-    s.prize=row.label+" +"+row.delta+" FP";
-  } catch(e) {s.prize=e.message}
-}
-function storyGenerator(settings) {
-  return player && settings.storyIndex!==undefined ? campaignRandom(player.seed,settings.storyIndex) : Math.random;
 }

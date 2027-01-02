@@ -169,22 +169,8 @@ class RootsBattle {
   }
 }
 
-const STORY_SAVE="tahano.roots.v1";
-function readRoots() {
-  if(typeof window==="undefined")return {cleared:0,bits:0,endings:0};
-  try {
-    const s=JSON.parse(localStorage.getItem(STORY_SAVE));
-    if (s && Number.isInteger(s.cleared) && s.cleared>=0 && s.cleared<=ROOTS.length)
-      return {cleared:s.cleared,bits:(s.bits&63)|(s.seed===true?1:0),fighter:s.fighter,endings:s.endings&3};
-  } catch {}
-  return {cleared:0,bits:0,endings:0};
-}
-const roots=readRoots();
+const roots={cleared:0,bits:0,endings:0};
 let storyIndex=Math.min(roots.cleared,ROOTS.length-1);
-function saveRoots() {
-  try {localStorage.setItem(STORY_SAVE,JSON.stringify(roots))}
-  catch {byId("story-save").hidden=false}
-}
 function rootStage(index) {
   return ASSETS.stages.find(s=>s.id===ROOTS[index].stage);
 }
@@ -273,11 +259,11 @@ function startRoots(challenge=false) {
   if (storyIndex>roots.cleared || byId("story-dialog").open) return;
   const index=storyIndex, mission=ROOTS[index],id=selectedFighter(0);
   roots.fighter=id;
-  saveRoots();
   const intro=challenge ? [["Thử thách ký ức",mission.hint+" Đối thủ bắt đầu với đầy Nộ."]] : mission.intro;
   storyPages(index,intro,"Vào trận",()=>launchRoots(index,id,challenge));
 }
 function launchRoots(index,id,challenge=false) {
+  if(!permitted(id)||(!player&&index!==0))return guestPanel();
   const m=ROOTS[index];
   startDuel([ASSETS.fighters[id],ASSETS.fighters[m.fighter]],{
     bestOf:1,endOnDraw:true,seconds:0,bars:m.bars,difficulty:m.difficulty,storyIndex:index,challenge
@@ -286,16 +272,17 @@ function launchRoots(index,id,challenge=false) {
 function settleRoots(duel) {
   const s=duel.story;
   s.won=duel.roundWinner===0;
+  if(typeof player!=="undefined"&&!player)return;
   s.unlock=s.won && s.index>=roots.cleared && Boolean(rootStage(s.index).unlock);
   if (s.won) roots.cleared=Math.max(roots.cleared,s.index+1);
   if (s.ice && s.won) s.seed=true;
   if (s.seed) roots.bits|=1<<chapterOf(s.index);
   if (s.won && s.index===17) roots.endings|=s.saved?2:1;
-  saveRoots();
   refreshStageLocks();
 }
 function finishRoots() {
   const s=game.story;
+  if(!player&&s.won)return guestPanel();
   if (!s.won) return launchRoots(s.index,game.fighters[0].data.id,s.retryMemory);
   const pages=s.saved ? [...ENDINGS[1]] : [...s.mission.outro];
   if (s.seed) pages.unshift(MEMORIES[chapterOf(s.index)]);
@@ -334,11 +321,11 @@ function rootsOutcome(s) {
   const chapter=chapterOf(s.index);
   byId("overlay-title").textContent=s.won ? s.index%3===2 ? "Hoàn thành chương "+(chapter+1) : "Qua màn "+(s.index+1) : "Thử lại màn "+(s.index+1);
   const rewards=[];
-  if (s.prize) rewards.push(s.prize);
   if (s.unlock) rewards.push("Mở sân "+rootStage(s.index).name);
   if (s.seed) rewards.push("◆ "+MEMORIES[chapter][0]);
   byId("overlay-detail").textContent=s.won ? rewards.join(" · ") || rootStage(s.index).name : s.mission.hint;
   byId("story-next").textContent=s.won ? s.index===17?"Xem kết":"Tiếp tục" : "Đấu lại";
+  if(!player&&s.won){byId("story-next").textContent="Đăng nhập";byId("overlay-detail").textContent="Đăng nhập để mở khóa các màn tiếp theo."}
   byId("story-return").textContent="Về chương "+(chapter+1);
 }
 function drawRoots(s,p,q) {

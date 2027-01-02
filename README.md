@@ -17,7 +17,7 @@ Mốc phân hạng dựa trên phần trăm thắng mô phỏng làm tròn, hòa
 
 Trong **Leo Tháp**, chọn một võ sĩ để vượt 10 tầng với 5 thanh máu. Mỗi tầng bắt đầu ở dạng thường với 0 Nộ. **Cuồng Nộ** có 10 thanh máu và 27 tầng, gặp toàn bộ dàn võ sĩ. Từ tầng 13, người chơi lần lượt gặp Sylvia, Titan, Zephyr, Raika, Lumen, Noctis, Hỏa Viên, Aquamarine, Blackhole, Boreas, Vesper, Aria, Mr. Mạnh Hùng, Ms. Hương Ly và Ms. Thu Hiền. Mỗi tầng bắt đầu ở dạng thường với 0 Nộ, kể cả khi tiếp tục bản lưu. Sau khi kích hoạt, Nộ giữ đầy đến hết trận. Nút xúc xắc chọn ngẫu nhiên trong danh sách đang lọc và ưu tiên đổi võ sĩ. Bản lưu cũ giữ nguyên số tầng và kỷ lục, nên đối thủ tại tầng 22–24 sẽ thay đổi.
 
-Mỗi tầng có một trận 90 giây. Thắng hồi 35% máu tối đa. Mỗi trận có 30% cơ hội xuất hiện một dấu cộng xanh. Người chơi chạm vào khi đang thiếu máu để hồi 35% máu tối đa. Thua hoặc hòa kết thúc lượt. Tiến độ đầu tầng và kỷ lục được lưu riêng cho từng chế độ trong trình duyệt.
+Mỗi tầng có một trận 90 giây. Thắng hồi 35% máu tối đa. Mỗi trận có 30% cơ hội xuất hiện một dấu cộng xanh. Người chơi chạm vào khi đang thiếu máu để hồi 35% máu tối đa. Thua hoặc hòa kết thúc lượt. Tiến độ đầu tầng và kỷ lục được lưu riêng cho từng chế độ theo tài khoản.
 
 Chọn **Phòng tập** để luyện combo. Đối luyện có ba chế độ đứng yên, luôn đỡ và đỡ sau đòn đầu. Dùng **R** để bật Nộ Khí khi thanh đầy, **↑ + R** cho Chiêu 1 và **↓ + R** cho Chiêu 2. Giữ **E** rồi bấm **Q** để vật gần. Với cụm **AWSD**, dùng **D** để bật Nộ Khí, **↑ + D** cho Chiêu 1 và **↓ + D** cho Chiêu 2. Trên điện thoại, giữ **Lên**, **Xuống** hoặc gạt joystick theo hướng tương ứng rồi chạm nút **Nộ Khí**.
 
@@ -27,21 +27,20 @@ Kết nối tay cầm theo bố cục chuẩn Xbox hoặc PlayStation, mở game
 
 ## Tài khoản và bộ sưu tập
 
-Chọn **Đăng nhập** bằng tài khoản [Job Fighters Classic](https://job-fighters-classic.vercel.app/) qua email và mật khẩu hoặc Google. Mỗi tên miền giữ phiên đăng nhập riêng. Đăng ký và đặt lại mật khẩu áp dụng cho cả hai game. Tahano dùng chung danh tính, có ví FP và kho võ sĩ riêng. Lộ trình cốt truyện và bản lưu leo tháp vẫn nằm trên thiết bị.
+Chọn **Đăng nhập** bằng tài khoản [Job Fighters Classic](https://job-fighters-classic.vercel.app/) qua email và mật khẩu hoặc Google. Mỗi tên miền giữ phiên đăng nhập riêng. Đăng ký và đặt lại mật khẩu áp dụng cho cả hai game. Tahano dùng chung danh tính, có ví FP và kho võ sĩ riêng.
 
-- Khách và tài khoản mới có 5 võ sĩ khởi đầu. Đấu với máy, Online, Leo Tháp và Cuồng Nộ dùng những võ sĩ đã có. Phòng tập, Cốt truyện và 1v1 cùng máy cho thử đủ 27 võ sĩ.
-- Tài khoản mới nhận 300 FP. Vào **Tài khoản** để điểm danh nhận 100 FP mỗi ngày theo giờ Việt Nam. Đăng nhập trước khi vào màn cốt truyện. Lần đầu thắng mỗi màn nhận 100 FP hoặc 200 FP ở màn trùm, kèm đối thủ nếu chưa có. Từ ngày sau, mỗi màn có thể nhận thêm 20 FP một lần mỗi ngày. Máy chủ phát lại thao tác để kiểm tra chiến thắng trong tối đa 10 phút thi đấu.
-- **Cửa hàng** bán trực tiếp võ sĩ và hai loại hộp. Hộp thường giá 100 FP, hộp đặc biệt giá 1.000 FP chỉ gồm S trở lên. Xem tỷ lệ trước khi mua và mở ở **Kho đồ**. Hộp bỏ qua võ sĩ đã có, tính lại tỷ lệ theo nhóm còn lại và hoàn đủ FP khi hết lựa chọn.
+- Khách chỉ chơi màn đầu của Cốt truyện bằng Thầy Lương Vũ Nam. Tài khoản mới nhận một lần 300 FP, Thầy Lương Vũ Nam, Sylvia, Raika và 2 hộp thường. Mỗi người chỉ chọn võ sĩ đã có, kể cả hai bên trong 1v1 cùng máy. Đối thủ máy được chọn tự do. Online cho thử từng võ sĩ chưa có tối đa 3 trận cho cả tài khoản.
+- Điểm danh nhận 100 FP mỗi ngày. Năm nhiệm vụ lấy ngẫu nhiên từ 30 nhiệm vụ theo giờ Việt Nam, thưởng lần lượt 50, 75, 100, 150 và 200 FP. Được đổi miễn phí một nhiệm vụ chưa hoàn thành mỗi ngày. Nhận thưởng trước 0h. Chỉ tính các trận hoàn tất có thao tác, ngoài Phòng tập. Máy chủ phát lại tối đa 10 phút thao tác mỗi trận để xác nhận.
+- Tiến độ Cốt truyện và tháp được lưu theo tài khoản. Thắng lần đầu mỗi màn nhận 100 FP hoặc 200 FP ở màn trùm, kèm đối thủ nếu chưa có. Từ ngày sau, thắng lại nhận 20 FP một lần mỗi màn mỗi ngày.
+- Hộp thường giá 500 FP, hộp đặc biệt giá 5.000 FP chỉ gồm S trở lên. Mở trùng nhận 50 / 100 / 250 / 1.000 / 3.000 FP theo bậc B / A / S / SS / SSS. Giá mua trực tiếp lần lượt là 1.500 / 3.000 / 6.000 / 15.000 / 30.000 FP.
 
 ### Quản trị
 
-Đăng nhập bằng tài khoản có quyền `admin` do Job Fighters Classic xác nhận, rồi chọn **Tài khoản → Quản lý tài khoản**. Có thể xem danh sách phân trang, tìm bằng email đầy đủ, UID hoặc đầu tên, kiểm tra ví và kho, cấp FP, điều chỉnh số hộp, mở võ sĩ, tạo gói và cấp gói. Chọn gói **Toàn bộ võ sĩ** để mở hết. Quyền quản trị cũng cho phép chọn mọi võ sĩ khi chơi.
-
-Máy chủ kiểm tra lại quyền với Job Fighters trước từng yêu cầu quản lý. Các thay đổi có lý do và nhật ký trong hồ sơ Tahano của người nhận. Xem hồ sơ chưa chơi không tạo ví. Lần cấp đầu tiên cho tài khoản đó sẽ khởi tạo ví kèm quà tân thủ một lần. Quyền quản trị không dựa vào email nhập trong trình duyệt. Các thao tác này không sửa ví, kho hoặc quyền của Job Fighters Classic.
+Tài khoản quản trị cần có email đã xác minh và quyền admin trong Firebase. Trong **Tài khoản → Quản lý tài khoản**, chỉ hiển thị những người đã vào Tahano. Có thể tìm bằng tên, email hoặc UID, kiểm tra lịch sử, cấp FP, điều chỉnh số hộp, mở võ sĩ, cấp gói và đặt lại lượt thử. Mỗi thay đổi kho kèm lý do và nhật ký. Dữ liệu Job Fighters Classic giữ nguyên.
 
 ### Cấu hình và kiểm tra tài khoản
 
-Dùng `FIREBASE_WEB_CONFIG` dạng JSON của ứng dụng web Job Fighters Classic thuộc dự án `balowellbeing`. Chỉ các trường Web SDK công khai được nhúng lúc build. Cho phép tên miền triển khai trong Firebase Authentication. Máy chủ gọi `accountInit` và `accountRefresh` của Job Fighters với Firebase ID token, dùng UID đã xác minh để truy cập dữ liệu Tahano ở Vercel Blob riêng tư qua `BLOB_READ_WRITE_TOKEN`. Giữ token Blob trên máy chủ. Build cục bộ thiếu cấu hình Firebase vẫn chơi được dưới dạng khách.
+Dùng `FIREBASE_WEB_CONFIG` dạng JSON của ứng dụng web Job Fighters Classic thuộc dự án `balowellbeing`. Chỉ các trường Web SDK công khai được nhúng lúc build. Cho phép tên miền triển khai trong Firebase Authentication. Máy chủ xác nhận Firebase ID token bằng Firebase Admin SDK, dùng UID đã xác minh để truy cập dữ liệu Tahano ở Vercel Blob riêng tư qua `BLOB_READ_WRITE_TOKEN`. Giữ token Blob trên máy chủ. Build cục bộ thiếu cấu hình Firebase vẫn chơi được dưới dạng khách.
 
 Chạy `node tools/verify-account.cjs` để kiểm tra ví, tranh chấp giao dịch và phần thưởng. Sau khi build, chạy `node tools/verify-mobile.cjs --account` với Chrome để kiểm tra giao diện bằng kho tạm. Thêm `--emulator` nếu Firebase Auth Emulator dự án `demo-tahano` đang chạy ở cổng 9099. Dùng `--firebase` để kiểm tra tải Web SDK thật mà không đăng nhập.
 
@@ -123,9 +122,9 @@ Khóa ký được lưu ngoài repo trong thư mục .android/tahano-release c�
 
 ## Đấu Online
 
-Chủ phòng chọn **Tạo phòng** và gửi mã 8 ký tự cho bạn chơi. Người thứ hai nhập mã rồi bấm **Vào phòng**. Khi hai bên kết nối, mỗi người chọn võ sĩ và thấy lựa chọn của đối thủ. Chủ phòng chọn sân và luật. Bấm **Sẵn sàng** để khóa lựa chọn. Hai máy cùng tải xong mới vào trận. Về màn hình chọn sẽ rời phòng.
+Danh sách chung có tối đa 10 phòng, mỗi phòng 2 người. Có thể điền mật khẩu trước khi tạo hoặc vào phòng riêng. Vào phòng rồi chọn võ sĩ. Chủ phòng chọn sân và luật. Thay đổi luật sẽ bỏ trạng thái sẵn sàng của cả hai. Khi cả hai tải xong, trận đấu được tạo và lượt thử được ghi nhận. Kết thúc trận chọn **Về phòng Online** hoặc **Tái đấu** để giữ phòng và tỷ số.
 
-PeerJS ghép kết nối WebRTC trực tiếp. Mã phòng đồng thời được đăng ký qua WebSocket trên cùng tên miền. Khi kết nối trực tiếp không khả dụng, game thử chuyển tiếp qua /api/relay. Cả hai kết nối phải đến cùng một tiến trình máy chủ. Nếu không tìm được phòng, kiểm tra mã, cập nhật cả hai máy và thử tạo lại. Không có máy chủ trọng tài. Chỉ gửi mã cho người tin cậy.
+PeerJS ghép WebRTC trực tiếp. Khi kết nối trực tiếp không khả dụng, game thử chuyển tiếp qua /api/relay. Hai kết nối chuyển tiếp cần đến cùng một tiến trình. Máy chủ kiểm tra lại trận sau khi đấu. Dùng `node tools/verify-mobile.cjs --account --rooms` để kiểm tra hai phiên trình duyệt và tái đấu qua WebSocket cục bộ.
 
 Mô phỏng 60 bước mỗi giây với dự đoán tối đa 15 bước. Khi chờ mạng, game lưu tối đa 12 nhóm phím gần nhất. Trên đường chuyển tiếp, khi socket đóng giữa trận, game thử ghép lại và gửi các gói thiếu trong cửa sổ 30 bước. Chỉ số ms là thời gian khứ hồi đã làm mượt.
 

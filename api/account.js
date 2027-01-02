@@ -1,7 +1,20 @@
-const {get,put,BlobPreconditionFailedError}=require("@vercel/blob");
-const {identify,directory}=require("../lib/identity.cjs");
+const {get,put,list,BlobPreconditionFailedError}=require("@vercel/blob");
+const {identify}=require("../lib/identity.cjs");
 const {account,check}=require("../lib/player.cjs");
 const store={
+  async members(){
+    const users=[];
+    let cursor;
+    do {
+      const page=await list({prefix:"members/",cursor,limit:500});
+      for(let i=0;i<page.blobs.length;i+=12){
+        const rows=await Promise.all(page.blobs.slice(i,i+12).map(b=>this.read(b.pathname)));
+        for(const r of rows)if(r)users.push(r.data);
+      }
+      cursor=page.cursor;
+    }while(cursor);
+    return users;
+  },
   async read(path) {
     const item=await get(path,{access:"private",useCache:false});
     if(!item)return null;
@@ -28,8 +41,8 @@ module.exports=async function handler(req,res) {
     check(body && typeof body.op==="string" && JSON.stringify(body).length<850000,"Dữ liệu không hợp lệ.");
     const ip=req.headers["x-vercel-forwarded-for"]||req.headers["x-forwarded-for"]||req.socket.remoteAddress;
     const header=req.headers.authorization;
-    const identity=body.op==="verify"?null:await identify(header,body.op==="me",fetch,body.op==="admin"||body.op==="pick");
-    const reply=await account(store,body,identity,ip,directory(header));
+    const identity=await identify(header);
+    const reply=await account(store,body,identity,ip);
     res.end(JSON.stringify(reply));
   } catch(error) {
     if(!error.publicStatus)console.error("account storage",error.name,error.code);

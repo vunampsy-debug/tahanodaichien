@@ -563,6 +563,7 @@ class Duel {
       const shot = {damage:base * (1 + passive.bonus),damageOnly:passive.damageOnly};
       projectile = { ...passive, shots:[shot], sound:passive.sound ?? "paddle-an" };
     }
+    if(name==="skill"||name==="blast")this.metrics?.event(f,"skills");
     f.action = {
       name, pose, time: 0, fired: false,
       at, animationAt, activeUntil: (clip.events.find(e=>e.name==="active_end")?.at_ms ?? animationAt + visibleFrames) + at - animationAt,
@@ -826,6 +827,7 @@ class Duel {
     const level = style?.level ?? m.level;
     const matchingGuard = level === "low" ? defender.crouch : level === "high" ? !defender.crouch : true;
     if (name !== "throw" && frontal && defender.block && matchingGuard) {
+      this.metrics?.event(defender,"guard");
       this.resetCombo(credit);
       if (defender.enraged && ROSTER[defender.data.id].newton) {
         const gain=defender.now-defender.guardAt<=180 ? 2 : 1;
@@ -1001,6 +1003,7 @@ class Duel {
     this.gainFromDamage(attacker, defender, lost, enragedHit);
     if (lost && step?.drain) this.spendRage(defender,20);
     credit.combo++;
+    if(lost)this.metrics?.hit(credit,defender,name,lost,type);
     if (lost) this.story?.hit(this,credit,defender);
     credit.comboDamage += lost;
     if (this.training && attacker.i === 0) {
@@ -1090,6 +1093,7 @@ class Duel {
         a.fired = true;
         if (a.name === "transform") {
           f.enraged = true;
+          this.metrics?.event(f,"rage");
           if (ROSTER[f.data.id].finance) f.budget=20;
           if (ROSTER[f.data.id].okr) this.assignTask(other);
           if (f.meow) f.meow = {normal:0,extra:0};

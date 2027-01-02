@@ -72,7 +72,7 @@ function renderDirectory(){
     adminNode(b,"span",u.email);
     adminNode(b,"small",u.uid);
   }
-  bankNote("Danh sách Job Fighters Classic · Chỉ quản lý FP và kho Tahano.");
+  bankNote("Chỉ hiển thị tài khoản đã tham gia Tahano.");
 }
 function adminInspect(uid){
   return adminCall({action:"inspect",uid},adminDetail);
@@ -83,10 +83,14 @@ function adminDetail(info){
   const page=adminPage(target.name);
   adminNode(page,"p",target.email+" · "+target.uid);
   adminNode(page,"p",fp.toLocaleString("vi-VN")+" FP   ·   "+boxes.standard+" hộp thường   ·   "+boxes.special+" hộp đặc biệt   ·   "+owned.length+" võ sĩ","admin-summary");
+  adminNode(page,"p","Lượt thử đã dùng · "+(Object.entries(info.trials).map(([id,n])=>ROSTER[id].name+" "+n+"/3").join(", ")||"Chưa thử"));
+  const history=adminNode(page,"details");
+  adminNode(history,"summary","Lịch sử Online ("+info.matches.length+")");
+  for(const m of info.matches)adminNode(history,"p",new Date(m.at).toLocaleString("vi-VN")+" · "+ROSTER[m.hero].name+" vs "+ROSTER[m.enemy].name+" · "+m.result);
   const form=adminNode(page,"form",null,"admin-form");
   const action=adminNode(form,"select");
   action.setAttribute("aria-label","Thao tác");
-  for(const [id,name] of Object.entries({fp:"Cấp FP",standard:"Chỉnh hộp thường",special:"Chỉnh hộp đặc biệt",unlock:"Mở võ sĩ",pack:"Cấp gói võ sĩ"}))action.add(new Option(name,id));
+  for(const [id,name] of Object.entries({fp:"Cấp FP",standard:"Chỉnh hộp thường",special:"Chỉnh hộp đặc biệt",unlock:"Mở võ sĩ",pack:"Cấp gói võ sĩ",trials:"Đặt lại lượt thử Online"}))action.add(new Option(name,id));
   const amount=adminNode(form,"input");
   amount.required=true;amount.type="number";amount.step=1;
   const item=adminNode(form,"select");
@@ -99,12 +103,12 @@ function adminDetail(info){
   submit.type="submit";
   action.onchange=()=>{
     const a=action.value,fp=a==="fp";
-    amount.hidden=amount.disabled=a==="unlock"||a==="pack";
-    item.hidden=item.disabled=!amount.hidden;
+    amount.hidden=amount.disabled=a==="unlock"||a==="pack"||a==="trials";
+    item.hidden=item.disabled=!amount.hidden||a==="trials";
     amount.min=fp?1:-10000;amount.max=fp?1000000:10000;amount.value="";
     amount.placeholder=fp?"Số FP":"Số hộp (+ hoặc −)";
     amount.setAttribute("aria-label",amount.placeholder);
-    hint.textContent=fp?"Tối đa 1.000.000 FP mỗi lần.":!amount.hidden?"Nhập số âm để thu hồi hộp.":"Chỉ mở võ sĩ chưa có.";
+    hint.textContent=a==="trials"?"Khôi phục 3 lượt cho từng võ sĩ.":fp?"Tối đa 1.000.000 FP mỗi lần.":!amount.hidden?"Nhập số âm để thu hồi hộp.":"Chỉ mở võ sĩ chưa có.";
     item.replaceChildren();
     if(a==="pack")packs.forEach((p,i)=>item.add(new Option(p.name+" · "+p.ids.length,i)));
     if(a==="unlock")for(const [id,f] of Object.entries(ROSTER))if(!owned.includes(id))item.add(new Option(f.name,id));
@@ -117,8 +121,8 @@ function adminDetail(info){
     const args={action:a,uid:target.uid,version,reason:reason.value.trim()};
     if(a==="pack")args.pack=Number(item.value);
     else if(a==="unlock")args.fighter=item.value;
-    else args.amount=amount.valueAsNumber;
-    const label=action.selectedOptions[0].text+" · "+(item.hidden?args.amount:item.selectedOptions[0].text);
+    else if(a!=="trials")args.amount=amount.valueAsNumber;
+    const label=action.selectedOptions[0].text+" · "+(a==="trials"?"Tất cả võ sĩ":item.hidden?args.amount:item.selectedOptions[0].text);
     const review=adminNode(page,"div",null,"admin-review");
     form.after(review);form.hidden=true;
     adminNode(review,"h3",label);

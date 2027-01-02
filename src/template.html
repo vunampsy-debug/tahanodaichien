@@ -86,6 +86,7 @@
   <div class="brand"><img src="/* BRAND ICON */" width="36" height="36" alt="">Tahano Đại Chiến</div>
   <nav id="wallet" aria-label="Sưu tập võ sĩ">
     <button type="button" data-hub="store"><span class="coin" aria-hidden="true"></span><span id="wallet-fp">Cửa hàng</span></button>
+    <button type="button" data-hub="tasks" id="quest-open"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="#ffd064" d="M1 1h12v2h2v3h-3v9H1v-2H0v-3h2V3H1z"/><path fill="#663310" d="M4 4h6v1H4zm0 3h5v1H4zm0 3h4v1H4z"/></svg>Nhiệm vụ</button>
     <button type="button" data-hub="bag"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="#ffc04b" d="M5 1h6v2h2v3H3V3h2zM2 6h12v8H2z"/><path fill="#67301d" d="M6 2h4v2H6zM1 8h14v2H1z"/><path fill="#fff6ba" d="M7 8h2v3H7zM4 5h8v1H4z"/></svg>Kho đồ</button>
     <button type="button" data-hub="profile"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="#6cebdd" d="M5 1h6v6H5zM4 9h8v2h2v4H2v-4h2z"/></svg><span id="wallet-user">Đăng nhập</span></button>
   </nav>
@@ -145,23 +146,20 @@
       <legend>Phòng trực tuyến</legend>
       <div class="net-gate">
         <div class="net-host">
-          <h3>Tạo phòng riêng</h3>
-          <p>Gửi mã cho bạn chơi. Bạn chọn sân và luật đấu.</p>
+          <label for="net-code">Mật khẩu phòng · tùy chọn</label>
+          <input type="password" id="net-code" maxlength="48" autocomplete="off" placeholder="Để trống nếu phòng công khai">
           <button type="button" class="primary" id="net-host">Tạo phòng</button>
+          <button id="net-join" type="button">Làm mới</button>
         </div>
-        <div class="net-guest">
-          <label for="net-code">Nhập mã phòng</label>
-          <input id="net-code" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="8 ký tự">
-          <button id="net-join" type="button">Vào phòng</button>
-        </div>
+        <section id="room-list" aria-label="Danh sách phòng"></section>
       </div>
       <div class="net-room">
         <span id="net-room-code"></span>
-        <button id="net-copy" type="button" hidden>Sao chép mã</button>
+
         <button id="net-leave" type="button" hidden>Rời phòng</button>
       </div>
       <p id="net-status" role="status"></p>
-      <small>Chỉ gửi mã cho người bạn tin cậy. Hai máy có thể thấy IP của nhau khi kết nối trực tiếp.</small>
+      <small>Điền mật khẩu trước khi vào phòng riêng. Hai máy có thể thấy IP của nhau khi kết nối trực tiếp.</small>
       <div class="duel-picks" hidden>
         <div><img alt=""><span><b></b><small></small></span></div>
         <strong>VS</strong>
@@ -212,7 +210,6 @@
         <button type="button" id="story-seed" hidden></button>
         <button type="button" id="story-ending" hidden>Xem lại đoạn kết</button>
         <button type="button" id="story-true" hidden>Xem kết · Chuyến tàu thứ 44</button>
-        <p id="story-save" hidden>Không thể lưu trên thiết bị. Tiến độ chỉ giữ trong phiên này.</p>
       </section>
       <fieldset class="stages" id="stage-options"><legend>Sân đấu</legend><div id="stage-picks"></div></fieldset>
       <fieldset class="rules" id="match-rules"><legend>Luật trận</legend>
@@ -289,8 +286,11 @@
         <div>
           <h3 id="overlay-title"></h3>
           <p id="overlay-detail"></p>
+          <small id="quest-progress"></small>
           <div class="overlay-actions">
             <button id="resume" class="icon-button primary" type="button" aria-label="Tiếp tục" title="Tiếp tục"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg></button>
+            <button id="net-again" type="button" hidden>Tái đấu</button>
+            <button id="net-exit" type="button" hidden>Rời phòng</button>
             <button id="net-return" type="button" class="primary" hidden>Về phòng Online</button>
             <button id="rematch" class="icon-button" type="button" aria-label="Đấu lại" title="Đấu lại"><svg class="icon" aria-hidden="true"><use href="#icon-reset"/></svg></button>
             <button class="tower-action primary" type="button" id="story-next" hidden></button>
@@ -409,7 +409,7 @@
 </dialog>
 <dialog id="club" aria-label="Hội quán võ sĩ">
   <header><div><span class="coin" aria-hidden="true"></span><b id="club-fp">Khách</b></div>
-    <nav aria-label="Hội quán"><button data-hub="store">Cửa hàng</button><button data-hub="bag">Kho đồ</button><button data-hub="profile">Tài khoản</button></nav>
+    <nav aria-label="Hội quán"><button data-hub="store">Cửa hàng</button><button data-hub="bag">Kho đồ</button><button data-hub="tasks">Nhiệm vụ</button><button data-hub="profile">Tài khoản</button></nav>
     <button id="club-close" aria-label="Đóng hội quán">×</button>
   </header>
   <div id="club-view"></div>

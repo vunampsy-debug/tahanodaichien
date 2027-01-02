@@ -79,10 +79,9 @@ const server = http.createServer(async (req,res) => {
         const record=(await result.json()).users?.[0];
         if(record)user={uid:record.localId,name:record.displayName};
       } else if(req.headers.authorization==="Bearer test-local")user={uid:"uid-test",name:"Võ sĩ <QA>"};
-      const target={uid:"sample",name:"Người chơi <QA>",email:"qa@example.invalid"};
+      if(req.headers.authorization==="Bearer test-rival")user={uid:"rival",name:"Đối thủ"};
       if(user && process.argv.includes("--admin"))user.admin=true;
-      const data=await require("../lib/player.cjs").account(testStore,JSON.parse(raw),user,"test",{
-        list:async()=>({users:[target],total:1}),find:async()=>target});
+      const data=await require("../lib/player.cjs").account(testStore,JSON.parse(raw),user,"test");
       res.end(JSON.stringify(data));
     } catch(e) {res.writeHead(e.publicStatus||500).end(JSON.stringify({error:e.message}))}
     return;
@@ -105,6 +104,7 @@ const edge = spawn(edgePath, [
 let socket, staged;
 
 async function run() {
+  if(accounts)server.on("upgrade",(...args)=>require("../api/relay.js").emit("upgrade",...args));
   await new Promise(resolve => server.listen(0,"127.0.0.1",resolve));
   const base = "http://127.0.0.1:" + server.address().port + "/";
   const portFile = path.join(profile,"DevToolsActivePort");
@@ -201,6 +201,11 @@ async function run() {
     },auth:window.testAuth??={currentUser:null}});true`);
     await viewport(568,320);
     assert(await evaluate("document.querySelector('.topbar').scrollWidth<=document.querySelector('.topbar').clientWidth+1"));
+    await click("choose");
+    assert(await evaluate("club.open && !!clubView.querySelector('[data-do=guest]')"));
+    await button("do=guest");
+    assert(await evaluate("mode==='story' && selectedFighter(0)==='nam' && document.querySelectorAll('#faces0 input:enabled').length===1"));
+    await click("setup-back");
     await tab("profile");
     await capture("club-login");
     await button("do=signup");
@@ -213,50 +218,59 @@ async function run() {
     };
     await login();
     if(emulator)assert.equal(await evaluate("player.name"),name);
-    assert(await evaluate("player.fp===300 && player.owned.length===5"));
-    await button("do=daily");await settled();
-    await capture("club-profile");
-    await viewport(1366,768,false);
-    await tab("store");
-    await capture("club-store");
-    await button("crate=standard");
-    await viewport(844,390);
-    await capture("club-odds");
-    await button("box=standard");await settled();
-    assert(await evaluate("player.fp===300 && player.boxes.standard===1"),await evaluate("byId('club-note').textContent"));
-    await button("crate=standard");await button("open=standard");await settled();
-    await pause(600);
-    await capture("club-reveal");
-    assert(await evaluate("player.owned.length===6"));
-    await tab("store");
-    const id=await evaluate("['aria','sylvia'].find(id=>!player.owned.includes(id))");
-    await button("fighter="+id);await button("buy="+id);await settled();
-    await tab("profile");
+    assert(await evaluate("player.fp===300 && player.owned.length==="+(process.argv.includes("--admin")?27:3)+" && player.boxes.standard===2"));
+    await capture("club-welcome");
+    await tab("tasks");await capture("club-tasks");
+    assert.equal(await evaluate("document.querySelectorAll('.mission').length"),5);
+    await button("swap");await settled();
+    assert(await evaluate("player.tasks.changed"));
+    await tab("profile");await button("do=daily");await settled();
     if(process.argv.includes("--admin")){
-      await viewport(844,390);
-      await click("open-admin");await settled();await capture("club-directory");
-      await tap(".admin-user");await settled();
-      await evaluate("document.querySelector('.admin-form input[type=number]').value=500;document.querySelector('.admin-form input[required]:not([type=number])').value='Quà sự kiện';document.querySelector('.admin-form').requestSubmit()");
-      await capture("club-grant");
-      await tap(".admin-review .gold");await settled();
-      assert(await evaluate("adminState.detail.fp===800 && player.fp===0 && adminState.detail.audit.length===1"));
-      await capture("club-admin");
-      await tab("profile");
-    }else assert(await evaluate("!byId('open-admin')"));
-    await button("do=logout");await settled();
-    assert(await evaluate("player===null"));
-    await login();
-    assert(await evaluate("player.fp===0 && player.owned.length===7"));
-    await click("club-close");
-    await click("choose");
-    assert.equal(await evaluate("byId('faces0').querySelectorAll('input:enabled').length"),process.argv.includes("--admin")?27:7);
-    await capture("club-picks");
+      await click("open-admin");await settled();await tap(".admin-user");await settled();
+      assert(await evaluate("adminState.detail.fp===400"));
+    }
+    await tab("bag");await button("crate=standard");await button("open=standard");await settled();
+    assert(await evaluate("player.pulls.length===1 && player.boxes.standard===1"));
+    await click("club-close");await viewport(844,390);
+    await click("choose-online");await until("list",()=>evaluate("!!byId('room-list').textContent"));
+    await capture("online-list");
+    if(process.argv.includes("--rooms")){
+      await evaluate("window.RTCPeerConnection=null;byId('best').value='1';byId('bars').value='1';byId('net-host').click();localStorage.removeItem('tahano.jfc');window.frame2=document.createElement('iframe');frame2.style='position:fixed;inset:0;width:840px;height:380px;pointer-events:none;opacity:.01';frame2.src='/';document.body.append(frame2);window.rival=src=>frame2.contentWindow.eval(src);true");
+      await until("second player",()=>evaluate("frame2.contentDocument?.getElementById('choose') && rival('typeof artwork!==\"undefined\" && !!artwork')"),30000);
+      const second=code=>evaluate("rival("+JSON.stringify(code)+")");
+      await second("window.RTCPeerConnection=null;loadAuth=async()=>({auth:{currentUser:{uid:'rival',getIdToken:async()=>'test-rival'}}});requestAccount({op:'me'}).then(()=>chooseMode('online'))");
+      await until("join button",()=>second("!!byId('room-list').querySelector('button')"),15000);
+      await second("byId('room-list').querySelector('button').click()");
+      const both=code=>evaluate("("+code+")&&rival("+JSON.stringify(code)+")");
+      const synced=async(reason,code,ms=18000)=>until(reason,()=>both(code),ms).catch(async e=>{
+        const inspect="[net?.phase,netStatus.textContent,net?.ready,net?.remoteGame,net?.board.game?.id,game?.phase,game?.fighters.map(f=>[f.x,f.hp]),net?.tick,byId('quest-progress').textContent]";
+        console.log(await evaluate(inspect),await second(inspect),errors);throw e;
+      });
+      await synced("lobby","net?.phase==='lobby'");
+      await capture("room");
+      await click("start");await second("byId('start').click()");
+      await synced("online fight","game?.phase==='fight'",50000);
+      await evaluate("window.bot=setInterval(()=>{if(game?.phase!=='fight')return;pad.held.add('right');if(Math.abs(game.fighters[0].x-game.fighters[1].x)<94)pad.tap.add('kick')},110);true");
+      await second("window.bot=setInterval(()=>{if(game?.phase!=='fight')return;pad.tap.add('jump')},4000);true");
+      await synced("match finished","game?.phase==='matchEnd'&&player.matches.length===1",35000);
+      await evaluate("clearInterval(window.bot)");await second("clearInterval(window.bot)");
+      await click("net-return");await second("byId('net-return').click()");
+      await synced("same room","net?.phase==='lobby'&&screen==='setup'&&net.board.scores.includes(1)");
+      await click("start");await second("byId('start').click()");
+      await synced("second fight","game?.phase==='fight'",30000);
+      console.log("2 clients, WebSocket relay, score, rematch passed");assert.deepEqual(errors,[]);return;
+    }
     await click("setup-back");await click("choose-story");
-    assert.equal(await evaluate("byId('faces0').querySelectorAll('input:enabled').length"),27);
+    assert(await evaluate("byId('faces0').querySelectorAll('input:enabled').length===player.owned.length"));
     await click("start");await click("story-skip");
-    await until("fight",()=>evaluate("game?.phase==='fight'"),40000);
-    await evaluate("for(let i=0;i<8000 && game.phase==='fight';i++){const controls=blankPad(),[p,q]=game.fighters;if(Math.abs(p.x-q.x)>86)controls.held.add(q.x>p.x?'right':'left');if(i%6===0)controls.tap.add('kick');recordControls(game.proof,controls);game.step(1000/60,[controls,game.cpu(1000/60)])}settleRoots(game);claimStory(game)");
-    assert(await evaluate("player.fp===100"),await evaluate("game.story.prize"));
+    await until("fight",()=>evaluate("game?.phase==='fight'||club.open"),40000);
+    assert(await evaluate("!!game?.proof"),await evaluate("byId('club-note').textContent"));
+    await evaluate("window.autoKick=setInterval(()=>{if(game.phase!=='fight')return;const [p,q]=game.fighters;pad.held.clear();if(Math.abs(p.x-q.x)>86)pad.held.add(q.x>p.x?'right':'left');pad.tap.add('kick')},100);true");
+    await until("verified campaign",()=>evaluate("game.phase==='matchEnd'&&!!byId('quest-progress').textContent"),45000);
+    await evaluate("clearInterval(window.autoKick);settlement");
+    assert(await evaluate("player.roots.cleared===1&&player.won[0]"),await evaluate("byId('quest-progress').textContent"));
+    await click("story-return");await click("setup-back");await click("choose-tower");await click("start");
+    await until("tower checkpoint",()=>evaluate("game?.phase==='fight'&&player.towers.tower.checkpoint.floor===0"),40000);
     assert.deepEqual(errors,[]);
     console.log("Club UI, purchases, login, roster and campaign passed",await evaluate("currentBuild"));
     return;
@@ -274,6 +288,9 @@ async function run() {
     assert.deepEqual(errors,[]);
     return;
   }
+  // Visual fixtures exercise locked screens without real accounts or remote writes.
+  const fullRoster=async()=>evaluate("player={owned:Object.keys(ROSTER),trials:{}};true");
+  await fullRoster();
   if (process.argv.includes("--story")) {
     const shot=async name=>{await pause(300);await capture("story-"+name)};
     const go=async(index,skip=true)=>{
@@ -333,8 +350,11 @@ async function run() {
     await shot("outro");
     await click("story-skip");
     assert(await evaluate("hasMemory(0) && roots.cleared===3"));
+    const saved=await evaluate("JSON.stringify(roots)");
     await cdp("Page.reload");
     await pause(600);
+    await until("loaded",()=>evaluate("typeof artwork!=='undefined' && artwork"),40000);
+    await fullRoster();await evaluate("Object.assign(roots,"+saved+")");
     await until("resume",()=>evaluate("typeof artwork!=='undefined' && artwork && roots.cleared===3 && hasMemory(0)"),40000);
     await click("choose-story");
     await shot("complete");

@@ -128,7 +128,7 @@ let screen = "home";
 let game = null;
 let paused = false;
 let mode = "duel";
-const towerProgress = Object.fromEntries(Object.entries(TOWER_CAMPAIGNS).map(([key,campaign])=>[key,readTowerProgress(campaign)]));
+const towerProgress = Object.fromEntries(Object.entries(TOWER_CAMPAIGNS).map(([key,campaign])=>[key,{best:0,checkpoint:null}]));
 let towerFight = null;
 let offlineMatch = null;
 let resumePracticeOnClose = false;
@@ -430,6 +430,8 @@ for (let side=0;side<2;side++) {
   randomPick.title="Chọn ngẫu nhiên trong kết quả hiện tại";
   randomPick.innerHTML='<svg viewBox="0 0 16 16" aria-hidden="true" width="18" height="18"><path fill="currentColor" fill-rule="evenodd" d="M2 1h12v1h1v12h-1v1H2v-1H1V2h1zM3 3v3h3V3zm7 0v3h3V3zM7 7v2h2V7zm-4 3v3h3v-3zm7 0v3h3v-3z"/></svg><span>Ngẫu nhiên</span>';
   randomPick.setAttribute("aria-label","Chọn võ sĩ ngẫu nhiên");
+  filter.add(new Option("Đã sở hữu","owned"));
+  filter.add(new Option("Chưa sở hữu","locked"));
   systems.append(search,filter,randomPick);
   const choices=document.createElement("div");
   choices.className="face-options";
@@ -476,10 +478,13 @@ for (let side=0;side<2;side++) {
     const checked=choices.querySelector("input:checked");
     if(checked && !permitted(checked.value,side))choices.querySelector('input[value="nam"]').checked=true;
     for(const entry of choices.children){
-      entry.hidden=!!filter.value && filter.value!==entry.dataset.system || !entry.dataset.key.includes(query);
       const input=entry.firstElementChild,locked=!permitted(input.value,side);
+      const owned=ownedIds().includes(input.value),key=filter.value;
+      entry.hidden=(key==="owned"?!owned:key==="locked"?owned:key&&key!==entry.dataset.system)||!entry.dataset.key.includes(query);
+      entry.classList.toggle("trial",mode==="online"&&!owned);
+      entry.dataset.trial=trialLeft(player,input.value)+"/3";
       entry.classList.toggle("needs-unlock",locked);
-      entry.title=ROSTER[input.value].name+(locked?" · Mở trong Cửa hàng":"");
+      entry.title=ROSTER[input.value].name+(mode==="online"&&!owned?" · Lượt thử "+entry.dataset.trial:locked?" · Mở trong Cửa hàng":"");
       input.disabled=entry.hidden||locked;
       if(!entry.hidden) count++;
       if(!input.disabled)available++;
@@ -488,7 +493,7 @@ for (let side=0;side<2;side++) {
     choices.hidden=!count;
     status.hidden=!query && !filter.value && !restrictedPick(side);
     status.textContent=count ? count+" võ sĩ" : "Không tìm thấy võ sĩ. Thử tên hoặc hệ khác.";
-    if(restrictedPick(side)&&count)status.textContent=available+"/"+count+" đã có · Mở thêm ở Cửa hàng";
+    if(restrictedPick(side)&&count)status.textContent=!player?"Chơi thử màn 1 · Đăng nhập để mở khóa tính năng":mode==="online"?"Mỗi võ sĩ chưa có được thử 3 trận · "+available+" có thể chọn":available+"/"+count+" đã có · Mở thêm ở Cửa hàng";
     if(choices.querySelector("input:checked").disabled) status.textContent+=" · Đã chọn "+ROSTER[selectedFighter(side)].name;
   }
   randomPick.onclick=()=>{
@@ -503,10 +508,10 @@ for (let side=0;side<2;side++) {
 }
 
 function show(name) {
-  if (name!=="battle" && net) leaveOnline();
+  if (name!=="battle" && net && !(name==="setup"&&net.phase==="lobby")) leaveOnline("",false,true);
   const from = screen;
   screen = name;
-  if (name==="setup") {resetFilters.forEach(reset=>reset());updateFighterPick(0);warmSelection();}
+  if (name==="setup") {resetFilters.forEach(reset=>reset());updateFighterPick(0);updateFighterPick(1);warmSelection();}
   if (name==="home") window.checkTahanoVersion?.();
   screens.forEach(id => { byId(id).hidden = id !== name; });
   if (name === "home") pageHome.setAttribute("aria-current","page");
@@ -539,7 +544,7 @@ function clearPad() {
     clearInputEdges(pad);
     directions.clear();
   }
-  for (const fighter of net ? [] : game?.fighters ?? []) {
+  for (const fighter of net||game?.proof ? [] : game?.fighters ?? []) {
     fighter.pending = blankPad();
     fighter.powerAt = null;
     fighter.chainDirections.length = 0;
@@ -682,7 +687,7 @@ function updatePracticeSwitch() {
     practiceFighters.every((select,side)=>select.value===game.fighters[side].data.id);
 }
 function syncPracticeFighters() {
-  practiceFighters.forEach((select,side)=>{select.value=game.fighters[side].data.id;});
+  practiceFighters.forEach((select,side)=>{for(const o of select.options)o.disabled=!permitted(o.value,side);select.value=game.fighters[side].data.id;});
   updatePracticeSwitch();
 }
 function renderTowerSetup() {
@@ -741,8 +746,7 @@ function startTower(checkpoint) {
     byId("faces0").querySelector(`input[value="${checkpoint.fighter}"]`).checked=true;
     updateFighterPick(0);
   }
-  progress.checkpoint=checkpoint;
-  saveTowerProgress(campaign,progress);
+
   const cast=[checkpoint.fighter,floor.fighter].map(id=>ASSETS.fighters[id]);
   const stage=ASSETS.stages.find(stage=>stage.id===floor.stage);
   const pickup=checkpoint.pickupX===null ? null : {x:checkpoint.pickupX,fraction:campaign.rules.pickupHeal};
@@ -751,11 +755,10 @@ function startTower(checkpoint) {
 }
 function settleTowerFloor() {
   const {campaign,progress,checkpoint}=towerFight;
-  const result=towerOutcome(campaign,checkpoint,game.fighters[0],game.roundWinner===0);
+  const result=towerOutcome(campaign,checkpoint,game.fighters[0],game.roundWinner===0,game.proof?campaignRandom(game.proof.seed,-2):Math.random);
   towerFight.result=result;
   progress.best=Math.max(progress.best,result.cleared);
   progress.checkpoint=result.next;
-  saveTowerProgress(campaign,progress);
 }
 const selectedOfflineLayout=()=>offlineSettings.querySelector("input:checked").value;
 const offlineDeviceReady=device=>device!==null && (!Number.isInteger(device) || gamepadStates.has(device));
@@ -816,7 +819,8 @@ function updateOfflineShortcuts() {
 function start(practiceOptions=null) {
   if (mode==="online") return lockPick();
   if (!artwork) return;
-  if (!permitted(selectedFighter(0)))return;
+  if (!player&&mode!=="story")return guestPanel();
+  if (!permitted(selectedFighter(0))||!permitted(selectedFighter(1),1))return;
   if (mode==="story") return startRoots();
   if (TOWER_CAMPAIGNS[mode]) {
     startTower(towerOpening(TOWER_CAMPAIGNS[mode],selectedFighter(0)));
@@ -838,8 +842,8 @@ function start(practiceOptions=null) {
   const cast=[0,1].map(side=>ASSETS.fighters[selectedFighter(side)]);
   startDuel(cast,settings,stage,{offlineSession,practiceOptions});
 }
-function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,practiceOptions=null}={}) {
-  const required = duelArt(cast,stage,settings.pickup);
+async function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,practiceOptions=null}={}) {
+  const required = duelArt(cast,stage,towerSession||settings.pickup);
   clearTimeout(warmTimer);
   cancelUnused(required);
   if (required.some(asset=>!asset.image)) {
@@ -851,19 +855,43 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,pr
     prepareDuel(required,cast,()=>startDuel(cast,settings,stage,{towerSession,offlineSession,practiceOptions}));
     return;
   }
+  if(startingRun)return;
+  let run;
+  if(!net&&!settings.training&&appliedWallet){
+    const startButton=byId("start");
+    startButton.disabled=true;
+    startButton.querySelector("span").textContent="Đang vào trận…";
+    const before=screen,kind=mode;
+    startingRun=true;
+    try{
+      run=await registerRun(cast,settings,towerSession);
+      if(screen!==before||mode!==kind)return;
+    }catch(e){
+      showClub("profile");bankNote(e.message);return;
+    }finally{
+      startingRun=false;
+      if(before===screen&&kind===mode&&!net){
+        startButton.querySelector("span").textContent="Bắt đầu";
+        updateOfflineSetup();
+        if(mode==="story")renderRoots();
+      }
+    }
+  }
+  byId("quest-progress").textContent="";
   releaseUnusedArt(required);
   arena=stage;
   towerFight=towerSession;
   offlineMatch=offlineSession;
   const checkpoint=towerSession?.checkpoint;
   const practiceMatch=Boolean(settings.training);
-  const rng=storyGenerator(settings);
+  const rng=run?campaignRandom(run.seed,0):Math.random;
   game = new Duel(cast, settings, net ? net.random : rng);
+  if(run)game.proof=newProof(run);
   if (settings.storyIndex!==undefined) {
     game.story=settings.storyIndex<3 ? new RootsBattle(settings.storyIndex,settings.challenge) :
       new ChronicleBattle(settings.storyIndex,settings.challenge,roots.bits===63);
     if (settings.challenge) game.fighters[1].rage=RULES.rageMax;
-    beginProof(game,settings,cast[0].id);
+
   }
   warmCombatFrames(game);
   if (checkpoint) {
@@ -947,6 +975,7 @@ function startDuel(cast,settings,stage,{towerSession=null,offlineSession=null,pr
 }
 
 function chooseMode(selectedMode) {
+  if(!player&&selectedMode!=="story")return guestPanel();
   mode=selectedMode;
   refreshStageLocks();
   const story=mode==="story";
@@ -982,7 +1011,7 @@ function chooseMode(selectedMode) {
     document.querySelector(".setup-grid").setAttribute("aria-label","Chọn võ sĩ và màn cốt truyện");
     labelButton(byId("back-setup"),"Về lộ trình");
   }
-  if(mode==="online") onlineSetup();
+  if(mode==="online"){onlineSetup("Đang tải danh sách phòng…");refreshRooms()}
   playSound("menu");
   show("setup");
 }
@@ -1003,7 +1032,7 @@ offlineSettings.addEventListener("change",event=>{
 });
 byId("offline-reset-players").onclick=resetOfflinePlayers;
 byId("setup-back").onclick = () => show("home");
-byId("net-return").onclick = byId("back-setup").onclick = () => show("setup");
+byId("back-setup").onclick = () => show("setup");
 byId("match-settings").onsubmit = event => { event.preventDefault(); start(); };
 byId("pause").onclick = () => setPause(!paused);
 byId("resume").onclick = () => setPause(false);
@@ -2145,13 +2174,17 @@ function frame(now) {
   if(game) {
     if(!paused&&!guide.open&&!practiceDialog.open) {
       // Catch up gently when several real inputs are already queued.
-      const rate=game.training ? game.practice.speed/100 : net && net.received-net.tick>1 ? 1.10 : 1;
+      const ahead=net?net.received-net.tick:0;
+      const rate=game.training ? game.practice.speed/100 : ahead>1 ? 1+Math.min(.25,ahead*.04) : 1;
       dtCarry+=dt*rate;
       shout=Math.max(0,shout-dt);
       const step=1000/60;
       while(dtCarry>=step) {
         const prior=game.phase;
-        if(game.proof && (prior==="ready"||prior==="fight"))recordControls(game.proof,pad);
+        if(game.proof&&!game.proof.sent){
+          recordControls(game.proof,pad);
+          if(offlineMatch)recordControls(game.proof.otherPad,playerInputs[1].pad);
+        }
         if(net){
           if(!onlineStep(net)){bufferOnline(net);dtCarry=step;break;}
         } else game.step(step,[pad,offlineMatch ? playerInputs[1].pad : game.cpu(step)]);
@@ -2163,7 +2196,8 @@ function frame(now) {
         if(prior==="fight"&&game.phase==="roundEnd") {
           if(game.decidedBy==="K.O.") playSound("ko");
           if(towerFight) settleTowerFloor();
-          if(game.story){settleRoots(game);claimStory(game)}
+          if(game.story)settleRoots(game);
+          if(game.proof&&(game.scores.includes(game.wins)||game.endOnDraw&&game.roundWinner===null))submitResult(game,game.proof);
         }
         if(prior!=="matchEnd"&&game.phase==="matchEnd") {
           syncMusic();
